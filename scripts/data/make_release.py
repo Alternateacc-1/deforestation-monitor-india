@@ -6,6 +6,11 @@ both forest probability maps, the 1 ha and 0.5 ha change maps), the patches GeoJ
 because release files cannot sit in folders), and writes a flat static STAC catalog, run_manifest.json,
 summary.md and SHA256SUMS. The STAC catalog is validated with the schema copies inside pystac (no download) and
 every .tif must have the COG layout, else the stage stops. Only the sha256 of SHA256SUMS is printed.
+
+Only files made by the stages of this folder are released: the records of the prediction (CPU, 4 threads), change
+and patches stages must exist, models.json must say CPU with 4 threads, and every copied file must still have the
+sha256 its stage recorded. The fetch and before-composite records are checked when the folder has them; a folder
+without them (composites copied in by hand, as in a test run) says so in the manifest.
 """
 
 import datetime as dt
@@ -120,6 +125,32 @@ def check_cogs(folder):
                 raise SystemExit(f"stop: {path.name} is not a Cloud-Optimized GeoTIFF")
 
 
+REQUIRED_RECORDS = ["predict_cpu.json", "change_stage.json", "patches_stage.json"]
+STAGE1_RECORDS = ["before.json", "fetch.json"]  # only in a folder whose composites were made by the run
+
+
+def recorded_outputs(folder):
+    """sha256 of every output named in the stage records, checked against the files on disk; and the stage-1 records
+    the folder does not have."""
+    missing = [r for r in REQUIRED_RECORDS if not (folder / r).is_file()]
+    if missing:
+        raise SystemExit(f"stop: no record of {', '.join(missing)} in {folder}: run those stages first")
+    if (folder / "predict_cuda.json").is_file():
+        raise SystemExit(f"stop: {folder} has a GPU prediction; only CPU maps are released")
+    outputs = {}
+    absent = [r for r in STAGE1_RECORDS if not (folder / r).is_file()]
+    for r in REQUIRED_RECORDS + [r for r in STAGE1_RECORDS if r not in absent]:
+        outputs.update(json.loads((folder / r).read_text())["outputs"])
+    for name, digest in outputs.items():
+        path = folder / name
+        if not path.is_file() or sha256(path) != digest:
+            raise SystemExit(f"stop: {name} is not the file its stage recorded: run that stage again")
+    models = json.loads((folder / "models.json").read_text())
+    if models["device"] != "cpu" or models["torch_threads"] != 4:
+        raise SystemExit("stop: the forest maps were not made on the CPU with 4 threads")
+    return outputs, absent
+
+
 def git_commit():
     try:
         head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
@@ -173,6 +204,7 @@ def main(aoi, before, after):
     folder = annual.work_dir(aoi, after)
     annual.check_pair(folder, aoi, before, after)
     prefix = f"{aoi}_{before}_{after}"
+    recorded, absent = recorded_outputs(folder)
     release = folder / "release"
     if release.exists():  # always rebuilt from the work folder, so nothing old is left in it
         shutil.rmtree(release)
@@ -187,13 +219,19 @@ def main(aoi, before, after):
         "change_05ha": f"{prefix}_change_05ha.tif",
         "patches": f"{prefix}_patches.geojson",
     }
+    stage1 = {"composite", "count"}  # made by the fetch stage, so only checked when the folder has its record
     files = {}
     for key, name in names.items():
         src = folder / name
-        if key == "count" and not src.is_file():
-            continue  # only a composite fetched in this run has a count layer
+        if key == "count" and "fetch.json" in absent:
+            continue  # a composite copied in by hand has no count layer
+        if name not in recorded and not (key in stage1 and "fetch.json" in absent):
+            raise SystemExit(f"stop: {name} is not an output of any stage record")
         shutil.copyfile(src, release / name)
         files[key] = release / name
+    chips_on_disk = {f"chips/{p.name}" for p in (folder / "chips").glob("*.png")}
+    if chips_on_disk != {n for n in recorded if n.startswith("chips/")}:
+        raise SystemExit("stop: the chips folder is not what the patches stage made: run it again")
     files["chips"] = release / "chips.zip"
     zip_chips(folder / "chips", files["chips"])
 
@@ -213,13 +251,13 @@ def main(aoi, before, after):
         "before": {
             "season": before,
             "dates": seasons.dates(before),
-            "source": read_json(folder / "before.json", {}).get("params"),
+            "source": read_json(folder / "before.json", {}).get("params", "not made in this folder"),
         },
         "after": {
             "season": after,
             "dates": seasons.dates(after),
-            "estimate": read_json(folder / "estimate.json"),
-            "download": read_json(folder / "download.json"),
+            "estimate": read_json(folder / "estimate.json", "not made in this folder"),
+            "download": read_json(folder / "download.json", "not made in this folder"),
         },
         "interval_years": interval,
         "gate": gate,

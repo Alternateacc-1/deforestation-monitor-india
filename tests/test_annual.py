@@ -62,13 +62,24 @@ def write_probs(folder):
     after[200:205, 200:205] = 0.05
     for season, p in [(BEFORE, before), (AFTER, after)]:
         write_tif(folder / f"{AOI}_{season}_forest_prob.tif", p, np.nan)
+    # the record and models.json the CPU prediction stage would write
+    (folder / "models.json").write_text(json.dumps({"device": "cpu", "torch_threads": 4}))
+    outs = [folder / f"{AOI}_{s}_forest_prob.tif" for s in [BEFORE, AFTER]] + [folder / "models.json"]
+    annual.write_record(folder / "predict_cpu.json", {}, {}, outs)
+
+
+def run_stages(folder):
+    for script in [
+        "scripts/predict/make_yearly_change.py",
+        "scripts/predict/make_patches.py",
+        "scripts/data/make_release.py",
+    ]:
+        load_script(script).main(AOI, BEFORE, AFTER)
 
 
 def test_change_patches_and_release(work):
     write_probs(work)
-    load_script("scripts/predict/make_yearly_change.py").main(AOI, BEFORE, AFTER)
-    load_script("scripts/predict/make_patches.py").main(AOI, BEFORE, AFTER)
-    load_script("scripts/data/make_release.py").main(AOI, BEFORE, AFTER)
+    run_stages(work)
 
     prefix = f"{AOI}_{BEFORE}_{AFTER}"
     with rasterio.open(work / f"{prefix}_change.tif") as src:
@@ -98,6 +109,7 @@ def test_change_patches_and_release(work):
         assert sorted(z.namelist()) == chips
     manifest = json.loads((release / "run_manifest.json").read_text())
     assert manifest["after"]["season"] == AFTER and manifest["gate"] == "NOT_CHECKED"
+    assert manifest["after"]["download"] == "not made in this folder" and manifest["models"]["device"] == "cpu"
     assert f"{AOI}_{AFTER}_composite.tif" in manifest["files"]  # next year's before composite
     sums = (release / "SHA256SUMS").read_text().splitlines()
     assert len(sums) == len(names) - 1
@@ -108,12 +120,7 @@ def test_change_patches_and_release(work):
 
 def test_stac_validation_finds_an_error(work):
     write_probs(work)
-    for script in [
-        "scripts/predict/make_yearly_change.py",
-        "scripts/predict/make_patches.py",
-        "scripts/data/make_release.py",
-    ]:
-        load_script(script).main(AOI, BEFORE, AFTER)
+    run_stages(work)
     mr = load_script("scripts/data/make_release.py")
     item = work / "release" / f"{AOI}_{AFTER}.json"
     data = json.loads(item.read_text())
@@ -216,3 +223,36 @@ def test_chips_are_square():
     assert mp.chip_side((slice(0, 3), slice(0, 3))) == 64
     assert mp.chip_window(slice(0, 3), 64, 1000) == (0, 64)  # moved inside the grid at the edge
     assert mp.chip_window(slice(0, 3), 64, 40) == (0, 40)  # cut to a grid smaller than the chip
+
+
+def test_release_only_takes_recorded_cpu_files(work):
+    write_probs(work)
+    run_stages(work)
+    mr = load_script("scripts/data/make_release.py")
+    prob = work / f"{AOI}_{AFTER}_forest_prob.tif"
+    good = prob.read_bytes()
+    prob.write_bytes(good + b"x")  # changed after its stage ran
+    with pytest.raises(SystemExit, match="not the file its stage recorded"):
+        mr.main(AOI, BEFORE, AFTER)
+    prob.write_bytes(good)
+    (work / "predict_cuda.json").write_text("{}")
+    with pytest.raises(SystemExit, match="GPU prediction"):
+        mr.main(AOI, BEFORE, AFTER)
+    (work / "predict_cuda.json").unlink()
+    (work / "chips" / "extra.png").write_bytes(b"not made by the stage")
+    with pytest.raises(SystemExit, match="chips folder"):
+        mr.main(AOI, BEFORE, AFTER)
+    (work / "chips" / "extra.png").unlink()
+    (work / "patches_stage.json").unlink()
+    with pytest.raises(SystemExit, match="patches_stage.json"):
+        mr.main(AOI, BEFORE, AFTER)
+
+
+def test_cpu_and_gpu_predictions_never_share_a_folder(work, monkeypatch):
+    pp = load_script("scripts/predict/predict_pair.py")
+    monkeypatch.setattr(pp.P, "release_models", lambda names, folder: {})
+    monkeypatch.setattr(pp.P, "model_dir", lambda: work)
+    (work / pp.P.STATS_FILE).write_text("{}")
+    (work / "predict_cpu.json").write_text("{}")
+    with pytest.raises(SystemExit, match="cpu prediction"):
+        pp.main(AOI, BEFORE, AFTER, "cuda")

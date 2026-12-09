@@ -3,7 +3,8 @@
 Usage: python scripts/predict/predict_pair.py <aoi> <before> <after> [--device cpu|cuda]
 Both composites are predicted again in every run, with the same models. Models come from MODEL_DIR and are checked
 against models/models-v2.sha256 first; only the full 3-seed ensemble is used. The default device is the CPU with 4
-threads (fp32), as on the yearly runner; --device cuda is only for comparing with a GPU run (use another WORK_DIR).
+threads (fp32), as on the yearly runner; --device cuda is only for comparing with a GPU run, and a folder holds
+either a CPU or a GPU prediction, never both (use another WORK_DIR).
 Writes <aoi>_<season>_forest_prob.tif (NaN where the composite has no valid data) and models.json.
 """
 
@@ -34,6 +35,9 @@ def main(aoi, before, after, device_name="cpu"):
     inputs = {**{p.name: p for p in comps.values()}, **model_files}
     params = {"models": UNETS, "device": device_name, "threads": THREADS if device_name == "cpu" else None}
     record = folder / f"predict_{device_name}.json"
+    other = "cuda" if device_name == "cpu" else "cpu"
+    if (folder / f"predict_{other}.json").is_file():  # both write the same map names
+        raise SystemExit(f"stop: {folder} already has a {other} prediction: use another WORK_DIR")
     if annual.up_to_date(record, inputs, params):
         print(f"predict {aoi} {before} {after}: up to date, skipped")
         return
