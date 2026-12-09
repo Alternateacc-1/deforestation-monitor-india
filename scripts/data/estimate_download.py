@@ -2,10 +2,11 @@
 is fetched.
 
 Usage: python scripts/data/estimate_download.py <aoi> <season>      (season key like dj2026)
-Writes WORK_DIR/<aoi>/<year>/estimate.json: the items, the MB per composite asset (scl + 6 bands) and their total,
-checked against the cap (1300 MB per AOI and season). The TCI ("visual") MB, the ceiling for a labelling page, is
-kept apart: not counted and not capped. Above the cap the file is still written, marked over_cap, and the script
-stops with an error; fetch_composite.py refuses such a file.
+Writes WORK_DIR/<aoi>/<year>/estimate.json: the AOI settings it was made for, the items, the MB per composite asset
+(scl + 6 bands) and their total, checked against the cap (1300 MB per AOI and season). The TCI ("visual") MB, the
+ceiling for a labelling page, is kept apart: not counted and not capped. Above the cap the file is still written,
+marked over_cap, and the script stops with an error; fetch_composite.py refuses such a file, and one made for other
+AOI settings or another cap.
 """
 
 import json
@@ -56,7 +57,10 @@ def main(aoi_name, season):
     crs, bounds = grid_bounds(aoi)
     out = annual.work_dir(aoi_name, season) / "estimate.json"
     if out.is_file():  # kept, so the fetch sees the same items; delete it to estimate again
-        if json.loads(out.read_text())["over_cap"]:
+        old = json.loads(out.read_text())
+        if old.get("aoi_settings") != s2_items.download_settings(aoi) or old.get("cap_mb") != bytecount.CAP_MB:
+            raise SystemExit(f"stop: {out} was made for other AOI settings or another cap; delete it to estimate again")
+        if old["over_cap"]:
             raise SystemExit(f"stop: {out} is above the cap of {bytecount.CAP_MB} MB")
         print(f"estimate {aoi_name} {season}: {out} exists, skipped")
         return
@@ -76,6 +80,7 @@ def main(aoi_name, season):
         "aoi": aoi_name,
         "season": season,
         "dates": seasons.dates(season),
+        "aoi_settings": s2_items.download_settings(aoi),  # the fetch refuses the estimate if these change
         "items": [s2_items.item_record(it) for it in items],
         "asset_mb": {a: round(mb[a], 3) for a in ASSETS},
         "total_mb": round(total, 3),

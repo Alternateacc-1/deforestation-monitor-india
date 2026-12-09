@@ -31,14 +31,17 @@ BANDS = ["blue", "green", "red", "nir", "swir16", "swir22"]  # Earth Search asse
 KEEP_SCL = [4, 5, 6]  # vegetation, not vegetated, water
 
 
-def read_estimate(folder, aoi_name, season):
-    """estimate.json of this AOI and season; stops if it is missing, for another season or above the cap."""
+def read_estimate(folder, aoi_name, season, aoi):
+    """estimate.json of this AOI and season; stops if it is missing, for another season or other AOI settings, made
+    with another cap, or above the cap."""
     path = folder / "estimate.json"
     if not path.is_file():
         raise SystemExit(f"stop: {path} not found, run estimate_download.py {aoi_name} {season} first")
     est = json.loads(path.read_text())
     if est["aoi"] != aoi_name or est["season"] != season:
         raise SystemExit(f"stop: {path} is for {est['aoi']} {est['season']}, not {aoi_name} {season}")
+    if est.get("aoi_settings") != s2_items.download_settings(aoi) or est.get("cap_mb") != bytecount.CAP_MB:
+        raise SystemExit(f"stop: {path} was made for other AOI settings or another cap; delete it and estimate again")
     if est["over_cap"] or est["total_mb"] > bytecount.CAP_MB:
         raise SystemExit(f"stop: the estimate in {path} is above the cap of {bytecount.CAP_MB} MB")
     return est
@@ -119,7 +122,9 @@ def write_preview(comp, folder, aoi_name, season):
 
 def main(aoi_name, season, preview=True):
     folder = annual.work_dir(aoi_name, season)
-    est = read_estimate(folder, aoi_name, season)  # before any network request
+    cfg = yaml.safe_load(open(ROOT / "configs" / "aois.yaml"))
+    aoi = cfg["aois"][aoi_name]
+    est = read_estimate(folder, aoi_name, season, aoi)  # before any network request
     record = folder / "fetch.json"
     tif_path = folder / f"{aoi_name}_{season}_composite.tif"
     count_path = folder / f"{aoi_name}_{season}_valid_count.tif"
@@ -129,8 +134,6 @@ def main(aoi_name, season, preview=True):
         print(f"fetch {aoi_name} {season}: up to date, skipped (no download)")
         return
 
-    cfg = yaml.safe_load(open(ROOT / "configs" / "aois.yaml"))
-    aoi = cfg["aois"][aoi_name]
     # search: cloud < 40%, the AOI's S2 tile, footprint contains the whole grid (see s2_items.py)
     items = s2_items.full_cover_items(aoi, seasons.dates(season))
     if sorted(it.id for it in items) != sorted(i["id"] for i in est["items"]):

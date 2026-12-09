@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 import rasterio
 import xarray as xr
+import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 BANDS = ["blue", "green", "red", "nir", "swir16", "swir22"]
@@ -46,9 +47,13 @@ def fake_scenes(n_time=3, size=8):
 
 
 def write_estimate(folder, asset_mb, ids=ITEM_IDS, over_cap=False):
+    fc = load_fetch()
+    aoi = yaml.safe_load(open(fc.ROOT / "configs" / "aois.yaml"))["aois"]["hasdeo_large"]
     est = {
         "aoi": "hasdeo_large",
         "season": "dj2025",
+        "aoi_settings": fc.s2_items.download_settings(aoi),
+        "cap_mb": fc.bytecount.CAP_MB,
         "items": [{"id": i} for i in ids],
         "asset_mb": {a: asset_mb for a in ["scl"] + BANDS},
         "total_mb": 7 * asset_mb,
@@ -95,6 +100,11 @@ def test_estimate_over_cap_or_for_another_season_stops(fetch):
     est["season"] = "dj2026"
     (fetch.folder / "estimate.json").write_text(json.dumps(est))
     with pytest.raises(SystemExit, match="not hasdeo_large dj2025"):
+        fetch.module.main("hasdeo_large", "dj2025", preview=False)
+    est["season"] = "dj2025"
+    est["aoi_settings"]["grid"]["width"] += 1  # the grid in aois.yaml changed after the estimate
+    (fetch.folder / "estimate.json").write_text(json.dumps(est))
+    with pytest.raises(SystemExit, match="other AOI settings"):
         fetch.module.main("hasdeo_large", "dj2025", preview=False)
     assert fetch.calls["search"] == 0
 

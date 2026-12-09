@@ -44,6 +44,11 @@ def orbit(item: Item) -> int:
     return int(re.search(r"_R(\d{3})_", item.properties["s2:product_uri"]).group(1))
 
 
+def download_settings(aoi):
+    """The AOI settings that decide what is downloaded: pixel grid, search bbox and S2 tile."""
+    return {k: aoi.get(k) for k in ["grid", "bbox", "s2_tile"]}
+
+
 def item_record(item: Item) -> dict:
     """What a run records about one item: id, time, processing baseline and the STAC `updated` time."""
     return {
