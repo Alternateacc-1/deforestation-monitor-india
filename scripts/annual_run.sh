@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# One yearly run for one region: the Dec-Jan season of <year> against the one a year before.
+# One yearly run for one region: the Dec-Jan season of <year> against the latest earlier season with a published
+# composite (normally the one a year before; after a year with insufficient data the interval is longer).
 # Usage: PY=<python of the project environment> MODEL_DIR=<folder with the models-v2 files> \
 #        bash scripts/annual_run.sh <aoi> <year>
-# Runs from the repository root whatever the current folder (PY and MODEL_DIR: absolute paths). Every stage writes into WORK_DIR/<aoi>/<year>/ (default work/) and skips itself when
-# its inputs have not changed, so a failed run can be started again. The log shows status lines, file names and
-# hashes only; areas and counts are in the files.
+# Runs from the repository root whatever the current folder (PY and MODEL_DIR: absolute paths). Every stage writes
+# into WORK_DIR/<aoi>/<year>/ (default work/); the download and map stages skip themselves when their inputs have not
+# changed, so a failed run can be started again (the gate and the drift report are always redone). The log shows
+# status lines, file names and hashes only; areas, counts and shares are in the files.
+# The data-quality gate decides the path: too few items -> nothing is downloaded; PASS -> maps; INSUFFICIENT_DATA ->
+# a release with the gate and drift reports only; ERROR or any other status -> the run stops.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -30,32 +34,60 @@ if [ "$(date -u +%Y%m%d)" -lt "${YEAR}0201" ]; then
   echo "the season dj$YEAR is not over yet (runs from 1 Feb $YEAR)" >&2
   exit 2
 fi
-BEFORE="dj$((YEAR - 1))"
 AFTER="dj$YEAR"
-echo "=== annual run $AOI $BEFORE -> $AFTER, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-
-echo "=== stage 0: download estimate"
-"$PY" scripts/data/estimate_download.py "$AOI" "$AFTER"
-
-echo "=== stage 1: before composite (published), after composite (new)"
-"$PY" scripts/data/get_before_composite.py "$AOI" "$BEFORE" "$AFTER"
-"$PY" scripts/data/fetch_composite.py "$AOI" "$AFTER" --no-preview
-
-echo "=== stage 2: data-quality gate"
-# placeholder: the gate is not built yet; the run records NOT_CHECKED and nothing may be published from it
+echo "=== annual run $AOI $AFTER, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 WORK="$("$PY" -c "from defmon.annual import work_dir; print(work_dir('$AOI', '$AFTER'))")"
-echo '{"status": "NOT_CHECKED"}' > "$WORK/gate.json"
-echo "gate: NOT_CHECKED (not built yet)"
+json_field() {  # json_field <file> <key>: one top-level value of a JSON file
+  "$PY" -c "import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])" "$1" "$2"
+}
 
-echo "=== stage 3: forest probability, both seasons (CPU, released models)"
-"$PY" scripts/predict/predict_pair.py "$AOI" "$BEFORE" "$AFTER"
+echo "=== stage 0: download estimate, before season, item check (metadata only)"
+"$PY" scripts/data/estimate_download.py "$AOI" "$AFTER"
+"$PY" scripts/data/get_before_composite.py "$AOI" "$AFTER" --choose-only
+BEFORE="$(json_field "$WORK/before_choice.json" season)"
+echo "before season $BEFORE"
+"$PY" scripts/data/quality_gate.py "$AOI" "$BEFORE" "$AFTER" --items-only
+STATUS="$(json_field "$WORK/gate.json" status)"
+case "$STATUS" in
+  ITEMS_OK)
+    echo "=== stage 1: before composite (published), after composite (new)"
+    "$PY" scripts/data/get_before_composite.py "$AOI" "$AFTER"
+    "$PY" scripts/data/fetch_composite.py "$AOI" "$AFTER" --no-preview
 
-echo "=== stage 4: change map"
-"$PY" scripts/predict/make_yearly_change.py "$AOI" "$BEFORE" "$AFTER"
+    echo "=== stage 2: data-quality gate"
+    "$PY" scripts/data/quality_gate.py "$AOI" "$BEFORE" "$AFTER"
+    STATUS="$(json_field "$WORK/gate.json" status)"
+    ;;
+  INSUFFICIENT_DATA)
+    echo "too few items: stages 1-2 skipped, nothing downloaded"
+    ;;
+  *)
+    echo "unexpected gate status after the item check: $STATUS" >&2
+    exit 1
+    ;;
+esac
 
-echo "=== stage 5: patch polygons and chips"
-"$PY" scripts/predict/make_patches.py "$AOI" "$BEFORE" "$AFTER"
+case "$STATUS" in
+  PASS)
+    echo "=== stage 3: forest probability, both seasons (CPU, released models)"
+    "$PY" scripts/predict/predict_pair.py "$AOI" "$BEFORE" "$AFTER"
 
-echo "=== stage 6: release folder"
+    echo "=== stage 4: change map"
+    "$PY" scripts/predict/make_yearly_change.py "$AOI" "$BEFORE" "$AFTER"
+
+    echo "=== stage 5: patch polygons and chips"
+    "$PY" scripts/predict/make_patches.py "$AOI" "$BEFORE" "$AFTER"
+    ;;
+  INSUFFICIENT_DATA)
+    echo "insufficient data: stages 3-5 skipped, no maps this year"
+    ;;
+  *)
+    echo "unexpected gate status: $STATUS" >&2
+    exit 1
+    ;;
+esac
+
+echo "=== stage 6: drift report and release folder"
+"$PY" scripts/data/drift_report.py "$AOI" "$BEFORE" "$AFTER"
 "$PY" scripts/data/make_release.py "$AOI" "$BEFORE" "$AFTER"
 echo "=== done $(date -u +%Y-%m-%dT%H:%M:%SZ)"

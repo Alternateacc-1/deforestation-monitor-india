@@ -1,0 +1,106 @@
+"""Branches of scripts/annual_run.sh, with a stand-in for python that logs the stages and plays the gate's result.
+
+Needs bash (the CI image has it; on Windows the bash of Git for Windows is used, else the test is skipped).
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+
+# python one-liners (-c) go to the real python; a stage script only adds a log line, and the before choice and the
+# gate write the JSON the run script reads
+STUB = """#!/usr/bin/env bash
+if [ "$1" = "-c" ]; then exec "$REAL_PY" "$@"; fi
+echo "$(basename "$1") ${*:2}" >> "$STUB_LOG"
+folder="$WORK_DIR/hasdeo_large/2026"
+mkdir -p "$folder"
+case "$(basename "$1")" in
+  get_before_composite.py)
+    if [ "${4:-}" = "--choose-only" ]; then echo '{"season": "dj2025"}' > "$folder/before_choice.json"; fi ;;
+  quality_gate.py)
+    if [ "${5:-}" = "--items-only" ]; then status=$ITEMS; else status=$GATE; fi
+    if [ "$status" = "NONE" ]; then exit 0; fi
+    echo "{\\"status\\": \\"$status\\"}" > "$folder/gate.json"
+    if [ "$status" = "ERROR" ]; then exit 1; fi ;;
+esac
+"""
+
+
+def find_bash():
+    if sys.platform != "win32":
+        return shutil.which("bash")
+    git = shutil.which("git")  # Windows: the bash of Git for Windows, not the WSL one in System32
+    for folder in Path(git).resolve().parents if git else []:
+        if (folder / "bin" / "bash.exe").is_file() and (folder / "usr" / "bin").is_dir():
+            return str(folder / "bin" / "bash.exe")
+    return None
+
+
+BASH = find_bash()
+
+
+def run(tmp_path, items, gate="PASS"):
+    stub = tmp_path / "fakepy"
+    stub.write_text(STUB, newline="\n")
+    stub.chmod(0o755)
+    log = tmp_path / "log.txt"
+    log.write_text("")
+    env = {
+        **os.environ,
+        "PY": stub.as_posix(),
+        "REAL_PY": Path(sys.executable).as_posix(),
+        "PYTHONPATH": str(REPO / "src"),
+        "MODEL_DIR": str(tmp_path),
+        "WORK_DIR": tmp_path.as_posix(),
+        "STUB_LOG": log.as_posix(),
+        "ITEMS": items,
+        "GATE": gate,
+    }
+    done = subprocess.run(
+        [BASH, "scripts/annual_run.sh", "hasdeo_large", "2026"], cwd=REPO, env=env, capture_output=True
+    )
+    lines = log.read_text().splitlines()
+    stages = [
+        line.split()[0] + (" items" if "--items-only" in line else "") + (" choose" if "--choose-only" in line else "")
+        for line in lines
+    ]
+    return done.returncode, stages
+
+
+START = ["estimate_download.py", "get_before_composite.py choose", "quality_gate.py items"]
+DOWNLOAD = ["get_before_composite.py", "fetch_composite.py", "quality_gate.py"]
+MAPS = ["predict_pair.py", "make_yearly_change.py", "make_patches.py"]
+END = ["drift_report.py", "make_release.py"]
+
+pytestmark = pytest.mark.skipif(BASH is None, reason="no bash found")
+
+
+@pytest.mark.parametrize(
+    "items, gate, ok, stages",
+    [
+        ("ITEMS_OK", "PASS", True, START + DOWNLOAD + MAPS + END),
+        ("INSUFFICIENT_DATA", "PASS", True, START + END),  # too few items: nothing downloaded
+        ("ITEMS_OK", "INSUFFICIENT_DATA", True, START + DOWNLOAD + END),
+        ("ITEMS_OK", "ERROR", False, START + DOWNLOAD),
+        ("ITEMS_OK", "NOT_CHECKED", False, START + DOWNLOAD),
+        ("ITEMS_OK", "NONE", False, START + DOWNLOAD),  # no gate.json written
+        ("PASS", "PASS", False, START),  # only ITEMS_OK or INSUFFICIENT_DATA may follow the item check
+        ("ERROR", "PASS", False, START),
+        ("NONE", "PASS", False, START),
+    ],
+)
+def test_branches(tmp_path, items, gate, ok, stages):
+    code, ran = run(tmp_path, items, gate)
+    assert (code == 0) == ok
+    assert ran == stages
+
+
+def test_no_placeholder_status_left():
+    text = (REPO / "scripts" / "annual_run.sh").read_text("utf-8")
+    assert "NOT_CHECKED" not in text and "quality_gate.py" in text and "drift_report.py" in text
