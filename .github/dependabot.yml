@@ -1,0 +1,8 @@
+# Version updates for the GitHub Actions used in .github/workflows only. The Docker base image digest and the
+# Python pins change only by a deliberate commit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
