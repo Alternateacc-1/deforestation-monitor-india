@@ -22,6 +22,7 @@ dependencies = [
     "odc-geo",
     "odc-stac",
     "pandas",
+    "pillow",  # PNG chips
     "pystac",
     "pystac-client",
     "pyyaml",
