@@ -1,0 +1,7 @@
+# data-quality gate of the yearly run (scripts/data/quality_gate.py)
+# fixed before any yearly run; a change needs a dated rule in docs/PREREGISTRATION.md first
+min_items: 5          # acquisition dates with a full-cover item (items of the same day count once)
+max_cloud_pct: 40     # scene cloud cover of every item must be below this (same limit as the STAC search)
+min_valid_pct: 99.0   # % of grid pixels with all 6 bands valid, in each composite
+min_obs: 3            # valid observations a pixel needs ...
+min_obs_pct: 95.0     # ... in at least this % of grid pixels (new season only)
