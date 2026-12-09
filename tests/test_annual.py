@@ -200,13 +200,13 @@ def test_before_composite_of_a_yearly_release(tmp_path, monkeypatch, no_network)
     comp = inputs / f"{AOI}_dj2027_composite.tif"
     comp.write_bytes(b"composite bytes")
     manifest = {"aoi": AOI, "after": {"season": "dj2027"}, "files": {comp.name: {"sha256": P.sha256(comp)}}}
-    (inputs / "audit-2027-r2_run_manifest.json").write_text(json.dumps(manifest))
+    (inputs / "audit-2027-r2_run_manifest.json").write_text("{}")  # a local copy is never used
+    monkeypatch.setattr(gb, "release_manifest", lambda tag: manifest)
     with pytest.raises(SystemExit, match="not a yearly release"):
         gb.main(AOI, "dj2027", "dj2028", "pilot-2027-123")
     gb.main(AOI, "dj2027", "dj2028", "audit-2027-r2")
     assert P.sha256(folder / f"{AOI}_dj2027_composite.tif") == P.sha256(comp)
     manifest["after"]["season"] = "dj2026"
-    (inputs / "audit-2027-r2_run_manifest.json").write_text(json.dumps(manifest))
     (folder / "before.json").unlink()
     with pytest.raises(SystemExit, match="not for"):
         gb.main(AOI, "dj2027", "dj2028", "audit-2027-r2")

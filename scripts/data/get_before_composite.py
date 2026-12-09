@@ -4,9 +4,10 @@ Usage: python scripts/data/get_before_composite.py <aoi> <before> <after> [--bef
 A season with a published Phase 1 composite (release composites-v1, e.g. dj2025 = t2) is checked against
 models/composites-v1.sha256. Any later season comes from the yearly release of that season (default tag
 audit-<year of before>; a re-run such as audit-2026-r2 is given with --before-tag) and is checked against the
-sha256 in that release's run_manifest.json, which must be for the same AOI and season. The file is taken from the
-work folder's inputs/ if it is there, else downloaded from the release; then copied to
-<aoi>_<before>_composite.tif in the work folder. A missing file or a wrong hash stops the run.
+sha256 in that release's run_manifest.json, which must be for the same AOI and season; the manifest is always read
+from the release itself, never from a local copy. The composite is taken from the work folder's inputs/ if it is
+there, else downloaded from the release; then copied to <aoi>_<before>_composite.tif in the work folder. A missing
+file or a wrong hash stops the run.
 """
 
 import argparse
@@ -31,7 +32,15 @@ def fetch(path, url):
     return path
 
 
-def expected_hash(aoi, before, tag, inputs):
+def release_manifest(tag):
+    """run_manifest.json of a yearly release, read from the release every time (it says which hash is right)."""
+    url = f"{annual.RELEASES_URL}/{tag}/run_manifest.json"
+    print(f"reading {url}", flush=True)
+    with urllib.request.urlopen(url, timeout=120) as response:
+        return json.loads(response.read())
+
+
+def expected_hash(aoi, before, tag):
     """(release tag, file name, sha256) the before composite must have."""
     name = seasons.composites_v1_name(aoi, before)
     if name:
@@ -40,9 +49,7 @@ def expected_hash(aoi, before, tag, inputs):
     if not re.fullmatch(rf"audit-{seasons.year(before)}(-r\d+)?", tag):
         raise SystemExit(f"stop: {tag} is not a yearly release of {before} (pilot and dry-run releases are never used)")
     name = f"{aoi}_{before}_composite.tif"
-    manifest = json.loads(
-        fetch(inputs / f"{tag}_run_manifest.json", f"{annual.RELEASES_URL}/{tag}/run_manifest.json").read_text()
-    )
+    manifest = release_manifest(tag)
     if manifest["aoi"] != aoi or manifest["after"]["season"] != before:
         raise SystemExit(f"stop: the run_manifest.json of {tag} is not for {aoi} {before}")
     if name not in manifest["files"]:
@@ -54,7 +61,7 @@ def main(aoi, before, after, before_tag=None):
     folder = annual.work_dir(aoi, after)
     annual.check_pair(folder, aoi, before, after)
     inputs = folder / "inputs"
-    tag, name, want = expected_hash(aoi, before, before_tag, inputs)
+    tag, name, want = expected_hash(aoi, before, before_tag)
     dest = folder / f"{aoi}_{before}_composite.tif"
     record = folder / "before.json"
     params = {"tag": tag, "file": name, "sha256": want}
