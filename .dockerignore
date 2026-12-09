@@ -1,0 +1,5 @@
+# the image needs only the pin files; everything else stays out of the build context
+*
+!docker/torch-cpu.txt
+!requirements-cpu.txt
+!requirements-linux.lock.txt
