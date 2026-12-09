@@ -17,7 +17,6 @@ dependencies = [
     "folium",
     "lightgbm",
     "matplotlib",
-    "mlflow",
     "numpy",
     "odc-geo",
     "odc-stac",
@@ -37,6 +36,7 @@ dependencies = [
 
 [project.optional-dependencies]
 ee = ["earthengine-api"]
+train = ["mlflow"]  # run tracking, only for the training scripts
 dev = ["detect-secrets", "pre-commit", "pytest", "ruff"]
 
 [tool.setuptools.packages.find]

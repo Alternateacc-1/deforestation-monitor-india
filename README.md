@@ -40,7 +40,7 @@ Python 3.12. Install PyTorch first (the CUDA 12.8 build was used for training), 
 python -m venv .venv
 .venv\Scripts\activate          # Linux / macOS: source .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-pip install -e ".[dev]"         # add ",ee" for the Dynamic World export
+pip install -e ".[dev,train]"   # add ",ee" for the Dynamic World export
 pytest
 ```
 
