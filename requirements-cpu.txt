@@ -6,7 +6,7 @@
 # torch 2.15.0 and torchvision 0.29.2 (CPU builds, the Phase 2 versions) come first, from docker/torch-cpu.txt.
 # Patched here but not in the Windows lock, because they cannot change results (checked by scripts/check_locks.py):
 #   filelock 4.2.4 -> 4.3.0 and setuptools 78.1.0 -> 84.2.1 (security fixes).
-# Added for CI, not in the Windows lock: ruff (lint only).
+# Added, not in the Windows lock: ruff (CI lint only); jsonschema and its dependencies (STAC validation only).
 affine==3.0.1
 anyio==4.16.0
 attrs==26.1.0
@@ -32,6 +32,8 @@ idna==3.21
 iniconfig==2.3.1
 Jinja2==3.1.6
 joblib==1.6.0
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
 kiwisolver==1.5.1
 lightgbm==4.7.0
 locket==1.0.0
@@ -81,8 +83,10 @@ pytest==9.2.0
 python-dateutil==2.9.0.post0
 PyYAML==6.0.4
 rasterio==1.5.2
+referencing==0.37.0
 requests==2.34.2
 rioxarray==0.23.0
+rpds-py==2026.9.1
 ruff==0.17.6
 safetensors==0.8.0
 scikit-learn==1.9.1

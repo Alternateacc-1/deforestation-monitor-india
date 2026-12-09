@@ -15,6 +15,7 @@ requires-python = ">=3.12"
 dependencies = [
     "affine",
     "folium",
+    "jsonschema",  # STAC catalog validation
     "lightgbm",
     "matplotlib",
     "numpy",
