@@ -113,6 +113,25 @@ def test_stats_file_holds_no_local_path(tmp_path):
     assert "band_mean" in text  # the numbers did get copied
 
 
+def test_windows_are_valid_and_apart():
+    pick_windows = load_script("scripts/predict/make_parity_fixtures.py").pick_windows
+    valid = np.ones((1024, 1024), bool)
+    valid[700, 300] = False  # every window holding this pixel must be skipped
+    picks = pick_windows(valid)
+    assert len(picks) == 4 and picks == pick_windows(valid)  # same draw every time
+    for i, (r, c) in enumerate(picks):
+        assert r % 128 == 0 and c % 128 == 0 and r + 256 <= 1024 and c + 256 <= 1024
+        assert valid[r : r + 256, c : c + 256].all()
+        for r2, c2 in picks[:i]:
+            assert abs(r - r2) >= 256 or abs(c - c2) >= 256
+
+
+def test_windows_stop_when_too_few():
+    pick_windows = load_script("scripts/predict/make_parity_fixtures.py").pick_windows
+    with pytest.raises(SystemExit, match="only 1"):
+        pick_windows(np.ones((256, 384), bool))  # 2 candidates, and they overlap
+
+
 def test_grid_must_be_covered_exactly():
     import torch
 
