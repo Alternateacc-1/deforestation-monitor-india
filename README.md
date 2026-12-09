@@ -96,7 +96,10 @@ python scripts/evaluate/compare_hansen.py hasdeo_large
 The `sample_*.py` scripts draw the reference points and `make_labelling_page.py` builds the labelling page. The
 `docs/manifest_*.json` files record the development commit the data were made at (from the private development
 history, not this repository's); the file hashes in them are what verify the data. Imagery, labels, composites and
-model weights are not in git; models will be published as release assets.
+model weights are not in git. The deployed models are the release `models-v2` (`MODEL_CARD.md`) and the Phase 1
+composites the release `composites-v1` (`docs/DATASHEET.md`); their sha256 are in `models/`. `predict_map.py` uses
+the released models from `MODEL_DIR` (default `outputs/models`) and stops if a hash does not match;
+`predict_singrauli_maps.sh` passes `--phase1` to use the models trained by the commands above instead.
 
 ## Limits
 
