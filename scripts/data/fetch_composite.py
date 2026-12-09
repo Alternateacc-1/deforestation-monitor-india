@@ -36,11 +36,12 @@ def scale_offsets(items):
     # all items must agree, otherwise the median would mix different scales
     scale_offset = {}
     for b in BANDS:
-        rb = items[0].assets[b].extra_fields["raster:bands"][0]
-        scale_offset[b] = (rb["scale"], rb["offset"])
         for it in items:
-            rb2 = it.assets[b].extra_fields["raster:bands"][0]
-            if (rb2["scale"], rb2["offset"]) != scale_offset[b]:
+            bands = it.assets[b].extra_fields.get("raster:bands") or [{}]
+            if "scale" not in bands[0] or "offset" not in bands[0]:
+                raise ValueError(f"{it.id} has no scale/offset for {b}")
+            pair = (bands[0]["scale"], bands[0]["offset"])
+            if scale_offset.setdefault(b, pair) != pair:
                 raise ValueError(f"{it.id} has different scale/offset for {b}")
     return scale_offset
 

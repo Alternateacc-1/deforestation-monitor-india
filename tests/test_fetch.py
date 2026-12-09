@@ -154,6 +154,21 @@ def test_composite_and_count(fetch):
     assert not (fetch.folder / "preview").exists()
 
 
+def test_scale_offset_missing_or_different_stops():
+    fc = load_fetch()
+    items = [fake_item(i) for i in ITEM_IDS]
+    assert fc.scale_offsets(items)["red"] == (0.0001, -0.1)
+    items[1].assets["red"] = SimpleNamespace(extra_fields={"raster:bands": [{"scale": 0.0001, "offset": 0.0}]})
+    with pytest.raises(ValueError, match="different scale/offset for red"):
+        fc.scale_offsets(items)
+    items[1].assets["red"] = SimpleNamespace(extra_fields={"raster:bands": [{"scale": 0.0001}]})
+    with pytest.raises(ValueError, match="no scale/offset for red"):
+        fc.scale_offsets(items)
+    items[1].assets["red"] = SimpleNamespace(extra_fields={})
+    with pytest.raises(ValueError, match="no scale/offset for red"):
+        fc.scale_offsets(items)
+
+
 def test_rerun_skips_the_download(fetch, monkeypatch):
     write_estimate(fetch.folder, 50.0)
     fetch.module.main("hasdeo_large", "dj2025", preview=False)
