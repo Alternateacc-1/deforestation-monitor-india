@@ -44,9 +44,9 @@ pip install -e ".[dev,train]"   # add ",ee" for the Dynamic World export
 pytest
 ```
 
-The exact versions behind the reported numbers are in `requirements.lock.txt` (Windows, CUDA 12.8). Scripts find the
-repository root from the current folder (the nearest `pyproject.toml`), so run them from inside the repository, or
-set `DEFMON_ROOT`.
+The exact versions behind the reported numbers are in `requirements.lock.txt` (Windows, CUDA 12.8), kept unchanged as
+the Phase 1 record; Linux uses the same pins in `requirements-cpu.txt`. Scripts find the repository root from the
+current folder (the nearest `pyproject.toml`), so run them from inside the repository, or set `DEFMON_ROOT`.
 
 ## Reproducing Phase 1
 
