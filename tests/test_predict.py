@@ -186,9 +186,9 @@ def test_windows_stop_when_too_few():
 def test_grid_must_be_covered_exactly():
     import torch
 
-    with pytest.raises(AssertionError, match="cover the grid"):
+    with pytest.raises(ValueError, match="cover the grid"):
         P.unet_prob(np.zeros((6, 300, 256), "float32"), None, [0] * 6, [1] * 6, torch.device("cpu"))
-    with pytest.raises(AssertionError, match="smaller than 256"):
+    with pytest.raises(ValueError, match="smaller than 256"):
         P.unet_prob(np.zeros((6, 200, 256), "float32"), None, [0] * 6, [1] * 6, torch.device("cpu"))
 
 

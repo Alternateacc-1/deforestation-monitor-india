@@ -176,14 +176,16 @@ def unet_prob(bands, model, mean, std, device):
     import torch
 
     H, W = bands.shape[1:]
-    assert H >= TILE and W >= TILE, f"windows must cover the grid exactly: grid {H} x {W} is smaller than {TILE} px"
+    if H < TILE or W < TILE:  # a real check, not an assert: python -O would drop an assert
+        raise ValueError(f"windows must cover the grid exactly: grid {H} x {W} is smaller than {TILE} px")
     order = [FILE_BANDS.index(b) for b in UNET_BANDS]
     mean = np.array(mean, "float32")[:, None, None]
     std = np.array(std, "float32")[:, None, None]
     x_all = np.nan_to_num((bands[order] - mean) / std, nan=0.0).astype("float32")  # same as in training
     starts_r = list(range(0, H - TILE + 1, STRIDE))
     starts_c = list(range(0, W - TILE + 1, STRIDE))
-    assert starts_r[-1] + TILE == H and starts_c[-1] + TILE == W, "windows must cover the grid exactly"
+    if starts_r[-1] + TILE != H or starts_c[-1] + TILE != W:
+        raise ValueError("windows must cover the grid exactly")
     wins = [(r0, c0) for r0 in starts_r for c0 in starts_c]
     prob_sum = np.zeros((H, W), "float32")
     n = np.zeros((H, W), "float32")
