@@ -107,5 +107,5 @@ model weights are not in git; models will be published as release assets.
 ## Data attribution and licence
 
 Data sources and credit lines are in `DATA_ATTRIBUTION.md`; contains modified Copernicus Sentinel data. Code: MIT
-(`LICENSE`). Maps, polygons and other outputs of this project: CC BY 4.0, with those credit lines. To cite this work,
-see `CITATION.cff`.
+(`LICENSE`). Maps, polygons and other outputs of this project: CC BY 4.0, with those credit lines
+(`LICENSE-outputs.md`). To cite this work, see `CITATION.cff`.
