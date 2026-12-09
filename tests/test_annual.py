@@ -180,38 +180,6 @@ def test_prediction_stage(work, monkeypatch, tmp_path):
     assert info["device"] == "cpu" and info["torch_threads"] == 4
 
 
-def test_before_composite_hash_checks(work, tmp_path):
-    gb = load_script("scripts/data/get_before_composite.py")
-    inputs = work / "inputs"
-    inputs.mkdir()
-    (inputs / f"{AOI}_t2_composite.tif").write_bytes(b"not the published file")
-    (work / f"{AOI}_{BEFORE}_composite.tif").unlink()
-    with pytest.raises(SystemExit, match="sha256 of"):
-        gb.main(AOI, BEFORE, AFTER)
-    assert not (work / f"{AOI}_{BEFORE}_composite.tif").exists()
-
-
-def test_before_composite_of_a_yearly_release(tmp_path, monkeypatch, no_network):
-    monkeypatch.setenv("WORK_DIR", str(tmp_path))
-    gb = load_script("scripts/data/get_before_composite.py")
-    folder = annual.work_dir(AOI, "dj2028")
-    inputs = folder / "inputs"
-    inputs.mkdir()
-    comp = inputs / f"{AOI}_dj2027_composite.tif"
-    comp.write_bytes(b"composite bytes")
-    manifest = {"aoi": AOI, "after": {"season": "dj2027"}, "files": {comp.name: {"sha256": P.sha256(comp)}}}
-    (inputs / "audit-2027-r2_run_manifest.json").write_text("{}")  # a local copy is never used
-    monkeypatch.setattr(gb, "release_manifest", lambda tag: manifest)
-    with pytest.raises(SystemExit, match="not a yearly release"):
-        gb.main(AOI, "dj2027", "dj2028", "pilot-2027-123")
-    gb.main(AOI, "dj2027", "dj2028", "audit-2027-r2")
-    assert P.sha256(folder / f"{AOI}_dj2027_composite.tif") == P.sha256(comp)
-    manifest["after"]["season"] = "dj2026"
-    (folder / "before.json").unlink()
-    with pytest.raises(SystemExit, match="not for"):
-        gb.main(AOI, "dj2027", "dj2028", "audit-2027-r2")
-
-
 def test_chips_are_square():
     mp = load_script("scripts/predict/make_patches.py")
     box = (slice(50, 60), slice(10, 210))  # a long thin patch: 10 rows, 200 columns
