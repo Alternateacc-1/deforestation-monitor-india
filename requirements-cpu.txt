@@ -4,7 +4,7 @@
 # needs at run time: no pywin32, no training-only packages (mlflow, earthengine-api, pre-commit, detect-secrets).
 # torch 2.15.0 and torchvision 0.29.2 (CPU builds, the Phase 2 versions) come first, from docker/torch-cpu.txt.
 # Patched here but not in the Windows lock, because they cannot change results (checked by scripts/check_locks.py):
-#   filelock 4.2.4 -> 4.3.0 and setuptools 78.1.0 -> 81.0.0 (security fixes; torch 2.11 needs setuptools < 82).
+#   filelock 4.2.4 -> 4.3.0 and setuptools 78.1.0 -> 84.2.1 (security fixes).
 # Added for CI, not in the Windows lock: ruff (lint only).
 affine==3.0.1
 anyio==4.16.0
@@ -87,7 +87,7 @@ safetensors==0.8.0
 scikit-learn==1.9.1
 scipy==1.18.1
 segmentation_models_pytorch==0.6.0
-setuptools==81.0.0
+setuptools==84.2.1
 shapely==2.2.0
 six==1.17.0
 sympy==1.14.0

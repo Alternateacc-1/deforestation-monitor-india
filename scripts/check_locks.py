@@ -17,7 +17,7 @@ LINUX = ["requirements-cpu.txt", "docker/torch-cpu.txt", "requirements-linux.loc
 # filelock, setuptools: tooling that cannot change results.
 # torch, torchvision: the Phase 2 versions. The Phase 1 U-Net change map rebuilt with them (same fold models, laptop
 # GPU) had 0 pixels different from the published one.
-PATCHED = {"filelock": "4.3.0", "setuptools": "81.0.0", "torch": "2.15.0", "torchvision": "0.29.2"}
+PATCHED = {"filelock": "4.3.0", "setuptools": "84.2.1", "torch": "2.15.0", "torchvision": "0.29.2"}
 
 
 def read_pins(path: Path) -> dict[str, str]:

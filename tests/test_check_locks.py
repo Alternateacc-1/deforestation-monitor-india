@@ -47,7 +47,7 @@ def test_patched_tooling_only_at_the_documented_version(tmp_path):
     write(tmp_path, "requirements.lock.txt", "setuptools==78.1.0\n")
     write(tmp_path, "requirements-cpu.txt", "setuptools==80.0.0\n")
     out = run(tmp_path)
-    assert out.returncode == 1 and "documented patched version is 81.0.0" in out.stdout
+    assert out.returncode == 1 and "documented patched version is 84.2.1" in out.stdout
 
 
 def test_no_linux_file_fails(tmp_path):
