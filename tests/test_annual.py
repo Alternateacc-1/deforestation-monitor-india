@@ -96,7 +96,8 @@ def write_probs(folder):
     # the record and models.json the CPU prediction stage would write
     (folder / "models.json").write_text(json.dumps({"device": "cpu", "torch_threads": 4}))
     outs = [folder / f"{AOI}_{s}_forest_prob.tif" for s in [BEFORE, AFTER]] + [folder / "models.json"]
-    annual.write_record(folder / "predict_cpu.json", {}, {}, outs)
+    comps = {f"{AOI}_{s}_composite.tif": folder / f"{AOI}_{s}_composite.tif" for s in [BEFORE, AFTER]}
+    annual.write_record(folder / "predict_cpu.json", comps, {}, outs)
 
 
 def run_stages(folder):
@@ -328,7 +329,21 @@ def test_release_needs_a_final_gate_result(work, status):
         gate.unlink()
     else:
         gate.write_text(json.dumps({**json.loads(gate.read_text()), "status": status}))
-    with pytest.raises(SystemExit, match="gate"):
+    with pytest.raises(SystemExit, match="gate status|no gate.json"):
+        load_script("scripts/data/make_release.py").main(AOI, BEFORE, AFTER)
+
+
+@pytest.mark.parametrize("record", ["gate_stage.json", "drift_stage.json"])
+@pytest.mark.parametrize("passed", [True, False])
+def test_release_needs_the_gate_and_drift_records(work, record, passed):
+    if passed:
+        write_probs(work)
+        run_stages(work)
+    else:
+        write_estimate(work, DATES[:4])
+        release_after_gate(work, items_only=True)
+    (work / record).unlink()
+    with pytest.raises(SystemExit, match=f"no record of {record}"):
         load_script("scripts/data/make_release.py").main(AOI, BEFORE, AFTER)
 
 
