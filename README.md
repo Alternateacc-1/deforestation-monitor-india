@@ -44,9 +44,10 @@ pip install -e ".[dev,train]"   # add ",ee" for the Dynamic World export
 pytest
 ```
 
-The exact versions behind the reported numbers are in `requirements.lock.txt` (Windows, CUDA 12.8), kept unchanged as
-the Phase 1 record; Linux uses the same pins in `requirements-cpu.txt`, except torch 2.15.0 and a few security fixes
-(listed in `scripts/check_locks.py`). Scripts find the repository root from the current folder (the nearest
+The exact versions behind the reported numbers (Windows, CUDA 12.8) are the file `phase1-windows-environment.txt` in
+the release `models-v2`, kept unchanged as the Phase 1 record (sha256 in `models/models-v2.sha256`); Linux uses the
+same pins in `requirements-cpu.txt`, except torch 2.15.0 and a few security fixes (listed in `scripts/check_locks.py`,
+which downloads that file and compares). Scripts find the repository root from the current folder (the nearest
 `pyproject.toml`), so run them from inside the repository, or set `DEFMON_ROOT`.
 
 ## Reproducing Phase 1

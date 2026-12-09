@@ -11,7 +11,7 @@ license = "MIT"
 authors = [{ name = "Tejas Mogare" }]
 requires-python = ">=3.12"
 # torch is installed first from the PyTorch CUDA index (see README); the versions behind the reported
-# numbers are pinned in requirements.lock.txt
+# numbers are pinned in phase1-windows-environment.txt (release models-v2)
 dependencies = [
     "affine",
     "folium",

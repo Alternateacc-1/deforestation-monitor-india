@@ -17,7 +17,7 @@ or a lock file. `scripts/predict/predict_map.py` checks the model files and `mod
 | `train_stats_v2.json` | band and index distribution of the training composites, the baseline for drift checks (strict JSON: the 9 inner PSI edges as numbers, the outer edges -inf / +inf stated as text) |
 | `parity_fixtures_v2.npz` | 4 fixed input windows and the models' output on them, to check another machine gives the same numbers |
 | `requirements-laptop-phase2.lock.txt` | exact package versions of the environment that made the fixtures |
-| `phase1-windows-environment.txt` | `requirements.lock.txt` unchanged: exact package versions of the environment the models were trained in |
+| `phase1-windows-environment.txt` | exact package versions of the environment the models were trained in (the former `requirements.lock.txt` of this repository, unchanged) |
 | `SHA256SUMS` | sha256 of all files above |
 
 The two environment files are records of where the models were trained and where the fixtures were made, not
@@ -87,7 +87,7 @@ accuracy is unknown until new points are labelled.
 ## Software
 
 - Trained with torch 2.11.0+cu128, segmentation_models_pytorch 0.6.0, timm 1.0.31, LightGBM 4.7.0
-  (`requirements.lock.txt`, Windows; U-Nets on a laptop GPU, LightGBM on the CPU).
+  (`phase1-windows-environment.txt`, a release file; Windows; U-Nets on a laptop GPU, LightGBM on the CPU).
 - Yearly inference uses torch 2.15.0: the CPU build on Linux (`docker/torch-cpu.txt`, `requirements-linux.lock.txt`)
   and the CUDA 13.2 build on the laptop (`requirements-laptop-phase2.lock.txt`, a release file). torchvision moved with
   torch (0.26.0 to 0.29.2); segmentation_models_pytorch, timm and LightGBM are the same versions as in training.

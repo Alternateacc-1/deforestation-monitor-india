@@ -1,7 +1,8 @@
 # Linux CPU pins (Python 3.12). The Docker image and setup.sh install requirements-linux.lock.txt, which CI makes
 # from these pins (the same versions, with the hash of each wheel).
-# Same pins as requirements.lock.txt (the Windows environment behind the Phase 1 numbers), limited to what the code
-# needs at run time: no pywin32, no training-only packages (mlflow, earthengine-api, pre-commit, detect-secrets).
+# Same pins as phase1-windows-environment.txt (release models-v2: the Windows environment behind the Phase 1
+# numbers), limited to what the code needs at run time: no pywin32, no training-only packages (mlflow,
+# earthengine-api, pre-commit, detect-secrets).
 # torch 2.15.0 and torchvision 0.29.2 (CPU builds, the Phase 2 versions) come first, from docker/torch-cpu.txt.
 # Patched here but not in the Windows lock, because they cannot change results (checked by scripts/check_locks.py):
 #   filelock 4.2.4 -> 4.3.0 and setuptools 78.1.0 -> 84.2.1 (security fixes).
