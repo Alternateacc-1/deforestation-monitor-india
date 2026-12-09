@@ -14,7 +14,7 @@ from defmon.paths import ROOT
 WINDOWS = "requirements.lock.txt"
 LINUX = ["requirements-cpu.txt", "docker/torch-cpu.txt", "requirements-linux.lock.txt"]
 # security fixes in tooling that cannot change results; the Windows lock stays as it was for Phase 1
-PATCHED = {"filelock": "4.3.0", "setuptools": "84.1.0"}
+PATCHED = {"filelock": "4.3.0", "setuptools": "81.0.0"}
 
 
 def read_pins(path: Path) -> dict[str, str]:
