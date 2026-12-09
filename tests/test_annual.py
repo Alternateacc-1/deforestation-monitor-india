@@ -256,3 +256,18 @@ def test_cpu_and_gpu_predictions_never_share_a_folder(work, monkeypatch):
     (work / "predict_cpu.json").write_text("{}")
     with pytest.raises(SystemExit, match="cpu prediction"):
         pp.main(AOI, BEFORE, AFTER, "cuda")
+
+
+def test_overviews_must_use_the_right_resampling(tmp_path):
+    mr = load_script("scripts/data/make_release.py")
+    like = tmp_path / "like.tif"
+    write_tif(like, np.zeros((1, 2048, 2048), "uint8"), 255)
+    data = np.zeros((2048, 2048), "uint8")
+    annual.write_cog(tmp_path / "a_change.tif", data, like, 255, "NEAREST")
+    annual.write_cog(tmp_path / "a_forest_prob.tif", data.astype("float32"), like, np.nan, "AVERAGE")
+    mr.check_cogs(tmp_path)
+    with rasterio.open(tmp_path / "a_change.tif") as src:
+        assert src.overviews(1)  # big enough to have overviews, so the tag is really checked
+    annual.write_cog(tmp_path / "b_valid_count.tif", data, like, 255, "AVERAGE")
+    with pytest.raises(SystemExit, match="NEAREST"):
+        mr.check_cogs(tmp_path)

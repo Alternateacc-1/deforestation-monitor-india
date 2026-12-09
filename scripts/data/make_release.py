@@ -118,11 +118,25 @@ def validate_stac(catalog_path):
     pystac.Catalog.from_file(str(catalog_path)).validate_all()
 
 
+def overview_resampling(name):
+    """How the overviews of a released raster must be made; None for the composite, which is copied unchanged."""
+    if name.endswith(("_change.tif", "_change_05ha.tif", "_valid_count.tif")):
+        return "NEAREST"  # classes and counts are never blended
+    if name.endswith("_forest_prob.tif"):
+        return "AVERAGE"
+    return None
+
+
 def check_cogs(folder):
     for path in sorted(folder.glob("*.tif")):
         with rasterio.open(path) as src:
-            if src.tags(ns="IMAGE_STRUCTURE").get("LAYOUT") != "COG":
-                raise SystemExit(f"stop: {path.name} is not a Cloud-Optimized GeoTIFF")
+            tags = src.tags(ns="IMAGE_STRUCTURE")
+            has_overviews = bool(src.overviews(1))
+        if tags.get("LAYOUT") != "COG":
+            raise SystemExit(f"stop: {path.name} is not a Cloud-Optimized GeoTIFF")
+        wanted = overview_resampling(path.name)
+        if wanted and has_overviews and tags.get("OVERVIEW_RESAMPLING") != wanted:
+            raise SystemExit(f"stop: overviews of {path.name} are not made with {wanted}")
 
 
 REQUIRED_RECORDS = ["predict_cpu.json", "change_stage.json", "patches_stage.json"]
