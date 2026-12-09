@@ -188,6 +188,47 @@ def test_grid_must_be_covered_exactly():
 
     with pytest.raises(AssertionError, match="cover the grid"):
         P.unet_prob(np.zeros((6, 300, 256), "float32"), None, [0] * 6, [1] * 6, torch.device("cpu"))
+    with pytest.raises(AssertionError, match="smaller than 256"):
+        P.unet_prob(np.zeros((6, 200, 256), "float32"), None, [0] * 6, [1] * 6, torch.device("cpu"))
+
+
+def test_windows_are_placed_where_they_belong():
+    # a "model" that returns its first input channel: overlapping windows then agree, so the result must be
+    # exactly sigmoid(normalised red) at every pixel, whatever the overlap
+    import torch
+
+    rng = np.random.default_rng(2)
+    bands = rng.uniform(0.01, 0.4, (6, 384, 512)).astype("float32")
+    mean, std = [0.07, 0.06, 0.04, 0.23, 0.22, 0.13], [0.04, 0.02, 0.02, 0.04, 0.07, 0.06]
+    prob = P.unet_prob(bands, lambda x: x[:, :1], mean, std, torch.device("cpu"))
+    red = (bands[2] - np.float32(mean[0])) / np.float32(std[0])
+    assert np.allclose(prob, 1 / (1 + np.exp(-red)), atol=1e-6)
+
+
+def test_every_pixel_is_the_mean_of_its_windows():
+    # a "model" that answers with the number of the window: each pixel must get the mean over the windows that
+    # hold it (1 at the corners, 2 along the edges, 4 inside, at stride 128)
+    import torch
+
+    H, W = 384, 512
+    seen = []
+
+    def numbered(x):
+        out = torch.zeros((x.shape[0], 1, 256, 256))
+        for i in range(x.shape[0]):
+            out[i] = len(seen)
+            seen.append(len(seen))
+        return out
+
+    prob = P.unet_prob(np.zeros((6, H, W), "float32"), numbered, [0] * 6, [1] * 6, torch.device("cpu"))
+    wins = [(r, c) for r in range(0, H - 255, 128) for c in range(0, W - 255, 128)]
+    assert len(seen) == len(wins) == 2 * 3
+    total, n = np.zeros((H, W)), np.zeros((H, W))
+    for k, (r, c) in enumerate(wins):
+        total[r : r + 256, c : c + 256] += 1 / (1 + np.exp(-k))
+        n[r : r + 256, c : c + 256] += 1
+    assert n.min() == 1 and n[0, 0] == 1 and n[0, 200] == 2 and n[200, 200] == 4
+    assert np.allclose(prob, total / n, atol=1e-6)
 
 
 def synthetic_bands():

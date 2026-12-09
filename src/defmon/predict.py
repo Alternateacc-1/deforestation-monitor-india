@@ -176,6 +176,7 @@ def unet_prob(bands, model, mean, std, device):
     import torch
 
     H, W = bands.shape[1:]
+    assert H >= TILE and W >= TILE, f"windows must cover the grid exactly: grid {H} x {W} is smaller than {TILE} px"
     order = [FILE_BANDS.index(b) for b in UNET_BANDS]
     mean = np.array(mean, "float32")[:, None, None]
     std = np.array(std, "float32")[:, None, None]
