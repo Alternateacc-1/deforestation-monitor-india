@@ -38,12 +38,11 @@ from shapely.geometry import box, mapping, shape
 from defmon import annual, seasons
 from defmon import change as C
 from defmon import predict as P
-from defmon.paths import ROOT
 from defmon.predict import read_hash_list, sha256
 
 REPO = Path(__file__).resolve().parents[2]  # the code, for the git commit
 FRAMING = "Detected canopy change with stated uncertainty."
-QUALITY_CONFIG = ROOT / "configs" / "quality.yaml"
+QUALITY_CONFIG = REPO / "configs" / "quality.yaml"  # the gate's thresholds, next to the code
 ACCURACY = "Accuracy statement: not fixed yet; it is added before the first published yearly run."
 LICENCE = "CC-BY-4.0"
 

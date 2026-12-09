@@ -14,6 +14,7 @@ printed; the shares are in gate.json.
 import argparse
 import json
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 import rasterio
@@ -22,10 +23,10 @@ from affine import Affine
 from rasterio.crs import CRS
 
 from defmon import annual, s2_items
-from defmon.paths import ROOT
 from defmon.predict import FILE_BANDS, sha256
 
-CONFIG = ROOT / "configs" / "quality.yaml"
+# next to the code, not under DEFMON_ROOT (which may point at a data folder), like the release hash lists
+CONFIG = Path(__file__).resolve().parents[2] / "configs" / "quality.yaml"
 KEYS = ["max_cloud_pct", "min_items", "min_obs", "min_obs_pct", "min_valid_pct"]
 GRID_TOLERANCE = 1e-6  # metres, for each transform coefficient: float noise only, any real shift is far larger
 
