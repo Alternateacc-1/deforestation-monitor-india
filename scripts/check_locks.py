@@ -1,8 +1,8 @@
 """Check that the Linux pin files agree with the Windows lock behind the Phase 1 numbers.
 
 A package pinned in both must have the same version (build tags such as +cu128 / +cpu are ignored). A Linux file may
-pin fewer packages, or packages the Windows lock does not have. Only the tooling packages in PATCHED may differ, and
-then only at the version listed there. Usage: python scripts/check_locks.py [repository folder]
+pin fewer packages, or packages the Windows lock does not have. Only the packages in PATCHED may differ, and then
+only at the version listed there. Usage: python scripts/check_locks.py [repository folder]
 """
 
 import re
@@ -13,8 +13,11 @@ from defmon.paths import ROOT
 
 WINDOWS = "requirements.lock.txt"
 LINUX = ["requirements-cpu.txt", "docker/torch-cpu.txt", "requirements-linux.lock.txt"]
-# security fixes in tooling that cannot change results; the Windows lock stays as it was for Phase 1
-PATCHED = {"filelock": "4.3.0", "setuptools": "81.0.0"}
+# Newer on purpose (security fixes); the Windows lock stays as it was for Phase 1.
+# filelock, setuptools: tooling that cannot change results.
+# torch, torchvision: the Phase 2 versions. The Phase 1 U-Net change map rebuilt with them (same fold models, laptop
+# GPU) had 0 pixels different from the published one.
+PATCHED = {"filelock": "4.3.0", "setuptools": "81.0.0", "torch": "2.15.0", "torchvision": "0.29.2"}
 
 
 def read_pins(path: Path) -> dict[str, str]:

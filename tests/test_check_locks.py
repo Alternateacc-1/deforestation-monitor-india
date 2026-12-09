@@ -27,7 +27,7 @@ def test_repository_locks_agree():
 def test_subset_build_tags_and_patched_tooling_pass(tmp_path):
     write(tmp_path, "requirements.lock.txt", "numpy==2.5.4\ntorch==2.11.0+cu128\nfilelock==4.2.4\npywin32==312\n")
     write(tmp_path, "requirements-cpu.txt", "# comment\nNumPy==2.5.4\nfilelock==4.3.0\nruff==0.17.6\n")
-    write(tmp_path, "docker/torch-cpu.txt", "torch==2.11.0+cpu --hash=sha256:00ff\n")
+    write(tmp_path, "docker/torch-cpu.txt", "torch==2.15.0+cpu --hash=sha256:00ff\n")
     out = run(tmp_path)
     assert out.returncode == 0, out.stdout
     assert "2 file(s) checked" in out.stdout
@@ -40,7 +40,7 @@ def test_changed_pin_fails(tmp_path):
     out = run(tmp_path)
     assert out.returncode == 1
     assert "numpy 2.5.5: the Windows lock has 2.5.4" in out.stdout
-    assert "torch 2.13.0: the Windows lock has 2.11.0" in out.stdout
+    assert "torch 2.13.0: the documented patched version is 2.15.0" in out.stdout
 
 
 def test_patched_tooling_only_at_the_documented_version(tmp_path):

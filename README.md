@@ -45,8 +45,9 @@ pytest
 ```
 
 The exact versions behind the reported numbers are in `requirements.lock.txt` (Windows, CUDA 12.8), kept unchanged as
-the Phase 1 record; Linux uses the same pins in `requirements-cpu.txt`. Scripts find the repository root from the
-current folder (the nearest `pyproject.toml`), so run them from inside the repository, or set `DEFMON_ROOT`.
+the Phase 1 record; Linux uses the same pins in `requirements-cpu.txt`, except torch 2.15.0 and a few security fixes
+(listed in `scripts/check_locks.py`). Scripts find the repository root from the current folder (the nearest
+`pyproject.toml`), so run them from inside the repository, or set `DEFMON_ROOT`.
 
 ## Reproducing Phase 1
 
