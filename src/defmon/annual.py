@@ -2,7 +2,8 @@
 
 Every stage writes into WORK_DIR/<aoi>/<year>/ (WORK_DIR defaults to <root>/work), year = the year of the "after"
 season. Each stage also writes <stage>.json with the sha256 of its inputs, its parameters and the sha256 of its
-outputs. A re-run skips a stage whose record still matches, and redoes it otherwise.
+outputs. A re-run skips a stage whose record still matches, and redoes it otherwise. The quality gate, the drift
+report and the release are always made again.
 """
 
 import json

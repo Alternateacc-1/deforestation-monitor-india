@@ -22,7 +22,9 @@ import urllib.request
 from defmon import annual, seasons
 from defmon.predict import read_hash_list, sha256
 
-FIRST_YEARLY = 2026  # season of the first yearly release; earlier seasons only have the Phase 1 composites
+# season of the first yearly release; earlier seasons only have the Phase 1 composites. This holds for every AOI,
+# so a region added later needs its own published composite of dj2026 or a composites-v1 file to start from.
+FIRST_YEARLY = 2026
 
 
 def fetch(path, url):
