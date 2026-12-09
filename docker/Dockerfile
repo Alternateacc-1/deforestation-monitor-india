@@ -13,7 +13,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# LightGBM needs OpenMP (libgomp1), rasterio needs libexpat1. The installed Debian package versions go into a file so runs can record them.
+# LightGBM needs OpenMP (libgomp1), rasterio needs libexpat1. The installed Debian package versions go into a file
+# so runs can record them.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libgomp1 libexpat1 \
  && rm -rf /var/lib/apt/lists/* \
@@ -24,10 +25,10 @@ RUN apt-get update \
 COPY docker/torch-cpu.txt /tmp/torch-cpu.txt
 RUN pip install --no-deps --require-hashes --index-url https://download.pytorch.org/whl/cpu -r /tmp/torch-cpu.txt \
  && rm /tmp/torch-cpu.txt
-# --no-deps: the file lists every dependency, so pip cannot swap in a CUDA torch; pip check confirms it is complete.
-# The report lists every wheel installed here with its sha256; CI turns it into requirements-linux.lock.txt.
-COPY requirements-cpu.txt /tmp/requirements.txt
-RUN pip install --no-deps --report /usr/local/share/defmon/pip-report.json -r /tmp/requirements.txt \
+# The Linux lock: the exact wheels, hash-checked. --no-deps: it lists every dependency, so pip cannot swap in a
+# CUDA torch; pip check confirms it is complete. The report lets CI check that the lock still matches the image.
+COPY requirements-linux.lock.txt /tmp/requirements.txt
+RUN pip install --no-deps --require-hashes --report /usr/local/share/defmon/pip-report.json -r /tmp/requirements.txt \
  && pip check \
  && rm /tmp/requirements.txt
 

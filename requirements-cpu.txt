@@ -1,4 +1,5 @@
-# Linux CPU runtime for the Docker image and setup.sh (Python 3.12).
+# Linux CPU pins (Python 3.12). The Docker image and setup.sh install requirements-linux.lock.txt, which CI makes
+# from these pins (the same versions, with the hash of each wheel).
 # Same pins as requirements.lock.txt (the Windows environment behind the Phase 1 numbers), limited to what the code
 # needs at run time: no pywin32, no training-only packages (mlflow, earthengine-api, pre-commit, detect-secrets).
 # torch and torchvision (CPU builds of the same versions) come first, from docker/torch-cpu.txt.
