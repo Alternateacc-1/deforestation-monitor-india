@@ -1,0 +1,54 @@
+name: release-check
+
+# Downloads the models-v2 and composites-v1 release files by plain URL on a fresh runner, checks them against the
+# hash lists committed in models/, and loads and runs the released models in the Docker image.
+on:
+  push:
+    branches: [main]
+    paths:
+      - models/*.sha256
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Download and check releases
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # no token: the files must be public at these URLs
+      - name: Download the release files
+        run: |
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download"
+          for tag in models-v2 composites-v1; do
+            mkdir -p "downloads/$tag"
+            for name in $(awk '{print $2}' "models/$tag.sha256") SHA256SUMS; do
+              curl --fail --silent --show-error --location --retry 3 \
+                --output "downloads/$tag/$name" "$base/$tag/$name"
+            done
+          done
+
+      - name: Check sha256 against models/*.sha256
+        run: |
+          for tag in models-v2 composites-v1; do
+            echo "== $tag"
+            (cd "downloads/$tag" && sha256sum --check --strict "../../models/$tag.sha256")
+            cmp "downloads/$tag/SHA256SUMS" "models/$tag.sha256"
+          done
+
+      - name: Load and run the released models
+        run: |
+          docker pull "$(cat docker/IMAGE)"
+          docker run --rm --volume "$PWD:/work:ro" --env MODEL_DIR=/work/downloads/models-v2 "$(cat docker/IMAGE)" \
+            python -m pytest -q -p no:cacheprovider tests/test_release_models.py | tee pytest.log
+          grep -q "1 passed" pytest.log  # a skipped test would also exit 0
