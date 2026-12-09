@@ -46,6 +46,22 @@ def read_estimate(folder: Path, aoi_name: str, season: str, aoi: dict) -> dict:
     return est
 
 
+def require_item_check(folder: Path) -> None:
+    """Stop unless the quality gate's item check passed for the estimate.json now in the folder (ITEMS_OK, or PASS
+    after the full gate). Called before any download, so a year with too few items downloads nothing."""
+    gate, record, est = folder / "gate.json", folder / "gate_stage.json", folder / "estimate.json"
+    if not (gate.is_file() and record.is_file() and est.is_file()):
+        raise SystemExit(f"stop: no item check in {folder}: run quality_gate.py with --items-only first")
+    rec = json.loads(record.read_text())
+    ok = (
+        json.loads(gate.read_text())["status"] in ("ITEMS_OK", "PASS")
+        and rec["outputs"].get("gate.json") == sha256(gate)
+        and rec["inputs"].get("estimate.json") == sha256(est)
+    )
+    if not ok:
+        raise SystemExit(f"stop: the quality gate's item check did not pass for the estimate.json in {folder}")
+
+
 def check_pair(folder: Path, aoi: str, before: str, after: str) -> None:
     """Remember which season pair a folder is for, and refuse a different pair later."""
     seasons.year(before), seasons.year(after)  # format check

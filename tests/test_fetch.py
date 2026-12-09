@@ -62,6 +62,17 @@ def write_estimate(folder, asset_mb, ids=ITEM_IDS, over_cap=False):
     }
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "estimate.json").write_text(json.dumps(est))
+    write_gate(folder, "ITEMS_OK")
+
+
+def write_gate(folder, status):
+    """gate.json and its record as the quality gate's item check writes them."""
+    from defmon import annual
+
+    (folder / "gate.json").write_text(json.dumps({"status": status}))
+    annual.write_record(
+        folder / "gate_stage.json", {"estimate.json": folder / "estimate.json"}, {}, [folder / "gate.json"]
+    )
 
 
 @pytest.fixture
@@ -106,6 +117,23 @@ def test_estimate_over_cap_or_for_another_season_stops(fetch):
     est["aoi_settings"]["grid"]["width"] += 1  # the grid in aois.yaml changed after the estimate
     (fetch.folder / "estimate.json").write_text(json.dumps(est))
     with pytest.raises(SystemExit, match="other AOI settings"):
+        fetch.module.main("hasdeo_large", "dj2025", preview=False)
+    assert fetch.calls["search"] == 0
+
+
+def test_no_download_without_a_passed_item_check(fetch):
+    write_estimate(fetch.folder, 1.0)
+    write_gate(fetch.folder, "INSUFFICIENT_DATA")
+    with pytest.raises(SystemExit, match="item check did not pass"):
+        fetch.module.main("hasdeo_large", "dj2025", preview=False)
+    write_gate(fetch.folder, "ITEMS_OK")
+    est = json.loads((fetch.folder / "estimate.json").read_text())
+    est["total_mb"] = 6.0  # an estimate changed after the item check
+    (fetch.folder / "estimate.json").write_text(json.dumps(est))
+    with pytest.raises(SystemExit, match="item check did not pass"):
+        fetch.module.main("hasdeo_large", "dj2025", preview=False)
+    (fetch.folder / "gate.json").unlink()
+    with pytest.raises(SystemExit, match="no item check"):
         fetch.module.main("hasdeo_large", "dj2025", preview=False)
     assert fetch.calls["search"] == 0
 

@@ -1,8 +1,9 @@
 """One dry-season median composite of Sentinel-2 L2A (Earth Search) for an AOI, plus a count of valid observations.
 
 Usage: python scripts/data/fetch_composite.py <aoi> <season> [--no-preview]      (season key like dj2026)
-Needs WORK_DIR/<aoi>/<year>/estimate.json from estimate_download.py: without it, or with an estimate above the cap,
-nothing is requested. The items must be the ones in the estimate. The downloaded bytes are counted and the run stops
+Needs WORK_DIR/<aoi>/<year>/estimate.json from estimate_download.py and the quality gate's item check on it
+(quality_gate.py --items-only): without them, with an estimate above the cap or with too few items, nothing is
+requested. The items must be the ones in the estimate. The downloaded bytes are counted and the run stops
 once they pass 125% of the estimate for the assets read so far + 20 MB (checked after each asset, so at most one
 asset can be read past that point).
 Writes <aoi>_<season>_composite.tif (6 bands) and <aoi>_<season>_valid_count.tif into the work folder; without
@@ -110,6 +111,7 @@ def main(aoi_name, season, preview=True):
     cfg = yaml.safe_load(open(ROOT / "configs" / "aois.yaml"))
     aoi = cfg["aois"][aoi_name]
     est = annual.read_estimate(folder, aoi_name, season, aoi)  # before any network request
+    annual.require_item_check(folder)  # and only once the quality gate counted enough items
     record = folder / "fetch.json"
     tif_path = folder / f"{aoi_name}_{season}_composite.tif"
     count_path = folder / f"{aoi_name}_{season}_valid_count.tif"
