@@ -4,10 +4,10 @@ Usage: python scripts/predict/make_patches.py <aoi> <before> <after>
 Patches are the 8-connected patches of the 1 ha change map, numbered in raster-scan order of their first pixel
 (top row first, then left column): ids <aoi>-<year>-0001, ... Each patch becomes one Polygon or MultiPolygon (pixels
 that touch only at a corner are separate parts) in EPSG:4326, coordinates rounded to 7 decimals; its area is its
-pixel count x 0.01 ha (10 m pixels of the UTM grid). Chips: a square around each patch (its box + 10 px on each
-side, at least 64 px, moved inside the grid), red / green / blue of each composite, reflectance 0-0.3 stretched to
-0-255, no data black, the patch edge in yellow. Writes <aoi>_<before>_<after>_patches.geojson and chips/.
-Nothing about the patches is printed.
+pixel count x 0.01 ha (10 m pixels of the UTM grid). Chips: a square around each patch (side = the longer box side
++ 10 px on each side, at least 64 px, moved inside the grid), red / green / blue of each composite, reflectance
+0-0.3 stretched to 0-255, no data black, the patch edge in yellow. Writes <aoi>_<before>_<after>_patches.geojson
+and chips/. Nothing about the patches is printed.
 """
 
 import json
@@ -62,9 +62,16 @@ def polygons(lab, n, transform, crs):
     return out
 
 
-def chip_window(sl, size):
-    """Start and length of a chip along one axis, for a patch covering slice `sl` of a grid `size` px long."""
-    side = min(max(sl.stop - sl.start + 2 * MARGIN, MIN_SIDE), size)
+def chip_side(box):
+    """Side of the square chip of a patch whose box is `box` (row slice, column slice)."""
+    longest = max(box[0].stop - box[0].start, box[1].stop - box[1].start)
+    return max(longest + 2 * MARGIN, MIN_SIDE)
+
+
+def chip_window(sl, side, size):
+    """Start and length of the chip along one axis: `side` px centred on slice `sl`, kept inside a grid `size` px
+    long (cut to the grid when the grid is shorter)."""
+    side = min(side, size)
     centre = (sl.start + sl.stop) / 2
     start = int(round(centre - side / 2))
     return min(max(start, 0), size - side), side
@@ -115,8 +122,9 @@ def main(aoi, before, after):
     H, W = change.shape
     for k, sl in enumerate(find_objects(lab), start=1):
         pid = f"{aoi}-{year}-{k:04d}"
-        r0, h = chip_window(sl[0], H)
-        c0, w = chip_window(sl[1], W)
+        side = chip_side(sl)
+        r0, h = chip_window(sl[0], side, H)
+        c0, w = chip_window(sl[1], side, W)
         rows, cols = slice(r0, r0 + h), slice(c0, c0 + w)
         patch = lab[rows, cols] == k
         names = {}

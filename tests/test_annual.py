@@ -203,3 +203,16 @@ def test_before_composite_of_a_yearly_release(tmp_path, monkeypatch, no_network)
     (folder / "before.json").unlink()
     with pytest.raises(SystemExit, match="not for"):
         gb.main(AOI, "dj2027", "dj2028", "audit-2027-r2")
+
+
+def test_chips_are_square():
+    mp = load_script("scripts/predict/make_patches.py")
+    box = (slice(50, 60), slice(10, 210))  # a long thin patch: 10 rows, 200 columns
+    side = mp.chip_side(box)
+    rows = mp.chip_window(box[0], side, 1000)
+    cols = mp.chip_window(box[1], side, 1000)
+    assert side == 220 and rows[1] == cols[1] == 220
+    assert rows[0] <= 50 and rows[0] + rows[1] >= 60 and cols[0] <= 10 and cols[0] + cols[1] >= 210
+    assert mp.chip_side((slice(0, 3), slice(0, 3))) == 64
+    assert mp.chip_window(slice(0, 3), 64, 1000) == (0, 64)  # moved inside the grid at the edge
+    assert mp.chip_window(slice(0, 3), 64, 40) == (0, 40)  # cut to a grid smaller than the chip
