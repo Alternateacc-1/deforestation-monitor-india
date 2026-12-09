@@ -165,6 +165,24 @@ def recorded_outputs(folder):
     return outputs, absent
 
 
+def cpu_model():
+    """CPU model name; on Linux platform.processor() is empty, so it is read from /proc/cpuinfo."""
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.is_file():
+        for line in cpuinfo.read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    return platform.processor() or platform.machine()
+
+
+def github_run():
+    run = {k: os.environ[k] for k in ["GITHUB_RUN_ID", "GITHUB_EVENT_NAME", "GITHUB_SHA"] if k in os.environ}
+    if all(k in os.environ for k in ["GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"]):
+        e = os.environ
+        run["url"] = f"{e['GITHUB_SERVER_URL']}/{e['GITHUB_REPOSITORY']}/actions/runs/{e['GITHUB_RUN_ID']}"
+    return run
+
+
 def git_commit():
     try:
         head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
@@ -289,10 +307,8 @@ def main(aoi, before, after):
         "code": git_commit(),
         "image": os.environ.get("DEFMON_IMAGE", "none"),
         "versions": versions(),
-        "machine": {"cpu": platform.processor() or platform.machine(), "system": platform.system()},
-        "github_run": {
-            k: os.environ[k] for k in ["GITHUB_RUN_ID", "GITHUB_EVENT_NAME", "GITHUB_SHA"] if k in os.environ
-        },
+        "machine": {"cpu": cpu_model(), "system": platform.system()},
+        "github_run": github_run(),
         "files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in data_files},
         "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
