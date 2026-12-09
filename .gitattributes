@@ -3,3 +3,5 @@
 *.sh text eol=lf
 # hand-label copies and their SHA256SUMS: keep exact bytes (no CRLF conversion), so the sums stay valid
 reference/** -text
+# release hash lists: keep exact LF bytes so sha256sum -c works on every OS
+models/*.sha256 -text
