@@ -1,16 +1,19 @@
 """Collect the files of a yearly run into WORK_DIR/<aoi>/<year>/release/, the folder a release is made from.
 
 Usage: python scripts/data/make_release.py <aoi> <before> <after>
-Copies the rasters (all Cloud-Optimized GeoTIFFs: the new composite for next year's run, its valid-observation count,
-both forest probability maps, the 1 ha and 0.5 ha change maps), the patches GeoJSON and the chips (as chips.zip,
-because release files cannot sit in folders), and writes a flat static STAC catalog, run_manifest.json,
-summary.md and SHA256SUMS. The STAC catalog is validated with the schema copies inside pystac (no download) and
-every .tif must have the COG layout, else the stage stops. Only the sha256 of SHA256SUMS is printed.
-
-Only files made by the stages of this folder are released: the records of the prediction (CPU, 4 threads), change
-and patches stages must exist, models.json must say CPU with 4 threads, and every copied file must still have the
-sha256 its stage recorded. The fetch and before-composite records are checked when the folder has them; a folder
-without them (composites copied in by hand, as in a test run) says so in the manifest.
+The quality gate's result (gate.json) decides what is released; any status other than PASS or INSUFFICIENT_DATA
+stops the stage.
+PASS: the rasters (all Cloud-Optimized GeoTIFFs: the new composite for next year's run, its valid-observation count,
+both forest probability maps, the 1 ha and 0.5 ha change maps), the patches GeoJSON, the chips (as chips.zip,
+because release files cannot sit in folders), the gate and drift reports, a flat static STAC catalog,
+run_manifest.json, summary.md and SHA256SUMS. The STAC catalog is validated with the schema copies inside pystac
+(no download) and every .tif must have the COG layout, else the stage stops.
+INSUFFICIENT_DATA: only the gate and drift reports, run_manifest.json, summary.md and SHA256SUMS; no raster and no
+composite, so a published composite has always passed the gate.
+Only files made by the stages of this folder are released: every stage record the path needs must exist, every
+output it lists must still have its sha256, and every input it read must still be the same file (work folder files,
+models-v2 files, configs/quality.yaml). The maps must come from the CPU with 4 threads. Only the sha256 of SHA256SUMS
+is printed.
 """
 
 import datetime as dt
@@ -34,10 +37,13 @@ from shapely.geometry import box, mapping, shape
 
 from defmon import annual, seasons
 from defmon import change as C
-from defmon.predict import sha256
+from defmon import predict as P
+from defmon.paths import ROOT
+from defmon.predict import read_hash_list, sha256
 
 REPO = Path(__file__).resolve().parents[2]  # the code, for the git commit
 FRAMING = "Detected canopy change with stated uncertainty."
+QUALITY_CONFIG = ROOT / "configs" / "quality.yaml"
 ACCURACY = "Accuracy statement: not fixed yet; it is added before the first published yearly run."
 LICENCE = "CC-BY-4.0"
 
@@ -94,9 +100,8 @@ def write_stac(release, aoi, before, after, files):
     after_assets = {
         "composite": (files["composite"], cog, f"Sentinel-2 median composite {after} (6 bands)"),
         "forest_prob": (files["prob_after"], cog, f"U-Net forest score {after}"),
+        "valid_count": (files["count"], cog, f"valid observations per pixel {after}"),
     }
-    if "count" in files:
-        after_assets["valid_count"] = (files["count"], cog, f"valid observations per pixel {after}")
     cat.add_item(stac_item(f"{aoi}_{after}", [after], after_assets, files["composite"]))
     before_assets = {"forest_prob": (files["prob_before"], cog, f"U-Net forest score {before}")}
     cat.add_item(stac_item(f"{aoi}_{before}", [before], before_assets, files["prob_before"]))
@@ -139,30 +144,61 @@ def check_cogs(folder):
             raise SystemExit(f"stop: overviews of {path.name} are not made with {wanted}")
 
 
-REQUIRED_RECORDS = ["predict_cpu.json", "change_stage.json", "patches_stage.json"]
-STAGE1_RECORDS = ["before.json", "fetch.json"]  # only in a folder whose composites were made by the run
+PASS_RECORDS = [
+    "before.json",
+    "fetch.json",
+    "gate_stage.json",
+    "predict_cpu.json",
+    "change_stage.json",
+    "patches_stage.json",
+    "drift_stage.json",
+]
+INSUFFICIENT_RECORDS = ["gate_stage.json", "drift_stage.json"]  # + before.json, fetch.json if a composite was made
+INSUFFICIENT_FILES = {"gate.json", "drift.json", "drift.md", "run_manifest.json", "summary.md", "SHA256SUMS"}
 
 
-def recorded_outputs(folder):
-    """sha256 of every output named in the stage records, checked against the files on disk; and the stage-1 records
-    the folder does not have."""
-    missing = [r for r in REQUIRED_RECORDS if not (folder / r).is_file()]
+def same_input(folder, name, digest, models):
+    """True if an input a stage read is still that file: in the work folder, a models-v2 file or the gate config."""
+    if (folder / name).is_file():
+        return sha256(folder / name) == digest
+    if name in models:
+        return models[name] == digest
+    if name == QUALITY_CONFIG.name:
+        return sha256(QUALITY_CONFIG) == digest
+    return False
+
+
+def check_records(folder, records):
+    """sha256 of every output named in the stage records, after checking that each record exists, each output is
+    still on disk with its sha256 and each input is still the file the stage read."""
+    missing = [r for r in records if not (folder / r).is_file()]
     if missing:
         raise SystemExit(f"stop: no record of {', '.join(missing)} in {folder}: run those stages first")
-    if (folder / "predict_cuda.json").is_file():
-        raise SystemExit(f"stop: {folder} has a GPU prediction; only CPU maps are released")
+    models = read_hash_list(P.HASH_FILE)
     outputs = {}
-    absent = [r for r in STAGE1_RECORDS if not (folder / r).is_file()]
-    for r in REQUIRED_RECORDS + [r for r in STAGE1_RECORDS if r not in absent]:
-        outputs.update(json.loads((folder / r).read_text())["outputs"])
-    for name, digest in outputs.items():
-        path = folder / name
-        if not path.is_file() or sha256(path) != digest:
-            raise SystemExit(f"stop: {name} is not the file its stage recorded: run that stage again")
-    models = json.loads((folder / "models.json").read_text())
-    if models["device"] != "cpu" or models["torch_threads"] != 4:
-        raise SystemExit("stop: the forest maps were not made on the CPU with 4 threads")
-    return outputs, absent
+    for r in records:
+        rec = json.loads((folder / r).read_text())
+        for name, digest in rec["outputs"].items():
+            path = folder / name
+            if not path.is_file() or sha256(path) != digest:
+                raise SystemExit(f"stop: {name} is not the file its stage recorded: run that stage again")
+        for name, digest in rec["inputs"].items():
+            if not same_input(folder, name, digest, models):
+                raise SystemExit(f"stop: {name}, read by the stage of {r}, has changed since: run that stage again")
+        outputs.update(rec["outputs"])
+    return outputs
+
+
+def read_gate(folder, aoi, before, after):
+    """gate.json, which must be a final result for this folder's season pair."""
+    gate = read_json(folder / "gate.json")
+    if gate is None:
+        raise SystemExit(f"stop: no gate.json in {folder}: run quality_gate.py first")
+    if (gate.get("aoi"), gate.get("before"), gate.get("after")) != (aoi, before, after):
+        raise SystemExit("stop: gate.json was made for another season pair")
+    if gate.get("status") not in ("PASS", "INSUFFICIENT_DATA"):
+        raise SystemExit(f"stop: gate status {gate.get('status')}: only PASS or INSUFFICIENT_DATA runs are released")
+    return gate
 
 
 def cpu_model():
@@ -232,16 +268,98 @@ def summary_text(aoi, before, after, interval, gate, numbers):
     )
 
 
+def insufficient_summary(aoi, after, gate):
+    rows = [
+        ("Region", aoi),
+        ("Season", f"{after} ({' to '.join(seasons.dates(after))})"),
+        ("Data-quality gate", f"INSUFFICIENT_DATA (failed: {', '.join(gate['failed'])})"),
+    ]
+    table = "\n".join(f"| {a} | {b} |" for a, b in rows)
+    return (
+        f"# Canopy change {aoi}, {after}: insufficient data\n\n{FRAMING}\n\n| | |\n|---|---|\n{table}\n\n"
+        "No maps are published for this season: the data-quality gate found too little usable Sentinel-2 data"
+        " (gate.json lists the checks). The next yearly run uses the last published composite as its before"
+        " composite, so its interval is longer than one year.\n"
+    )
+
+
+def common_manifest(aoi, before, after, folder, gate, files):
+    """The parts of run_manifest.json both kinds of release have."""
+    return {
+        "aoi": aoi,
+        "year": seasons.year(after),
+        "before": {
+            "season": before,
+            "dates": seasons.dates(before),
+            "source": read_json(folder / "before_choice.json", "not recorded"),
+        },
+        "after": {
+            "season": after,
+            "dates": seasons.dates(after),
+            "estimate": read_json(folder / "estimate.json"),
+            "download": read_json(folder / "download.json", "nothing downloaded"),
+        },
+        "interval_years": seasons.year(after) - seasons.year(before),
+        "gate": gate["status"],
+        "gate_failed": gate["failed"],
+        "quality_config_sha256": gate["config_sha256"],
+        "code": git_commit(),
+        "image": os.environ.get("DEFMON_IMAGE", "none"),
+        "versions": versions(),
+        "machine": {"cpu": cpu_model(), "system": platform.system()},
+        "github_run": github_run(),
+        "files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in files},
+        "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    }
+
+
+def write_sums(release):
+    sums = release / "SHA256SUMS"
+    listed = sorted(p for p in release.iterdir() if p != sums)
+    sums.write_text("".join(f"{sha256(p)}  {p.name}\n" for p in listed))
+    return sums
+
+
+def release_insufficient(aoi, before, after, folder, release, gate):
+    """Release of a year with too little data: the gate and drift reports, no maps."""
+    downloaded = isinstance(gate["checks"]["valid_pixels_after"], dict)
+    if not (folder / "estimate.json").is_file():
+        raise SystemExit(f"stop: no estimate.json in {folder}")
+    check_records(folder, INSUFFICIENT_RECORDS + (["before.json", "fetch.json"] if downloaded else []))
+    reports = []
+    for name in ["gate.json", "drift.json", "drift.md"]:
+        shutil.copyfile(folder / name, release / name)
+        reports.append(release / name)
+    (release / "summary.md").write_text(insufficient_summary(aoi, after, gate), encoding="utf-8")
+    manifest = common_manifest(aoi, before, after, folder, gate, sorted([*reports, release / "summary.md"]))
+    (release / "run_manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    sums = write_sums(release)
+    if {p.name for p in release.iterdir()} != INSUFFICIENT_FILES:  # never a raster, chip or catalog
+        raise SystemExit("stop: an insufficient-data release may hold only the reports, manifest and summary")
+    return sums
+
+
 def main(aoi, before, after):
     folder = annual.work_dir(aoi, after)
     annual.check_pair(folder, aoi, before, after)
-    prefix = f"{aoi}_{before}_{after}"
-    recorded, absent = recorded_outputs(folder)
+    gate = read_gate(folder, aoi, before, after)
     release = folder / "release"
     if release.exists():  # always rebuilt from the work folder, so nothing old is left in it
         shutil.rmtree(release)
     release.mkdir()
+    if gate["status"] == "INSUFFICIENT_DATA":
+        sums = release_insufficient(aoi, before, after, folder, release, gate)
+        print(f"release folder {release} (insufficient data): SHA256SUMS sha256 {sha256(sums)}")
+        return
 
+    recorded = check_records(folder, PASS_RECORDS)
+    models = json.loads((folder / "models.json").read_text())
+    if (folder / "predict_cuda.json").is_file():
+        raise SystemExit(f"stop: {folder} has a GPU prediction; only CPU maps are released")
+    if models["device"] != "cpu" or models["torch_threads"] != 4:
+        raise SystemExit("stop: the forest maps were not made on the CPU with 4 threads")
+
+    prefix = f"{aoi}_{before}_{after}"
     names = {
         "composite": f"{aoi}_{after}_composite.tif",
         "count": f"{aoi}_{after}_valid_count.tif",
@@ -250,16 +368,15 @@ def main(aoi, before, after):
         "change": f"{prefix}_change.tif",
         "change_05ha": f"{prefix}_change_05ha.tif",
         "patches": f"{prefix}_patches.geojson",
+        "gate": "gate.json",
+        "drift": "drift.json",
+        "drift_md": "drift.md",
     }
-    stage1 = {"composite", "count"}  # made by the fetch stage, so only checked when the folder has its record
     files = {}
     for key, name in names.items():
-        src = folder / name
-        if key == "count" and "fetch.json" in absent:
-            continue  # a composite copied in by hand has no count layer
-        if name not in recorded and not (key in stage1 and "fetch.json" in absent):
+        if name not in recorded:
             raise SystemExit(f"stop: {name} is not an output of any stage record")
-        shutil.copyfile(src, release / name)
+        shutil.copyfile(folder / name, release / name)
         files[key] = release / name
     chips_on_disk = {f"chips/{p.name}" for p in (folder / "chips").glob("*.png")}
     if chips_on_disk != {n for n in recorded if n.startswith("chips/")}:
@@ -272,50 +389,26 @@ def main(aoi, before, after):
     check_cogs(release)
 
     numbers = read_json(folder / "change.json")
-    gate = read_json(folder / "gate.json", {"status": "NOT_CHECKED"})["status"]
     interval = seasons.year(after) - seasons.year(before)
-    (release / "summary.md").write_text(summary_text(aoi, before, after, interval, gate, numbers), encoding="utf-8")
-
+    (release / "summary.md").write_text(
+        summary_text(aoi, before, after, interval, gate["status"], numbers), encoding="utf-8"
+    )
     data_files = sorted([*files.values(), *stac_files, release / "summary.md"])
-    manifest = {
-        "aoi": aoi,
-        "year": seasons.year(after),
-        "before": {
-            "season": before,
-            "dates": seasons.dates(before),
-            "source": read_json(folder / "before.json", {}).get("params", "not made in this folder"),
-        },
-        "after": {
-            "season": after,
-            "dates": seasons.dates(after),
-            "estimate": read_json(folder / "estimate.json", "not made in this folder"),
-            "download": read_json(folder / "download.json", "not made in this folder"),
-        },
-        "interval_years": interval,
-        "gate": gate,
-        "change_rule": {
-            "p_before_min": C.P_BEFORE,
-            "p_after_max": C.P_AFTER,
-            "opening": "3x3",
-            "connectivity": 8,
-            "min_px": C.MIN_PX,
-            "sensitivity_min_px": C.MIN_PX_SENS,
-            "no_data": "pixels without all 6 bands in either composite: never change, value 255",
-        },
-        "change": numbers,
-        "models": read_json(folder / "models.json"),
-        "code": git_commit(),
-        "image": os.environ.get("DEFMON_IMAGE", "none"),
-        "versions": versions(),
-        "machine": {"cpu": cpu_model(), "system": platform.system()},
-        "github_run": github_run(),
-        "files": {p.name: {"sha256": sha256(p), "bytes": p.stat().st_size} for p in data_files},
-        "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+    manifest = common_manifest(aoi, before, after, folder, gate, data_files)
+    manifest["before"]["source"] = read_json(folder / "before.json")["params"]
+    manifest["change_rule"] = {
+        "p_before_min": C.P_BEFORE,
+        "p_after_max": C.P_AFTER,
+        "opening": "3x3",
+        "connectivity": 8,
+        "min_px": C.MIN_PX,
+        "sensitivity_min_px": C.MIN_PX_SENS,
+        "no_data": "pixels without all 6 bands in either composite: never change, value 255",
     }
+    manifest["change"] = numbers
+    manifest["models"] = models
     (release / "run_manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
-    sums = release / "SHA256SUMS"
-    listed = sorted(p for p in release.iterdir() if p != sums)
-    sums.write_text("".join(f"{sha256(p)}  {p.name}\n" for p in listed))
+    sums = write_sums(release)
     print(f"release folder {release}: STAC valid, all .tif COG, SHA256SUMS sha256 {sha256(sums)}")
 
 

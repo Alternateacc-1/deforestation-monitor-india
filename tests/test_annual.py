@@ -1,4 +1,4 @@
-"""Stages of the yearly run on synthetic data: before composite, prediction, change, patches, release folder."""
+"""Stages of the yearly run on synthetic data: prediction, gate, change, patches, drift, release folder."""
 
 import importlib.util
 import json
@@ -11,13 +11,16 @@ import rasterio
 from affine import Affine
 from shapely.geometry import shape
 
-from defmon import annual
+from defmon import annual, bytecount, s2_items
 from defmon import predict as P
 
 REPO = Path(__file__).resolve().parents[1]
 AOI, BEFORE, AFTER = "hasdeo_large", "dj2025", "dj2026"
 TRANSFORM = Affine(10, 0, 672070, 0, -10, 2540810)
 SIZE = 256
+GRID = {"crs": "EPSG:32644", "left": 672070, "top": 2540810, "width": SIZE, "height": SIZE, "res": 10}
+TEST_AOI = {"s2_tile": "MGRS-44QPL", "grid": GRID, "bbox": [82.675, 22.709, 82.954, 22.967]}
+DATES = ["2025-12-03", "2025-12-08", "2025-12-18", "2026-01-02", "2026-01-12"]
 
 
 def load_script(rel_path):
@@ -37,17 +40,45 @@ def write_tif(path, data, nodata):
             dst.descriptions = tuple(P.FILE_BANDS)
 
 
+def write_estimate(folder, dates=DATES):
+    items = [{"id": f"item{i}", "datetime": f"{d}T05:20:00Z", "cloud_cover": 10.0} for i, d in enumerate(dates)]
+    est = {"aoi": AOI, "season": AFTER, "aoi_settings": s2_items.download_settings(TEST_AOI), "max_cloud_pct": 40}
+    est.update(cap_mb=bytecount.CAP_MB, items=items, total_mb=100.0, over_cap=False)
+    (folder / "estimate.json").write_text(json.dumps(est))
+
+
 @pytest.fixture
 def work(tmp_path, monkeypatch, no_network):
-    """A work folder with two synthetic composites; the after one has no valid data at (100, 100)."""
-    monkeypatch.setenv("WORK_DIR", str(tmp_path))
+    """A work folder as stages 0-1 leave it, on a 256 px test grid: estimate, before choice, two synthetic
+    composites (the after one has no valid data at (100, 100)) and the count layer, with their records. The drift
+    baseline is a test train_stats file in MODEL_DIR, listed in a test hash file."""
+    monkeypatch.setenv("WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setattr(annual, "load_aoi", lambda name: TEST_AOI)
     folder = annual.work_dir(AOI, AFTER)
+    annual.check_pair(folder, AOI, BEFORE, AFTER)
+    write_estimate(folder)
     rng = np.random.default_rng(3)
     for season in [BEFORE, AFTER]:
         bands = rng.uniform(0.02, 0.3, (6, SIZE, SIZE)).astype("float32")
         if season == AFTER:
             bands[:, 100, 100] = np.nan
         write_tif(folder / f"{AOI}_{season}_composite.tif", bands, np.nan)
+    write_tif(folder / f"{AOI}_{AFTER}_valid_count.tif", np.full((SIZE, SIZE), 6, "uint8"), None)
+    (folder / "download.json").write_text(json.dumps({"bytes": 1}))
+    choice = {"season": BEFORE, "tag": "composites-v1", "file": f"{AOI}_t2_composite.tif", "sha256": "0" * 64}
+    (folder / "before_choice.json").write_text(json.dumps(choice))
+    annual.write_record(folder / "before.json", {}, choice, [folder / f"{AOI}_{BEFORE}_composite.tif"])
+    fetched = [folder / f"{AOI}_{AFTER}_{k}.tif" for k in ["composite", "valid_count"]] + [folder / "download.json"]
+    annual.write_record(folder / "fetch.json", {"estimate.json": folder / "estimate.json"}, {}, fetched)
+    models = tmp_path / "train"
+    models.mkdir()
+    edges = {"q01": 0.0, "q99": 1.0, "mean": 0.1, "std": 0.05, "psi_outer_edges": "-inf / +inf"}
+    edges["psi_inner_edges"] = [0.02 + 0.03 * i for i in range(1, 10)]
+    stats = {"release": "models-v2", "bands": {b: edges for b in P.FILE_BANDS}}
+    (models / "train_stats_v2.json").write_text(json.dumps(stats))
+    (tmp_path / "hashes").write_text(f"{P.sha256(models / 'train_stats_v2.json')}  train_stats_v2.json\n")
+    monkeypatch.setenv("MODEL_DIR", str(models))
+    monkeypatch.setattr(P, "HASH_FILE", tmp_path / "hashes")
     return folder
 
 
@@ -70,8 +101,10 @@ def write_probs(folder):
 
 def run_stages(folder):
     for script in [
+        "scripts/data/quality_gate.py",
         "scripts/predict/make_yearly_change.py",
         "scripts/predict/make_patches.py",
+        "scripts/data/drift_report.py",
         "scripts/data/make_release.py",
     ]:
         load_script(script).main(AOI, BEFORE, AFTER)
@@ -101,6 +134,7 @@ def test_change_patches_and_release(work):
     release = work / "release"
     names = {p.name for p in release.iterdir()}
     assert {"catalog.json", "run_manifest.json", "summary.md", "SHA256SUMS", "chips.zip"} <= names
+    assert {"gate.json", "drift.json", "drift.md", f"{AOI}_{AFTER}_valid_count.tif"} <= names
     assert not any("preview" in n or n.endswith(".html") for n in names)
     for tif in release.glob("*.tif"):
         with rasterio.open(tif) as src:
@@ -108,8 +142,10 @@ def test_change_patches_and_release(work):
     with zipfile.ZipFile(release / "chips.zip") as z:
         assert sorted(z.namelist()) == chips
     manifest = json.loads((release / "run_manifest.json").read_text())
-    assert manifest["after"]["season"] == AFTER and manifest["gate"] == "NOT_CHECKED"
-    assert manifest["after"]["download"] == "not made in this folder" and manifest["models"]["device"] == "cpu"
+    assert manifest["after"]["season"] == AFTER and manifest["gate"] == "PASS" and manifest["gate_failed"] == []
+    assert manifest["after"]["download"] == {"bytes": 1} and manifest["models"]["device"] == "cpu"
+    assert manifest["before"]["source"]["tag"] == "composites-v1" and manifest["interval_years"] == 1
+    assert "Data-quality gate | PASS" in (release / "summary.md").read_text(encoding="utf-8")
     assert f"{AOI}_{AFTER}_composite.tif" in manifest["files"]  # next year's before composite
     sums = (release / "SHA256SUMS").read_text().splitlines()
     assert len(sums) == len(names) - 1
@@ -239,3 +275,78 @@ def test_overviews_must_use_the_right_resampling(tmp_path):
     annual.write_cog(tmp_path / "b_valid_count.tif", data, like, 255, "AVERAGE")
     with pytest.raises(SystemExit, match="NEAREST"):
         mr.check_cogs(tmp_path)
+
+
+INSUFFICIENT_FILES = {"gate.json", "drift.json", "drift.md", "run_manifest.json", "summary.md", "SHA256SUMS"}
+
+
+def release_after_gate(folder, items_only=False):
+    load_script("scripts/data/quality_gate.py").main(AOI, BEFORE, AFTER, items_only)
+    for script in ["scripts/data/drift_report.py", "scripts/data/make_release.py"]:
+        load_script(script).main(AOI, BEFORE, AFTER)
+    return folder / "release"
+
+
+def test_insufficient_items_release_has_no_maps(work):
+    write_estimate(work, DATES[:4])
+    for name in ["before.json", "fetch.json"]:  # nothing would have been downloaded
+        (work / name).unlink()
+    release = release_after_gate(work, items_only=True)
+    assert {p.name for p in release.iterdir()} == INSUFFICIENT_FILES
+    manifest = json.loads((release / "run_manifest.json").read_text())
+    assert manifest["gate"] == "INSUFFICIENT_DATA" and manifest["gate_failed"] == ["items"]
+    assert "change" not in manifest and "models" not in manifest
+    assert set(manifest["files"]) == {"gate.json", "drift.json", "drift.md", "summary.md"}
+    summary = (release / "summary.md").read_text(encoding="utf-8")
+    assert "No maps are published" in summary and "INSUFFICIENT_DATA (failed: items)" in summary
+    for line in (release / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split("  ")
+        assert P.sha256(release / name) == digest
+
+
+def test_insufficient_pixels_release_has_no_composite(work):
+    bands = np.full((6, SIZE, SIZE), 0.05, "float32")
+    bands[0, :10] = np.nan  # 10 rows without data: below 99% valid
+    write_tif(work / f"{AOI}_{AFTER}_composite.tif", bands, np.nan)
+    fetched = [work / f"{AOI}_{AFTER}_{k}.tif" for k in ["composite", "valid_count"]] + [work / "download.json"]
+    annual.write_record(work / "fetch.json", {"estimate.json": work / "estimate.json"}, {}, fetched)
+    write_probs(work)  # maps in the folder are never released for such a year
+    release = release_after_gate(work)
+    assert {p.name for p in release.iterdir()} == INSUFFICIENT_FILES
+    assert json.loads((release / "drift.json").read_text())["input"]["bands"]["blue"]["n"] == SIZE * (SIZE - 10)
+    (work / "fetch.json").unlink()  # a downloaded composite needs its record
+    with pytest.raises(SystemExit, match="fetch.json"):
+        load_script("scripts/data/make_release.py").main(AOI, BEFORE, AFTER)
+
+
+@pytest.mark.parametrize("status", ["ITEMS_OK", "ERROR", "NOT_CHECKED", None])
+def test_release_needs_a_final_gate_result(work, status):
+    write_probs(work)
+    run_stages(work)
+    gate = work / "gate.json"
+    if status is None:
+        gate.unlink()
+    else:
+        gate.write_text(json.dumps({**json.loads(gate.read_text()), "status": status}))
+    with pytest.raises(SystemExit, match="gate"):
+        load_script("scripts/data/make_release.py").main(AOI, BEFORE, AFTER)
+
+
+def test_release_refuses_a_changed_input(work):
+    write_probs(work)
+    run_stages(work)
+    mr = load_script("scripts/data/make_release.py")
+    est = json.loads((work / "estimate.json").read_text())
+    est["total_mb"] = 99.0  # the estimate the fetch and the gate read has changed since
+    (work / "estimate.json").write_text(json.dumps(est))
+    with pytest.raises(SystemExit, match="estimate.json, read by the stage of fetch.json, has changed"):
+        mr.main(AOI, BEFORE, AFTER)
+
+
+def test_release_refuses_a_gate_of_another_pair(work):
+    write_probs(work)
+    run_stages(work)
+    gate = json.loads((work / "gate.json").read_text())
+    (work / "gate.json").write_text(json.dumps({**gate, "before": "dj2024"}))
+    with pytest.raises(SystemExit, match="another season pair"):
+        load_script("scripts/data/make_release.py").main(AOI, BEFORE, AFTER)
