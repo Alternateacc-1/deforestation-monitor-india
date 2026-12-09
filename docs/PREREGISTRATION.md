@@ -127,6 +127,7 @@ and its date are listed too; no rule was changed after its result was seen unles
   year or any other state stops the run. So after an insufficient year the interval is 2 years (or more), and the
   summary says so.
 - Release tags per region: `audit-YYYY-<region>`, re-runs `audit-YYYY-<region>-rN`; yearly releases are never deleted.
+  (Region = its short name, from 2026-12-10: see below.)
 - Drift report (descriptive only: no cut-off labels, no number changes the run), against the training statistics of
   models-v2: for the new season's composite (pixels valid in all 6 bands), per band the mean shift in training standard
   deviations, the share outside the training 1-99% range, and a population stability index over the 10 training decile
@@ -135,3 +136,8 @@ and its date are listed too; no rule was changed after its result was seen unles
   range without any drift, and a change in forest share can be real change.
 - Logs and printed output carry the gate status, item counts and the names of failed checks only; shares and drift
   numbers are only in the released files.
+
+**2026-12-10 - Release tag names (before any yearly or pilot release)**
+- Each region has a short name in configs/aois.yaml: hasdeo_large -> `hasdeo`, singrauli -> `singrauli`. Yearly
+  releases are `audit-YYYY-<short name>` (e.g. `audit-2026-hasdeo`), re-runs `audit-YYYY-<short name>-r2`, `-r3`, ...;
+  the pilot is `pilot-YYYY-<short name>-<run id>`. "audit-YYYY" above means the yearly release of each region.

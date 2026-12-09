@@ -8,6 +8,7 @@ report and the release are always made again.
 
 import json
 import os
+import re
 from pathlib import Path
 
 import yaml
@@ -132,3 +133,34 @@ def write_cog(path: Path, array, like: Path, nodata, overview_resampling: str) -
 
 # published files can be downloaded without a login from this address + /<tag>/<file>
 RELEASES_URL = "https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download"
+
+# the slugs come from the aois.yaml next to the code (DEFMON_ROOT may be a data folder with an older copy)
+AOIS_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "aois.yaml"
+
+
+def slug(aoi: str) -> str:
+    """Short name of an AOI in release tags, e.g. hasdeo for hasdeo_large."""
+    with open(AOIS_CONFIG) as f:
+        aois = yaml.safe_load(f)["aois"]
+    slugs = [a["slug"] for a in aois.values() if "slug" in a]
+    if len(slugs) != len(set(slugs)):
+        raise ValueError("two AOIs in aois.yaml have the same slug")
+    s = aois[aoi].get("slug")
+    if not s or not re.fullmatch(r"[a-z][a-z0-9]*", s):
+        raise ValueError(f"{aoi} has no slug of lowercase letters and digits in aois.yaml, so it has no release tag")
+    return s
+
+
+def release_tag(aoi: str, year: int, run: int = 1) -> str:
+    """Tag of a yearly release: audit-<year>-<slug>; re-run 2, 3, ... gets -r2, -r3, ..."""
+    if run < 1:
+        raise ValueError(f"run must be 1 or more, got {run}")
+    tag = f"audit-{year}-{slug(aoi)}"
+    return tag if run == 1 else f"{tag}-r{run}"
+
+
+def pilot_tag(aoi: str, year: int, run_id: str) -> str:
+    """Tag of a pilot release: pilot-<year>-<slug>-<run_id>, run_id = the GitHub run id."""
+    if not str(run_id).isdigit():
+        raise ValueError(f"run_id must be the digits of a GitHub run id, got {run_id!r}")
+    return f"pilot-{year}-{slug(aoi)}-{run_id}"

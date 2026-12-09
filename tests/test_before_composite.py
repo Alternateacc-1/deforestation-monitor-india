@@ -49,33 +49,40 @@ def test_first_yearly_run_uses_the_phase1_composite(gb):
     assert gb.asked == []  # no release read
 
 
+def test_each_region_walks_its_own_tags(gb):
+    gb.releases["audit-2026-hasdeo"] = manifest("dj2026")
+    gb.releases["audit-2026-singrauli"] = manifest("dj2026", digest="c" * 64, aoi="singrauli")
+    assert gb.choose("singrauli", "dj2027")[1:] == ("audit-2026-singrauli", "singrauli_dj2026_composite.tif", "c" * 64)
+    assert gb.asked == ["audit-2026-singrauli", "audit-2026-singrauli-r2"]
+
+
 def test_latest_rerun_of_a_pass_year(gb):
-    gb.releases["audit-2027-hasdeo_large"] = manifest("dj2027", digest="a" * 64)
-    gb.releases["audit-2027-hasdeo_large-r2"] = manifest("dj2027", digest="b" * 64)
+    gb.releases["audit-2027-hasdeo"] = manifest("dj2027", digest="a" * 64)
+    gb.releases["audit-2027-hasdeo-r2"] = manifest("dj2027", digest="b" * 64)
     season, tag, name, digest = gb.choose(AOI, "dj2028")
     assert (season, tag, name, digest) == (
         "dj2027",
-        "audit-2027-hasdeo_large-r2",
+        "audit-2027-hasdeo-r2",
         f"{AOI}_dj2027_composite.tif",
         "b" * 64,
     )
-    assert gb.asked == ["audit-2027-hasdeo_large", "audit-2027-hasdeo_large-r2", "audit-2027-hasdeo_large-r3"]
+    assert gb.asked == ["audit-2027-hasdeo", "audit-2027-hasdeo-r2", "audit-2027-hasdeo-r3"]
 
 
 def test_insufficient_years_are_skipped(gb):
-    gb.releases["audit-2027-hasdeo_large"] = manifest("dj2027", gate="INSUFFICIENT_DATA")
-    gb.releases["audit-2026-hasdeo_large"] = manifest("dj2026")
-    assert gb.choose(AOI, "dj2028")[:2] == ("dj2026", "audit-2026-hasdeo_large")  # a 2-year interval
-    gb.releases["audit-2026-hasdeo_large"] = manifest("dj2026", gate="INSUFFICIENT_DATA")
+    gb.releases["audit-2027-hasdeo"] = manifest("dj2027", gate="INSUFFICIENT_DATA")
+    gb.releases["audit-2026-hasdeo"] = manifest("dj2026")
+    assert gb.choose(AOI, "dj2028")[:2] == ("dj2026", "audit-2026-hasdeo")  # a 2-year interval
+    gb.releases["audit-2026-hasdeo"] = manifest("dj2026", gate="INSUFFICIENT_DATA")
     assert gb.choose(AOI, "dj2028")[:2] == ("dj2025", "composites-v1")  # 3 years, back to Phase 1
-    gb.releases["audit-2026-hasdeo_large-r2"] = manifest("dj2026")  # a later re-run of 2026 passed
-    assert gb.choose(AOI, "dj2028")[:2] == ("dj2026", "audit-2026-hasdeo_large-r2")
+    gb.releases["audit-2026-hasdeo-r2"] = manifest("dj2026")  # a later re-run of 2026 passed
+    assert gb.choose(AOI, "dj2028")[:2] == ("dj2026", "audit-2026-hasdeo-r2")
 
 
 @pytest.mark.parametrize(
     "release, message",
     [
-        (None, "no release audit-2027-hasdeo_large"),
+        (None, "no release audit-2027-hasdeo"),
         (manifest("dj2027", aoi="singrauli"), "not for hasdeo_large dj2027"),
         (manifest("dj2026"), "not for hasdeo_large dj2027"),
         (manifest("dj2027", gate="ERROR"), "not a PASS release"),
@@ -85,7 +92,7 @@ def test_insufficient_years_are_skipped(gb):
 )
 def test_anything_else_stops(gb, release, message):
     if release is not None:
-        gb.releases["audit-2027-hasdeo_large"] = release
+        gb.releases["audit-2027-hasdeo"] = release
     with pytest.raises(SystemExit, match=message):
         gb.choose(AOI, "dj2028")
 
@@ -105,11 +112,11 @@ def test_only_a_404_means_no_release(monkeypatch, no_network):
         return urlopen
 
     monkeypatch.setattr(module.urllib.request, "urlopen", answer(404))
-    assert module.release_manifest("audit-2027-hasdeo_large") is None
+    assert module.release_manifest("audit-2027-hasdeo") is None
     for code in [403, 500]:
         monkeypatch.setattr(module.urllib.request, "urlopen", answer(code))
         with pytest.raises(urllib.error.HTTPError):
-            module.release_manifest("audit-2027-hasdeo_large")
+            module.release_manifest("audit-2027-hasdeo")
 
 
 def pass_item_check(folder):
@@ -125,7 +132,7 @@ def test_download_needs_the_choice_and_the_item_check(gb):
     comp = folder / "inputs" / f"{AOI}_dj2027_composite.tif"
     comp.parent.mkdir()
     comp.write_bytes(b"composite bytes")
-    gb.releases["audit-2027-hasdeo_large"] = manifest("dj2027", digest=P.sha256(comp))
+    gb.releases["audit-2027-hasdeo"] = manifest("dj2027", digest=P.sha256(comp))
     with pytest.raises(SystemExit, match="choose-only first"):
         gb.main(AOI, "dj2028")
     gb.main(AOI, "dj2028", choose_only=True)
@@ -150,9 +157,9 @@ def test_wrong_hash_stops(gb):
 
 
 def test_a_folder_keeps_its_before_season(gb):
-    gb.releases["audit-2027-hasdeo_large"] = manifest("dj2027")
+    gb.releases["audit-2027-hasdeo"] = manifest("dj2027")
     gb.main(AOI, "dj2028", choose_only=True)
-    gb.releases["audit-2027-hasdeo_large"] = manifest("dj2027", gate="INSUFFICIENT_DATA")
-    gb.releases["audit-2026-hasdeo_large"] = manifest("dj2026")
+    gb.releases["audit-2027-hasdeo"] = manifest("dj2027", gate="INSUFFICIENT_DATA")
+    gb.releases["audit-2026-hasdeo"] = manifest("dj2026")
     with pytest.raises(SystemExit, match="was made for"):  # the choice changed: use another work folder
         gb.main(AOI, "dj2028", choose_only=True)

@@ -15,6 +15,7 @@ aois:
     bbox: [82.765, 22.793, 82.863, 22.883]
   singrauli:
     role: test
+    slug: singrauli  # short name in release tags (audit-YYYY-<slug>)
     note: >
       Singrauli, Madhya Pradesh, held-out test region. 28.16 x 28.16 km around three coal-mine locations (Global Energy Monitor, Global Coal Mine Tracker): 24.072448 N 82.414011 E, 24.113255 N 82.416068 E, 24.141783 N 82.373708 E. Grid snapped to the COG block grid of tile 44QPM (10.24 km blocks from 600000 E / 2700000 N). Download estimate (estimate_download.py): t1 590 MB, t2 592 MB.
     s2_tile: MGRS-44QPM  # grid is fully inside this tile, so only its items are used
@@ -23,6 +24,7 @@ aois:
     bbox: [82.297, 23.954, 82.578, 24.212]  # grid corners in lat/lon, rounded outwards (only for searching)
   hasdeo_large:
     role: train
+    slug: hasdeo  # short name in release tags (audit-YYYY-<slug>)
     note: >
       Training AOI, 28.16 x 28.16 km, built by extending the hasdeo 10 km grid (898 px left, 899 right, 903 top, 903 bottom), so that grid is an exact sub-window.
     s2_tile: MGRS-44QPL  # grid is fully inside this tile, so only its items are used

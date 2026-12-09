@@ -3,8 +3,9 @@
 Usage: python scripts/data/get_before_composite.py <aoi> <after> [--choose-only]
 The seasons before <after> are tried one at a time, newest first. A season with a Phase 1 composite (release
 composites-v1, e.g. dj2025 = t2) is checked against models/composites-v1.sha256. A later season needs its yearly
-release: tag audit-<year>-<aoi>, or its latest re-run audit-<year>-<aoi>-rN. That release's run_manifest.json is
-always read from the release itself and must be for this AOI and season. A PASS release gives the composite and its
+release: tag audit-<year>-<slug>, or its latest re-run audit-<year>-<slug>-rN (built by annual.release_tag; the slug
+is the short region name in configs/aois.yaml). That release's run_manifest.json is always read from the release
+itself and must be for this AOI and season. A PASS release gives the composite and its
 sha256; an INSUFFICIENT_DATA release has no composite, so the season before it is tried (the interval gets longer);
 a missing release or any other state stops the run.
 --choose-only reads only these small files and writes the choice to before_choice.json (the season pair to
@@ -58,13 +59,14 @@ def latest_release(aoi, year):
 
     Re-runs are numbered -r2, -r3, ...; yearly releases are never deleted, so the numbers have no gaps.
     """
-    found = (None, None)
-    tag, n = f"audit-{year}-{aoi}", 1
-    while (manifest := release_manifest(tag)) is not None:
+    found, run = (None, None), 1
+    while True:
+        tag = annual.release_tag(aoi, year, run)
+        manifest = release_manifest(tag)
+        if manifest is None:
+            return found
         found = (tag, manifest)
-        n += 1
-        tag = f"audit-{year}-{aoi}-r{n}"
-    return found
+        run += 1
 
 
 def choose(aoi, after):
@@ -79,7 +81,7 @@ def choose(aoi, after):
             raise SystemExit(f"stop: no published composite of {aoi} for any season before {after}")
         tag, manifest = latest_release(aoi, y)
         if tag is None:
-            raise SystemExit(f"stop: no release audit-{y}-{aoi}; that year must be published first")
+            raise SystemExit(f"stop: no release {annual.release_tag(aoi, y)}; that year must be published first")
         if manifest.get("aoi") != aoi or manifest.get("after", {}).get("season") != season:
             raise SystemExit(f"stop: the run_manifest.json of {tag} is not for {aoi} {season}")
         if manifest.get("gate") == "INSUFFICIENT_DATA":
