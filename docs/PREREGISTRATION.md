@@ -81,7 +81,7 @@ and its date are listed too; no rule was changed after its result was seen unles
   CPU max |difference| <= 1e-4 in the 3-seed mean probability; runner CPU vs laptop GPU (fp16) mean |difference| <=
   0.001 and <= 0.1% of pixels changing side of 0.25 / 0.5 / 0.75; LightGBM equal to 1e-6.
 - Published releases are immutable; a re-run of a published year becomes a new release (`audit-YYYY-r2`); tags are
-  never reused.
+  never reused. (Tag names per region from 2026-12-10, see below.)
 - A Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan 2026) will be done; its sample
   design, strata, allocation and a pre-registered test of the "both models agree" observation (statistic, direction,
   alpha, outcome wording, little-change fallback) are added here before the pilot download.
@@ -102,8 +102,36 @@ and its date are listed too; no rule was changed after its result was seen unles
   layer.
 - Before composite: the published composite of the earlier season, checked against composites-v1 or against the
   run_manifest.json of that season's yearly release (`audit-YYYY` or `audit-YYYY-rN`, never a pilot or dry run).
+  (Replaced on 2026-12-10 by the before-composite rule below.)
 - Patches: numbered in raster-scan order of their first pixel; area = pixel count x 0.01 ha; polygons in EPSG:4326,
   7 decimals. Chips: square, longer box side + 10 px per side, at least 64 px, reflectance 0-0.3 shown as 0-255.
 - Files: every raster is a Cloud-Optimized GeoTIFF (overviews NEAREST for change and count layers, AVERAGE for scores);
   the STAC catalog is validated offline; SHA256SUMS lists every file.
 - Logs and printed output carry no mapped areas or patch counts; those are only in the released files.
+
+**2026-12-10 - Data-quality gate, drift report, before composite (fixed before any gate or drift result)**
+- Gate thresholds (unchanged): >= 5 Sentinel-2 items with cloud < 40% whose footprint holds the whole grid, counted as
+  distinct acquisition dates (items of the same day make one scene); >= 99.0% of grid pixels with all 6 bands valid;
+  >= 95% of grid pixels with >= 3 valid observations; grid (CRS, size, transform) equal to the configuration. Values in
+  configs/quality.yaml; exactly 99.0% / 95% passes.
+- The item check uses the metadata of the download estimate and runs before any download; a year with too few items
+  downloads nothing. The pixel checks run on the new season; the before composite (a published composite that passed
+  the gate, or a Phase 1 composite) gets the grid and valid-pixel checks again.
+- Outcomes: PASS (maps published); INSUFFICIENT_DATA (too few items, too few valid pixels or observations in the new
+  season: a release with the gate report and the drift report only, no maps and no composite); ERROR (a broken or
+  missing input, a wrong grid, a before composite that fails, a model hash mismatch, any crash: the run fails and
+  nothing is published).
+- Before composite: the latest earlier season with a published composite. Going back one year at a time: a Phase 1
+  composite (composites-v1) is used; otherwise the latest release of that year (`audit-YYYY-<region>`, then `-r2`,
+  `-r3`, ...): PASS -> its composite (sha256 from its run manifest); INSUFFICIENT_DATA -> one more year back; a missing
+  year or any other state stops the run. So after an insufficient year the interval is 2 years (or more), and the
+  summary says so.
+- Release tags per region: `audit-YYYY-<region>`, re-runs `audit-YYYY-<region>-rN`; yearly releases are never deleted.
+- Drift report (descriptive only: no cut-off labels, no number changes the run), against the training statistics of
+  models-v2: for the new season's composite (pixels valid in all 6 bands), per band the mean shift in training standard
+  deviations, the share outside the training 1-99% range, and a population stability index over the 10 training decile
+  bins (10% expected per bin; an empty bin counted as 0.01%). For published maps also the forest share (score > 0.5)
+  and the share of scores between 0.25 and 0.75, per season. Stated with it: about 2% of pixels fall outside a 1-99%
+  range without any drift, and a change in forest share can be real change.
+- Logs and printed output carry the gate status, item counts and the names of failed checks only; shares and drift
+  numbers are only in the released files.
