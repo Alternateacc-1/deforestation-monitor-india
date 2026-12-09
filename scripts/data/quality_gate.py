@@ -35,11 +35,11 @@ class GateError(Exception):
     """A broken or missing input: the run must stop. Never reported as a lack of data."""
 
 
-def load_config(path=CONFIG):
-    with open(path) as f:
+def load_config():
+    with open(CONFIG) as f:
         cfg = yaml.safe_load(f)
     if sorted(cfg) != KEYS:
-        raise GateError(f"{path.name} must have exactly the keys {KEYS}")
+        raise GateError(f"{CONFIG.name} must have exactly the keys {KEYS}")
     return cfg
 
 
@@ -122,9 +122,16 @@ def run_gate(folder, aoi_name, before, after, aoi, cfg, items_only):
         est = annual.read_estimate(folder, aoi_name, after, aoi)
     except SystemExit as e:  # read_estimate stops with a message; here it becomes the gate's ERROR
         raise GateError(str(e.code)) from None
-    inputs = {"estimate.json": folder / "estimate.json", "quality.yaml": CONFIG}
+    choice = folder / "before_choice.json"
+    if not choice.is_file():
+        raise GateError(f"before_choice.json not found in {folder}: choose the before composite first")
+    if json.loads(choice.read_text()).get("season") != before:
+        raise GateError(f"before_choice.json is not for the before season {before}")
+    inputs = {"estimate.json": folder / "estimate.json", "before_choice.json": choice, "quality.yaml": CONFIG}
     checks = {"items": item_check(est, cfg)}
     if not checks["items"]["ok"]:
+        if not items_only:  # the downloads ran only after this check passed, so the estimate has changed since
+            raise GateError("the item check of estimate.json no longer passes; it passed before the downloads")
         for name in ["grid", "valid_pixels_before", "valid_pixels_after", "observations_after"]:
             checks[name] = "not run: nothing downloaded"
         return "INSUFFICIENT_DATA", checks, inputs
@@ -162,8 +169,14 @@ def main(aoi_name, before, after, items_only=False):
             annual.check_pair(folder, aoi_name, before, after)
         except SystemExit as e:
             raise GateError(str(e.code)) from None
+        except ValueError as e:
+            raise GateError(str(e)) from None
+        try:
+            aoi = annual.load_aoi(aoi_name)
+        except KeyError:
+            raise GateError(f"{aoi_name} is not in aois.yaml") from None
         cfg = load_config()
-        status, checks, inputs = run_gate(folder, aoi_name, before, after, annual.load_aoi(aoi_name), cfg, items_only)
+        status, checks, inputs = run_gate(folder, aoi_name, before, after, aoi, cfg, items_only)
     except GateError as e:
         out.write_text(json.dumps({**report, "status": "ERROR", "reason": str(e)}, indent=1) + "\n")
         raise SystemExit(f"gate: ERROR: {e}") from None

@@ -60,6 +60,11 @@ def write_estimate(folder, dates=DATES, clouds=None, max_cloud=40):
     (folder / "estimate.json").write_text(json.dumps(est))
 
 
+def write_choice(folder, season=BEFORE):
+    choice = {"season": season, "tag": "composites-v1", "file": f"{AOI}_{season}_composite.tif", "sha256": "0" * 64}
+    (folder / "before_choice.json").write_text(json.dumps(choice))
+
+
 def composite(n_nan=0):
     """6-band composite with n_nan pixels (first ones in row order) invalid in one band only."""
     bands = np.full((6, N, N), 0.05, "float32")
@@ -81,6 +86,7 @@ def gate(tmp_path, monkeypatch, no_network):
     monkeypatch.setattr(qg.annual, "load_aoi", lambda name: TEST_AOI)
     folder = annual.work_dir(AOI, AFTER)
     write_estimate(folder)
+    write_choice(folder)
     write_tif(folder / f"{AOI}_{BEFORE}_composite.tif", composite(), np.nan)
     write_tif(folder / f"{AOI}_{AFTER}_composite.tif", composite(), np.nan)
     write_tif(folder / f"{AOI}_{AFTER}_valid_count.tif", counts(), None)
@@ -113,6 +119,7 @@ def test_pass_and_its_record(gate):
     record = json.loads((gate.folder / "gate_stage.json").read_text())
     assert set(record["inputs"]) == {
         "estimate.json",
+        "before_choice.json",
         "quality.yaml",
         f"{AOI}_{BEFORE}_composite.tif",
         f"{AOI}_{AFTER}_composite.tif",
@@ -127,7 +134,7 @@ def test_items_only(gate):
     report = run(gate, items_only=True)
     assert report["status"] == "INSUFFICIENT_DATA" and report["failed"] == ["items"]
     assert report["checks"]["grid"] == "not run: nothing downloaded"
-    assert run(gate)["status"] == "INSUFFICIENT_DATA"  # the full gate says the same
+    error(gate, "no longer passes")  # the full gate runs only after downloads, which need a passed item check
 
 
 def test_items_of_one_day_count_once(gate):
@@ -148,8 +155,41 @@ def test_estimate_problems_are_errors(gate):
     est["season"] = "dj2025"
     (gate.folder / "estimate.json").write_text(json.dumps(est))
     error(gate, "not hasdeo_large dj2026", items_only=True)
+    write_estimate(gate.folder)
+    est = json.loads((gate.folder / "estimate.json").read_text())
+    for key, value, match in [
+        ("aoi", "singrauli", "not hasdeo_large dj2026"),
+        ("cap_mb", 99, "another cap"),
+        ("aoi_settings", {"tile": "other"}, "other AOI settings"),
+        ("over_cap", True, "above the cap"),
+    ]:
+        (gate.folder / "estimate.json").write_text(json.dumps({**est, key: value}))
+        error(gate, match, items_only=True)
     (gate.folder / "estimate.json").unlink()
     error(gate, "estimate.json not found", items_only=True)
+
+
+def test_before_choice_must_be_there_and_match(gate):
+    write_choice(gate.folder, "dj2024")
+    error(gate, "not for the before season dj2025", items_only=True)
+    (gate.folder / "before_choice.json").unlink()
+    error(gate, "before_choice.json not found", items_only=True)
+
+
+def test_unknown_aoi_wrong_order_and_config_keys_are_errors(gate, monkeypatch):
+    def unknown(name):
+        raise KeyError(name)
+
+    monkeypatch.setattr(gate.annual, "load_aoi", unknown)
+    error(gate, "not in aois.yaml", items_only=True)
+    with pytest.raises(SystemExit, match="must be earlier"):
+        gate.main(AOI, AFTER, AFTER, True)
+    assert json.loads((gate.folder / "gate.json").read_text())["status"] == "ERROR"
+    monkeypatch.setattr(gate.annual, "load_aoi", lambda name: TEST_AOI)
+    config = gate.folder / "quality.yaml"
+    config.write_text("min_items: 5")
+    monkeypatch.setattr(gate, "CONFIG", config)
+    error(gate, "must have exactly the keys", items_only=True)
 
 
 def test_valid_pixels_after_boundary(gate):
@@ -204,8 +244,11 @@ def test_float_noise_in_the_grid_passes(gate):
 
 
 def test_missing_files_bands_and_grid_are_errors(gate, monkeypatch):
-    (gate.folder / f"{AOI}_{AFTER}_valid_count.tif").unlink()
-    error(gate, "valid_count.tif not found")
+    for name in [f"{AOI}_{BEFORE}_composite.tif", f"{AOI}_{AFTER}_composite.tif", f"{AOI}_{AFTER}_valid_count.tif"]:
+        moved = gate.folder / name
+        moved.rename(gate.folder / "away.tif")
+        error(gate, f"{name} not found")
+        (gate.folder / "away.tif").rename(moved)
     write_tif(gate.folder / f"{AOI}_{AFTER}_valid_count.tif", counts(), None)
     write_tif(gate.folder / f"{AOI}_{AFTER}_composite.tif", composite()[:5], np.nan)
     error(gate, "does not have the 6 bands")
