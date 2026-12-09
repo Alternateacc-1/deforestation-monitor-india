@@ -2,40 +2,40 @@
 
 Rule: P(t1) >= 0.75 and P(t2) <= 0.25, then a 3 x 3 opening, then patches >= 1 ha. Also writes the sampling strata.
 Areas go to a JSON and are not printed, so the change area stays unseen until the points are labelled.
+The rule itself is in src/defmon/change.py, shared with the yearly run.
+
+Usage: python scripts/predict/make_change_map.py [--out FOLDER]
+By default the maps go to outputs/change/ and the counts to data/; with --out all of them go to FOLDER, so the maps
+can be rebuilt without writing over the published ones.
 """
 
+import argparse
 import json
+from pathlib import Path
 
 import numpy as np
 import rasterio
-from scipy.ndimage import binary_opening, label
 
+from defmon import change as C
 from defmon.paths import ROOT
 
 AOI = "hasdeo_large"
-P_T1, P_T2 = 0.75, 0.25  # candidate thresholds
-MIN_PX = 100  # 1 ha at 10 m
-MIN_PX_SENS = 50  # 0.5 ha, sensitivity map only
-EIGHT = np.ones((3, 3), bool)  # 3 x 3 square: the opening and the 8-connected patches
+P_T1, P_T2 = C.P_BEFORE, C.P_AFTER  # candidate thresholds
+MIN_PX, MIN_PX_SENS = C.MIN_PX, C.MIN_PX_SENS  # 1 ha, and 0.5 ha for the sensitivity map
+
+parser = argparse.ArgumentParser(description="Phase 1 change maps and strata", allow_abbrev=False)
+parser.add_argument("--out", type=Path, help="one folder for all outputs, instead of outputs/change and data")
+args = parser.parse_args()
 
 OOF = ROOT / "outputs" / "oof"
-OUT = ROOT / "outputs" / "change"
-OUT.mkdir(exist_ok=True)
+OUT = args.out or ROOT / "outputs" / "change"
+COUNTS = (args.out or ROOT / "data") / f"{AOI}_change_counts.json"
+OUT.mkdir(parents=True, exist_ok=True)
 
 
 def read(name):
     with rasterio.open(OOF / f"{name}.tif") as src:
         return src.read(1), src.profile
-
-
-def loss_map(cand, min_px):
-    # 3 x 3 opening (outside the grid counts as not candidate), then drop 8-connected patches smaller than min_px
-    opened = binary_opening(cand, structure=EIGHT, border_value=0)
-    patches, _ = label(opened, structure=EIGHT)
-    sizes = np.bincount(patches.ravel())
-    keep = sizes >= min_px
-    keep[0] = False  # label 0 = background
-    return keep[patches], int(keep.sum())
 
 
 def write(name, a, profile):
@@ -44,7 +44,7 @@ def write(name, a, profile):
     path = OUT / f"{AOI}_{name}.tif"
     with rasterio.open(path, "w", **prof) as dst:
         dst.write(a.astype("uint8"), 1)
-    print(f"saved {path.relative_to(ROOT)}")
+    print(f"saved {path}")
 
 
 counts = {"rule": f"P(t1) >= {P_T1} and P(t2) <= {P_T2}, 3x3 opening, 8-connected patches >= {MIN_PX} px"}
@@ -52,9 +52,9 @@ counts = {"rule": f"P(t1) >= {P_T1} and P(t2) <= {P_T2}, 3x3 opening, 8-connecte
 # U-Net (primary): change map, 0.5 ha sensitivity map and the 4 sampling strata
 u1, profile = read("unet_cv_t1_prob")
 u2, _ = read("unet_cv_t2_prob")
-cand = (u1 >= P_T1) & (u2 <= P_T2)
-change, n_patches = loss_map(cand, MIN_PX)
-change_05, n_patches_05 = loss_map(cand, MIN_PX_SENS)
+cand = C.candidates(u1, u2)  # Phase 1: no mask for pixels without valid data
+change, n_patches = C.loss_map(cand, MIN_PX)
+change_05, n_patches_05 = C.loss_map(cand, MIN_PX_SENS)
 write("unet_change", change, profile)
 write("unet_change_05ha", change_05, profile)
 counts["unet"] = {"px": int(change.sum()), "patches": n_patches}
@@ -70,17 +70,16 @@ counts["strata_px"] = {str(h): int((strata == h).sum()) for h in [1, 2, 3, 4]}
 # LightGBM (secondary): same rule on its probabilities
 l1, _ = read("lgbm_cv_t1_prob")
 l2, _ = read("lgbm_cv_t2_prob")
-lgbm_change, n = loss_map((l1 >= P_T1) & (l2 <= P_T2), MIN_PX)
+lgbm_change, n = C.loss_map(C.candidates(l1, l2), MIN_PX)
 write("lgbm_change", lgbm_change, profile)
 counts["lgbm"] = {"px": int(lgbm_change.sum()), "patches": n}
 
 # NDVI (secondary): classes 1 / 0, NaN = no data at that date = never change (NaN comparisons are False)
 n1, _ = read("ndvi_cv_t1_pred")
 n2, _ = read("ndvi_cv_t2_pred")
-ndvi_change, n = loss_map((n1 == 1) & (n2 == 0), MIN_PX)
+ndvi_change, n = C.loss_map((n1 == 1) & (n2 == 0), MIN_PX)
 write("ndvi_change", ndvi_change, profile)
 counts["ndvi"] = {"px": int(ndvi_change.sum()), "patches": n}
 
-out = ROOT / "data" / f"{AOI}_change_counts.json"
-out.write_text(json.dumps(counts, indent=1) + "\n")
-print(f"saved {out.relative_to(ROOT)} (counts not printed, blind until labelling)")
+COUNTS.write_text(json.dumps(counts, indent=1) + "\n")
+print(f"saved {COUNTS} (counts not printed, blind until labelling)")
