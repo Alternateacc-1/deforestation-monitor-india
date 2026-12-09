@@ -87,3 +87,7 @@ def write_cog(path: Path, array, like: Path, nodata, overview_resampling: str) -
     }
     with rasterio.open(path, "w", **profile) as dst:
         dst.write(array, 1)
+
+
+# published files can be downloaded without a login from this address + /<tag>/<file>
+RELEASES_URL = "https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download"
