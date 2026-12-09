@@ -81,6 +81,7 @@ def main(aoi_name, season):
         "season": season,
         "dates": seasons.dates(season),
         "aoi_settings": s2_items.download_settings(aoi),  # the fetch refuses the estimate if these change
+        "max_cloud_pct": s2_items.MAX_CLOUD,  # the search's cloud limit, checked by the quality gate
         "items": [s2_items.item_record(it) for it in items],
         "asset_mb": {a: round(mb[a], 3) for a in ASSETS},
         "total_mb": round(total, 3),

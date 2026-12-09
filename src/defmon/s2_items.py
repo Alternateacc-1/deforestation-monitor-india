@@ -50,10 +50,11 @@ def download_settings(aoi):
 
 
 def item_record(item: Item) -> dict:
-    """What a run records about one item: id, time, processing baseline and the STAC `updated` time."""
+    """What a run records about one item: id, time, cloud cover, processing baseline and the STAC `updated` time."""
     return {
         "id": item.id,
         "datetime": item.properties["datetime"],
+        "cloud_cover": item.properties["eo:cloud_cover"],
         "processing_baseline": item.properties["s2:processing_baseline"],
         "updated": item.properties["updated"],
     }

@@ -42,7 +42,8 @@ def estimate(tmp_path, monkeypatch, no_network):
     ed = load_estimate()
     band = write_asset(tmp_path / "band.tif")
     visual = write_asset(tmp_path / "visual.tif", bands=3)
-    props = {"datetime": "2025-12-05T05:20:00Z", "s2:processing_baseline": "05.11", "updated": "2025-12-06T00:00:00Z"}
+    props = {"datetime": "2025-12-05T05:20:00Z", "eo:cloud_cover": 12.5}
+    props |= {"s2:processing_baseline": "05.11", "updated": "2025-12-06T00:00:00Z"}
     assets = {a: SimpleNamespace(href=band) for a in ASSETS} | {"visual": SimpleNamespace(href=visual)}
     items = [SimpleNamespace(id=f"item{i}", properties=props, assets=assets) for i in range(2)]
     monkeypatch.setattr(ed.s2_items, "full_cover_items", lambda aoi, dates: items)
@@ -65,6 +66,7 @@ def test_estimate_counts_the_blocks_the_grid_touches(estimate):
     assert est["tci_mb"] == round(2 * blocks_mb(estimate.visual, range(6), range(6)), 3)  # kept out of the total
     assert [i["id"] for i in est["items"]] == ["item0", "item1"] and est["over_cap"] is False
     assert est["cap_mb"] == estimate.module.bytecount.CAP_MB and est["aoi_settings"]["s2_tile"]
+    assert est["max_cloud_pct"] == 40 and est["items"][0]["cloud_cover"] == 12.5  # for the quality gate
 
 
 def test_over_cap_estimate_is_written_and_stops(estimate, monkeypatch):

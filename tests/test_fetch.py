@@ -27,6 +27,7 @@ def fake_item(item_id):
     band = {"raster:bands": [{"scale": 0.0001, "offset": -0.1}]}
     props = {
         "datetime": "2024-12-05T05:20:00Z",
+        "eo:cloud_cover": 12.5,
         "s2:product_uri": "S2B_MSIL2A_20241205T051139_N0511_R033_T44QPL_20241205T074602.SAFE",
         "s2:processing_baseline": "05.11",
         "updated": "2024-12-06T00:00:00Z",
