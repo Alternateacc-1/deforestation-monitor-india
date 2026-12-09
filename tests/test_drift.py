@@ -51,6 +51,11 @@ def test_no_drift_gives_psi_zero():
     assert d["psi"] == 0.0 and d["outside_1_99"] == 0.0 and d["mean_shift_std"] == 0.0
 
 
+def test_range_ends_are_inside():
+    values = np.array([0.5, 9.5, 0.4999, 9.5001, 5.0])  # q01 and q99 themselves are inside, just past them is not
+    assert dr.band_drift(values, STATS)["outside_1_99"] == pytest.approx(2 / 5)
+
+
 def test_score_drift_by_hand():
     prob = np.array([[0.1, 0.25, 0.3], [0.5, 0.51, 0.75], [0.2, np.nan, 0.74]], "float32")
     d = dr.score_drift(prob)
@@ -90,7 +95,8 @@ def run(tmp_path, monkeypatch, no_network):
     write_tif(folder / f"{AOI}_{AFTER}_composite.tif", comp, np.nan)
     for season, value in [(BEFORE, 0.9), (AFTER, 0.3)]:
         write_tif(folder / f"{AOI}_{season}_forest_prob.tif", np.full((4, 10), value, "float32"), np.nan)
-    (folder / "predict_cpu.json").write_text("{}")
+    probs = [folder / f"{AOI}_{season}_forest_prob.tif" for season in [BEFORE, AFTER]]
+    annual.write_record(folder / "predict_cpu.json", {}, {}, probs)
     models = tmp_path / "models"
     models.mkdir()
     stats = {"release": "models-v2", "bands": {b: STATS | {"psi_outer_edges": "-inf / +inf"} for b in P.FILE_BANDS}}
@@ -157,3 +163,34 @@ def test_training_statistics_are_hash_checked(run):
     (Path(P.model_dir()) / dr.TRAIN_STATS).write_text("{}")
     with pytest.raises(ValueError, match="sha256 mismatch"):
         dr.main(AOI, BEFORE, AFTER)
+
+
+def test_score_maps_must_be_the_predicted_ones(run):
+    write_gate(run, "PASS")
+    write_tif(run / f"{AOI}_{AFTER}_forest_prob.tif", np.full((4, 10), 0.7, "float32"), np.nan)
+    with pytest.raises(SystemExit, match="not the map of the CPU prediction"):
+        dr.main(AOI, BEFORE, AFTER)
+    assert not (run / "drift.json").exists()
+
+
+@pytest.mark.parametrize(
+    "change, match",
+    [
+        ({"release": "models-v1"}, "not the models-v2 statistics"),
+        ({"drop": "q99"}, "has no"),
+        ({"psi_inner_edges": [1, 2, 3]}, "9 inner PSI edges"),
+    ],
+)
+def test_training_statistics_must_be_complete(run, change, match):
+    models = Path(P.model_dir())
+    stats = json.loads((models / dr.TRAIN_STATS).read_text())
+    if "release" in change:
+        stats["release"] = change["release"]
+    elif "drop" in change:
+        del stats["bands"]["red"][change["drop"]]
+    else:
+        stats["bands"]["red"]["psi_inner_edges"] = change["psi_inner_edges"]
+    (models / dr.TRAIN_STATS).write_text(json.dumps(stats))
+    P.HASH_FILE.write_text(f"{P.sha256(models / dr.TRAIN_STATS)}  {dr.TRAIN_STATS}\n")
+    with pytest.raises(ValueError, match=match):
+        dr.load_train_stats(models)

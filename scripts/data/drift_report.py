@@ -32,6 +32,9 @@ def load_train_stats(folder):
     if stats.get("release") != "models-v2" or list(stats.get("bands", {})) != P.FILE_BANDS:
         raise ValueError(f"{TRAIN_STATS} is not the models-v2 statistics of the bands {P.FILE_BANDS}")
     for name, s in stats["bands"].items():
+        missing = {"mean", "std", "q01", "q99", "psi_inner_edges", "psi_outer_edges"} - set(s)
+        if missing:
+            raise ValueError(f"{TRAIN_STATS}: {name} has no {sorted(missing)}")
         if len(s["psi_inner_edges"]) != 9 or s["psi_outer_edges"] != "-inf / +inf":
             raise ValueError(f"{TRAIN_STATS}: {name} does not have 9 inner PSI edges")
     return stats
@@ -146,9 +149,12 @@ def main(aoi, before, after):
     if gate["status"] == "PASS":
         if not (folder / "predict_cpu.json").is_file():
             raise SystemExit(f"stop: no CPU prediction record in {folder}: run predict_pair.py first")
+        made = json.loads((folder / "predict_cpu.json").read_text())["outputs"]
         report["scores"] = {}
         for season in [before, after]:
             path = folder / f"{aoi}_{season}_forest_prob.tif"
+            if made.get(path.name) != P.sha256(path):
+                raise SystemExit(f"stop: {path.name} is not the map of the CPU prediction: run predict_pair.py again")
             with rasterio.open(path) as src:
                 report["scores"][season] = score_drift(src.read(1))
             inputs[path.name] = path
