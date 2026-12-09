@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import rasterio
+from affine import Affine
 
 from defmon import change as C
 from defmon.paths import ROOT
@@ -70,6 +71,26 @@ def test_yearly_mask():
     assert out[9, 9] == C.NODATA and set(np.unique(out)) == {0, C.NODATA}
 
 
+def test_yearly_change_files(tmp_path):
+    yc = load_script("scripts/predict/make_yearly_change.py")
+    profile = {"driver": "GTiff", "height": 30, "width": 30, "count": 1, "dtype": "float32", "crs": "EPSG:32644"}
+    profile["transform"] = Affine(10, 0, 672070, 0, -10, 2540810)
+    before = np.full((30, 30), 0.9, "float32")
+    after = before.copy()
+    after[5:15, 5:15] = 0.1
+    for name, a in [("b", before), ("a", after)]:
+        with rasterio.open(tmp_path / f"{name}.tif", "w", **profile) as dst:
+            dst.write(a, 1)
+    valid = np.ones((30, 30), bool)
+    valid[0, 0] = False
+    paths, numbers = yc.write_change_maps(tmp_path / "b.tif", tmp_path / "a.tif", tmp_path, "x", valid)
+    with rasterio.open(paths[0]) as src:
+        m = src.read(1)
+        assert src.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG" and src.nodata == 255
+        assert src.transform == profile["transform"]
+    assert m[0, 0] == 255 and m[5:15, 5:15].all() and numbers["change"] == {"px": 100, "patches": 1, "ha": 1.0}
+
+
 def same_raster(a, b):
     with rasterio.open(a) as x, rasterio.open(b) as y:
         return bool(x.crs == y.crs and x.transform == y.transform and np.array_equal(x.read(1), y.read(1)))
@@ -86,6 +107,14 @@ def phase1_inputs():
     if not all(p.is_file() for p in needed):
         pytest.skip("Phase 1 out-of-fold maps not on this machine")
     return oof
+
+
+def test_yearly_stage_gives_the_phase1_map(tmp_path):
+    oof = phase1_inputs()
+    yc = load_script("scripts/predict/make_yearly_change.py")
+    paths, _ = yc.write_change_maps(oof / "unet_cv_t1_prob.tif", oof / "unet_cv_t2_prob.tif", tmp_path, "x")
+    for path, name in zip(paths, ["unet_change", "unet_change_05ha"]):
+        assert same_raster(ROOT / "outputs" / "change" / f"hasdeo_large_{name}.tif", path), name
 
 
 def test_phase1_script_gives_the_published_outputs(tmp_path):

@@ -62,3 +62,28 @@ def write_record(record: Path, inputs: dict[str, Path], params: dict, outputs: l
     out = {p.relative_to(folder).as_posix(): sha256(p) for p in sorted(outputs)}
     data = {"inputs": file_hashes(inputs), "params": params, "outputs": out}
     record.write_text(json.dumps(data, indent=1) + "\n")
+
+
+def write_cog(path: Path, array, like: Path, nodata, overview_resampling: str) -> None:
+    """Write a 1-band Cloud-Optimized GeoTIFF on the grid (CRS, transform) of the raster `like`.
+
+    overview_resampling: "NEAREST" for classes (change, counts), "AVERAGE" for probabilities.
+    """
+    import rasterio
+
+    with rasterio.open(like) as src:
+        crs, transform = src.crs, src.transform
+    profile = {
+        "driver": "COG",
+        "height": array.shape[0],
+        "width": array.shape[1],
+        "count": 1,
+        "dtype": array.dtype,
+        "crs": crs,
+        "transform": transform,
+        "nodata": nodata,
+        "compress": "DEFLATE",
+        "overview_resampling": overview_resampling,
+    }
+    with rasterio.open(path, "w", **profile) as dst:
+        dst.write(array, 1)
