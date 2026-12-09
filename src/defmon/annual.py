@@ -9,7 +9,9 @@ import json
 import os
 from pathlib import Path
 
-from defmon import seasons
+import yaml
+
+from defmon import bytecount, s2_items, seasons
 from defmon.paths import ROOT
 from defmon.predict import sha256
 
@@ -20,6 +22,28 @@ def work_dir(aoi: str, after: str) -> Path:
     folder = base / aoi / str(seasons.year(after))
     folder.mkdir(parents=True, exist_ok=True)
     return folder
+
+
+def load_aoi(name: str) -> dict:
+    """Settings of one AOI from configs/aois.yaml."""
+    with open(ROOT / "configs" / "aois.yaml") as f:
+        return yaml.safe_load(f)["aois"][name]
+
+
+def read_estimate(folder: Path, aoi_name: str, season: str, aoi: dict) -> dict:
+    """estimate.json of this AOI and season; stops if it is missing, for another season or other AOI settings, made
+    with another cap, or above the cap."""
+    path = folder / "estimate.json"
+    if not path.is_file():
+        raise SystemExit(f"stop: {path} not found, run estimate_download.py {aoi_name} {season} first")
+    est = json.loads(path.read_text())
+    if est["aoi"] != aoi_name or est["season"] != season:
+        raise SystemExit(f"stop: {path} is for {est['aoi']} {est['season']}, not {aoi_name} {season}")
+    if est.get("aoi_settings") != s2_items.download_settings(aoi) or est.get("cap_mb") != bytecount.CAP_MB:
+        raise SystemExit(f"stop: {path} was made for other AOI settings or another cap; delete it and estimate again")
+    if est["over_cap"] or est["total_mb"] > bytecount.CAP_MB:
+        raise SystemExit(f"stop: the estimate in {path} is above the cap of {bytecount.CAP_MB} MB")
+    return est
 
 
 def check_pair(folder: Path, aoi: str, before: str, after: str) -> None:
