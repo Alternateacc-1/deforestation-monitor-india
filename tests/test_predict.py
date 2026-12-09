@@ -1,0 +1,212 @@
+"""Model loading for the released models: hash check, stats file, fixture windows, and the refactored predict code."""
+
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from defmon import predict as P
+
+REPO = Path(__file__).resolve().parents[1]  # the code under test, not the data root
+
+
+def load_script(rel_path):
+    spec = importlib.util.spec_from_file_location(Path(rel_path).stem, REPO / rel_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def fake_metrics(folder):
+    """Metrics files shaped like the real ones, including the local checkpoint path they hold."""
+    folder.mkdir()
+    for seed in range(3):
+        config = {
+            "scheme": "all",
+            "seed": seed,
+            "encoder": "resnet34",
+            "bands": "red,green,blue,nir,swir16,swir22",
+            "tile": 256,
+            "labels": "v2",
+            "band_mean": [0.07, 0.06, 0.04, 0.23, 0.22, 0.13],
+            "band_std": [0.04, 0.02, 0.02, 0.04, 0.07, 0.06],
+        }
+        ckpt = f"D:\\work\\someone\\outputs\\models\\unet_all_seed{seed}_v2.pt"
+        (folder / f"unet_all_seed{seed}_v2.json").write_text(json.dumps({"config": config, "checkpoint": ckpt}))
+    lgbm = {"scheme": "all", "labels": "v2", "features": P.LGBM_FEATURES}
+    (folder / "lgbm_all_v2.json").write_text(json.dumps({"config": lgbm}))
+    ndvi = {"config": {"scheme": "all", "labels": "v2"}, "threshold": 0.43}
+    (folder / "ndvi_all_v2.json").write_text(json.dumps(ndvi))
+
+
+@pytest.fixture
+def release(tmp_path):
+    """A model folder with a stats file, 4 small stand-in model files and their hash list."""
+    folder = tmp_path / "models"
+    fake_metrics(tmp_path / "metrics")
+    stats = load_script("scripts/train/make_model_stats.py").build(tmp_path / "metrics")
+    folder.mkdir()
+    (folder / P.STATS_FILE).write_text(json.dumps(stats))
+    for name in ["unet_all_seed0_v2.pt", "unet_all_seed1_v2.pt", "unet_all_seed2_v2.pt", "lgbm_all_v2.txt"]:
+        (folder / name).write_bytes(name.encode() * 100)
+    hash_file = tmp_path / "models-v2.sha256"
+    lines = [f"{P.sha256(p)}  {p.name}" for p in sorted(folder.iterdir())]
+    hash_file.write_text("\n".join(lines) + "\n")
+    return folder, hash_file
+
+
+def test_hash_check_passes(release):
+    folder, hash_file = release
+    models = P.release_models(["unet_all_seed0_v2", "lgbm_all_v2", "ndvi_all_v2"], folder, hash_file)
+    assert models["unet_all_seed0_v2"]["path"] == folder / "unet_all_seed0_v2.pt"
+    assert models["ndvi_all_v2"]["threshold"] == 0.43
+
+
+def test_hash_check_fails_on_one_changed_byte(release):
+    folder, hash_file = release
+    path = folder / "unet_all_seed1_v2.pt"
+    data = bytearray(path.read_bytes())
+    data[50] ^= 1
+    path.write_bytes(bytes(data))
+    with pytest.raises(ValueError, match="sha256 mismatch"):
+        P.release_models(["unet_all_seed1_v2"], folder, hash_file)
+    P.release_models(["unet_all_seed0_v2"], folder, hash_file)  # the other files still pass
+
+
+def test_hash_check_fails_on_changed_stats(release):
+    folder, hash_file = release
+    stats_path = folder / P.STATS_FILE
+    stats_path.write_text(stats_path.read_text().replace("0.43", "0.44"))
+    with pytest.raises(ValueError, match="sha256 mismatch"):
+        P.release_models(["ndvi_all_v2"], folder, hash_file)
+
+
+def test_hash_check_fails_on_missing_file(release):
+    folder, hash_file = release
+    (folder / "lgbm_all_v2.txt").unlink()
+    with pytest.raises(FileNotFoundError, match="lgbm_all_v2.txt"):
+        P.release_models(["lgbm_all_v2"], folder, hash_file)
+
+
+def test_hash_check_fails_on_unlisted_file_or_missing_list(release, tmp_path):
+    folder, hash_file = release
+    hash_file.write_text("\n".join(line for line in hash_file.read_text().splitlines() if "seed2" not in line))
+    with pytest.raises(ValueError, match="not listed"):
+        P.release_models(["unet_all_seed2_v2"], folder, hash_file)
+    with pytest.raises(FileNotFoundError, match="hash list"):
+        P.release_models(["unet_all_seed0_v2"], folder, tmp_path / "missing.sha256")
+
+
+def test_unknown_model_is_an_error(release):
+    folder, hash_file = release
+    with pytest.raises(ValueError, match="not a released model"):
+        P.release_models(["unet_cv0_seed0_v2"], folder, hash_file)
+
+
+def test_stats_file_holds_no_local_path(tmp_path):
+    fake_metrics(tmp_path / "metrics")
+    text = json.dumps(load_script("scripts/train/make_model_stats.py").build(tmp_path / "metrics"))
+    assert not re.search(r"[A-Za-z]:[\\/]|\\|/home/|/Users/|someone", text)
+    assert "band_mean" in text  # the numbers did get copied
+
+
+def test_grid_must_be_covered_exactly():
+    import torch
+
+    with pytest.raises(AssertionError, match="cover the grid"):
+        P.unet_prob(np.zeros((6, 300, 256), "float32"), None, [0] * 6, [1] * 6, torch.device("cpu"))
+
+
+def synthetic_bands():
+    rng = np.random.default_rng(0)
+    bands = rng.uniform(0.01, 0.4, (6, 256, 384)).astype("float32")
+    bands[:, 10:20, 30:40] = np.nan
+    return bands
+
+
+# the Phase 1 predict_map.py code, kept here to check the refactored functions give the same numbers
+def old_unet_prob(bands, model_path, mean, std):
+    import segmentation_models_pytorch as smp
+    import torch
+
+    TILE, STRIDE, BAND_ORDER = 256, 128, [2, 1, 0, 3, 4, 5]
+    H, W = bands.shape[1:]
+    mean = np.array(mean, "float32")[:, None, None]
+    std = np.array(std, "float32")[:, None, None]
+    x_all = np.nan_to_num((bands[BAND_ORDER] - mean) / std, nan=0.0).astype("float32")
+    dev = torch.device("cpu")
+    model = smp.Unet("resnet34", encoder_weights=None, in_channels=6, classes=1).to(dev)
+    model.load_state_dict(torch.load(model_path, map_location=dev, weights_only=True))
+    model.eval()
+    starts_r = list(range(0, H - TILE + 1, STRIDE))
+    starts_c = list(range(0, W - TILE + 1, STRIDE))
+    wins = [(r0, c0) for r0 in starts_r for c0 in starts_c]
+    prob_sum = np.zeros((H, W), "float32")
+    n = np.zeros((H, W), "float32")
+    with torch.no_grad():
+        for i in range(0, len(wins), 16):
+            chunk = wins[i : i + 16]
+            x = torch.from_numpy(np.stack([x_all[:, r0 : r0 + TILE, c0 : c0 + TILE] for r0, c0 in chunk])).to(dev)
+            with torch.autocast("cuda", dtype=torch.float16, enabled=dev.type == "cuda"):
+                p = torch.sigmoid(model(x).float())[:, 0].cpu().numpy()
+            for (r0, c0), pi in zip(chunk, p):
+                prob_sum[r0 : r0 + TILE, c0 : c0 + TILE] += pi
+                n[r0 : r0 + TILE, c0 : c0 + TILE] += 1
+    return prob_sum / n
+
+
+def old_lgbm_prob(bands, model_path):
+    import lightgbm as lgb
+
+    H, W = bands.shape[1:]
+    booster = lgb.Booster(model_file=str(model_path))
+    red, nir, sw1, sw2 = bands[2], bands[3], bands[4], bands[5]
+    idx = [(nir - red) / (nir + red), (nir - sw2) / (nir + sw2), (nir - sw1) / (nir + sw1)]
+    feats = np.concatenate([bands, np.stack(idx)]).astype("float32")
+    return booster.predict(feats.reshape(9, -1).T).reshape(H, W).astype("float32")
+
+
+def old_ndvi_pred(bands, threshold):
+    ndvi = (bands[3] - bands[2]) / (bands[3] + bands[2])
+    return np.where(np.isnan(ndvi), np.nan, ndvi > threshold).astype("float32")
+
+
+def test_unet_prob_matches_old_code(tmp_path):
+    import segmentation_models_pytorch as smp
+    import torch
+
+    torch.manual_seed(0)
+    path = tmp_path / "unet.pt"
+    torch.save(smp.Unet("resnet34", encoder_weights=None, in_channels=6, classes=1).state_dict(), path)
+    bands = synthetic_bands()
+    mean, std = [0.07, 0.06, 0.04, 0.23, 0.22, 0.13], [0.04, 0.02, 0.02, 0.04, 0.07, 0.06]
+    dev = torch.device("cpu")
+    new = P.unet_prob(bands, P.load_unet(path, dev), mean, std, dev)
+    np.testing.assert_array_equal(new, old_unet_prob(bands, path, mean, std))
+
+
+def test_lgbm_and_ndvi_match_old_code(tmp_path):
+    import lightgbm as lgb
+
+    rng = np.random.default_rng(1)
+    X = rng.uniform(0, 1, (500, 9))
+    booster = lgb.train({"objective": "binary", "num_leaves": 4, "verbose": -1}, lgb.Dataset(X, X[:, 3] > 0.5), 5)
+    path = tmp_path / "lgbm.txt"
+    booster.save_model(str(path))
+    bands = synthetic_bands()
+    np.testing.assert_array_equal(P.lgbm_prob(bands, path), old_lgbm_prob(bands, path))
+    np.testing.assert_array_equal(P.ndvi_pred(bands, 0.43), old_ndvi_pred(bands, 0.43))
+
+
+def test_phase1_switch_only_in_phase1_script():
+    # the yearly pipeline must always use the released, hash-checked models
+    allowed = {"scripts/predict/predict_map.py", "scripts/predict/predict_singrauli_maps.sh"}
+    files = [*REPO.glob("*.sh"), *(REPO / "scripts").rglob("*"), *(REPO / ".github").rglob("*")]
+    files += list((REPO / "docker").rglob("*"))
+    users = {f.relative_to(REPO).as_posix() for f in files if f.is_file() and b"--phase1" in f.read_bytes()}
+    assert users <= allowed
+    annual = REPO / "scripts" / "annual_run.sh"
+    assert not annual.exists() or "phase1" not in annual.read_text("utf-8")

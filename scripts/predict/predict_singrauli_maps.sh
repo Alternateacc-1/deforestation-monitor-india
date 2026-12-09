@@ -2,7 +2,8 @@
 # All Singrauli maps, one predict_map.py call after the other (one heavy job at a time).
 # Run from the repository root with the environment active.
 set -e
-PREDICT=scripts/predict/predict_map.py
+# Phase 1 model files (strip, CV and retrained models are not released), so no hash check
+PREDICT="scripts/predict/predict_map.py --phase1"
 for season in t1 t2; do
     # primary maps
     python $PREDICT singrauli $season unet_deployed unet_all_seed0_v2 unet_all_seed1_v2 unet_all_seed2_v2
