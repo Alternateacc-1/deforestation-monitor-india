@@ -314,15 +314,29 @@ def test_lgbm_and_ndvi_match_old_code(tmp_path):
 
 def test_phase1_switch_only_in_phase1_script():
     # the yearly pipeline must always use the released, hash-checked models
-    allowed = {"scripts/predict/predict_map.py", "scripts/predict/predict_singrauli_maps.sh"}
     files = [*REPO.glob("*.sh"), *(REPO / "scripts").rglob("*"), *(REPO / ".github").rglob("*")]
     files += [*(REPO / "docker").rglob("*"), *(REPO / "src").rglob("*")]
-    users = {f.relative_to(REPO).as_posix() for f in files if f.is_file() and b"--phase1" in f.read_bytes()}
-    assert users <= allowed
+    files = [f for f in files if f.is_file() and f.suffix != ".pyc"]
+    for token, allowed in [
+        (b"--phase1", {"scripts/predict/predict_map.py", "scripts/predict/predict_singrauli_maps.sh"}),
+        (b"phase1_models", {"scripts/predict/predict_map.py", "src/defmon/predict.py"}),
+    ]:
+        users = {f.relative_to(REPO).as_posix() for f in files if token in f.read_bytes()}
+        assert users <= allowed, token
+
+
+def test_yearly_run_uses_release_mode_only():
     annual = REPO / "scripts" / "annual_run.sh"
-    if annual.exists():
-        text = annual.read_text("utf-8")
-        assert "phase1" not in text and "predict_singrauli_maps" not in text
+    text = annual.read_text("utf-8")  # must exist
+    assert '"${MODEL_DIR:?' in text  # the released models, from an explicit folder
+    assert "scripts/predict/predict_pair.py" in text and "--device" not in text  # CPU, the stage's default
+    stages = sorted(set(re.findall(r"scripts/[\w/]+\.py", text)))
+    assert len(stages) >= 7
+    for path in stages:
+        body = (REPO / path).read_text("utf-8")
+        assert "phase1" not in body.lower() and "predict_singrauli_maps" not in body, path
+    assert "phase1" not in text.lower() and "predict_singrauli_maps" not in text
+    assert "release_models(UNETS" in (REPO / "scripts" / "predict" / "predict_pair.py").read_text("utf-8")
 
 
 def test_options_cannot_be_abbreviated():
