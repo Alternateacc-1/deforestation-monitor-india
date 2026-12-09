@@ -127,4 +127,5 @@ def test_phase1_script_gives_the_published_outputs(tmp_path):
             ROOT / "outputs" / "change" / f"hasdeo_large_{name}.tif", tmp_path / f"hasdeo_large_{name}.tif"
         ), name
     counts = ROOT / "data" / "hasdeo_large_change_counts.json"
-    assert json.loads(counts.read_text()) == json.loads((tmp_path / "hasdeo_large_change_counts.json").read_text())
+    same = json.loads(counts.read_text()) == json.loads((tmp_path / "hasdeo_large_change_counts.json").read_text())
+    assert same  # a boolean, so a failure prints no counts
