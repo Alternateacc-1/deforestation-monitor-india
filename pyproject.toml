@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=77"]  # 77+ reads the SPDX licence string
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deforestation-monitor-india"
+version = "0.1.0"
+description = "Forest / non-forest maps and canopy-change detection from Sentinel-2 for two coal-belt forests in central India"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Tejas Mogare" }]
+requires-python = ">=3.12"
+# torch is installed first from the PyTorch CUDA index (see README); the versions behind the reported
+# numbers are pinned in requirements.lock.txt
+dependencies = [
+    "affine",
+    "folium",
+    "lightgbm",
+    "matplotlib",
+    "mlflow",
+    "numpy",
+    "odc-geo",
+    "odc-stac",
+    "pandas",
+    "pystac",
+    "pystac-client",
+    "pyyaml",
+    "rasterio",
+    "rioxarray",
+    "scikit-learn",  # not imported directly: LightGBM's LGBMClassifier needs it
+    "scipy",
+    "segmentation-models-pytorch",
+    "shapely",
+    "torch",
+    "xarray",
+]
+
+[project.optional-dependencies]
+ee = ["earthengine-api"]
+dev = ["detect-secrets", "pre-commit", "pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# the page's HTML and JavaScript are kept as written in one string template
+"scripts/evaluate/make_labelling_page.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["defmon"]

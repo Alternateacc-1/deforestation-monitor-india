@@ -1,0 +1,31 @@
+{
+ "map": "outputs\\change\\hasdeo_large_strata.tif",
+ "map_sha256": "2c039716df77a3376704a71467a9c805c661d4afdcb3d83ed5dd9d8ce1ae9865",
+ "strata": {
+  "1": "change",
+  "2": "stable forest",
+  "3": "possible loss",
+  "4": "other"
+ },
+ "seed": 42,
+ "min_dist_m": 100,
+ "N_h": {
+  "1": 23647,
+  "2": 5076569,
+  "3": 156781,
+  "4": 2672859
+ },
+ "n_h": {
+  "1": 32,
+  "2": 16,
+  "3": 16,
+  "4": 16
+ },
+ "fallbacks": {},
+ "rejected_by_min_dist": {
+  "1_100m": 2,
+  "2": 0,
+  "3": 1,
+  "4": 0
+ }
+}

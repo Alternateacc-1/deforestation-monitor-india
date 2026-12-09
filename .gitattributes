@@ -1,0 +1,5 @@
+# normalise text files; shell scripts keep LF so they run on Linux
+* text=auto
+*.sh text eol=lf
+# hand-label copies and their SHA256SUMS: keep exact bytes (no CRLF conversion), so the sums stay valid
+reference/** -text

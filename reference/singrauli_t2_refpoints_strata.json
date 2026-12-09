@@ -1,0 +1,19 @@
+{
+ "map": "outputs\\singrauli\\singrauli_t2_unet_deployed.tif",
+ "map_sha256": "4ca66574cdde4497412e4752e4c796a386bbc2ff48d52f70b669ae8bb114f0ee",
+ "rule": "forest = probability > 0.5",
+ "seed": 42,
+ "min_dist_m": 100,
+ "N_h": {
+  "1": 2220969,
+  "0": 5708887
+ },
+ "n_h": {
+  "1": 50,
+  "0": 50
+ },
+ "rejected_by_min_dist": {
+  "1": 0,
+  "0": 0
+ }
+}

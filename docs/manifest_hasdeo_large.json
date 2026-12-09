@@ -1,0 +1,881 @@
+{
+ "aoi": "hasdeo_large",
+ "created_utc": "2026-12-08T14:46:04+00:00",
+ "manifest_made_at_commit": "53e9f46ee8e006966c7a00ab87afee711b9392e8",
+ "manifest_tree_clean": true,
+ "note": "data/ is not in git: data files are identified by md5 (data_files_md5), not by commit",
+ "grid": {
+  "crs": "EPSG:32644",
+  "left": 672070,
+  "top": 2540810,
+  "width": 2816,
+  "height": 2816,
+  "res": 10
+ },
+ "search_bbox": [
+  82.675,
+  22.709,
+  82.954,
+  22.967
+ ],
+ "versions": {
+  "python": "3.12.10",
+  "gdal": "3.12.2",
+  "numpy": "2.5.4",
+  "rasterio": "1.5.2",
+  "odc-stac": "0.5.3",
+  "odc-geo": "0.5.4",
+  "pystac-client": "0.9.1",
+  "rioxarray": "0.23.0",
+  "xarray": "2026.12.0",
+  "earthengine-api": "1.7.55",
+  "torch": "2.11.0+cu128",
+  "segmentation-models-pytorch": "0.6.0"
+ },
+ "sentinel2": {
+  "t1": {
+   "stac_url": "https://earth-search.aws.element84.com/v1",
+   "search": {
+    "collections": [
+     "sentinel-2-c1-l2a"
+    ],
+    "bbox": [
+     82.67533644655774,
+     22.709252164805367,
+     82.95302569007163,
+     22.96663592094476
+    ],
+    "datetime": "2022-12-01/2023-01-31",
+    "query": {
+     "eo:cloud_cover": {
+      "lt": 40
+     },
+     "grid:code": {
+      "eq": "MGRS-44QPL"
+     }
+    },
+    "kept": "only items whose footprint contains the whole grid envelope (s2_items.py)"
+   },
+   "orbits": [
+    119
+   ],
+   "n_items": 10,
+   "n_scenes_solar_day": 10,
+   "items": [
+    {
+     "id": "S2A_T44QPL_20221211T050212_L2A",
+     "datetime": "2022-12-11T05:12:26.875000Z",
+     "solar_day": "2022-12-11",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 39.580444,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20221216T050217_L2A",
+     "datetime": "2022-12-16T05:12:24.834000Z",
+     "solar_day": "2022-12-16",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 6.6e-05,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2A_T44QPL_20221221T050220_L2A",
+     "datetime": "2022-12-21T05:12:24.655000Z",
+     "solar_day": "2022-12-21",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 1.072644,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20221226T050219_L2A",
+     "datetime": "2022-12-26T05:12:25.814000Z",
+     "solar_day": "2022-12-26",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 8.041324,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2A_T44QPL_20221231T050215_L2A",
+     "datetime": "2022-12-31T05:12:25.451000Z",
+     "solar_day": "2022-12-31",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 0.000239,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2A_T44QPL_20230110T050156_L2A",
+     "datetime": "2023-01-10T05:12:24.841000Z",
+     "solar_day": "2023-01-10",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 1.7e-05,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20230115T051210_L2A",
+     "datetime": "2023-01-15T05:12:23.015000Z",
+     "solar_day": "2023-01-15",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 0.001915,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2A_T44QPL_20230120T050119_L2A",
+     "datetime": "2023-01-20T05:12:21.312000Z",
+     "solar_day": "2023-01-20",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 0.038314,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20230125T051013_L2A",
+     "datetime": "2023-01-25T05:12:24.482000Z",
+     "solar_day": "2023-01-25",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 5.41316,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2A_T44QPL_20230130T051047_L2A",
+     "datetime": "2023-01-30T05:12:24.674000Z",
+     "solar_day": "2023-01-30",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.09",
+     "cloud_cover": 16.2049,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    }
+   ]
+  },
+  "t2": {
+   "stac_url": "https://earth-search.aws.element84.com/v1",
+   "search": {
+    "collections": [
+     "sentinel-2-c1-l2a"
+    ],
+    "bbox": [
+     82.67533644655774,
+     22.709252164805367,
+     82.95302569007163,
+     22.96663592094476
+    ],
+    "datetime": "2024-12-01/2025-01-31",
+    "query": {
+     "eo:cloud_cover": {
+      "lt": 40
+     },
+     "grid:code": {
+      "eq": "MGRS-44QPL"
+     }
+    },
+    "kept": "only items whose footprint contains the whole grid envelope (s2_items.py)"
+   },
+   "orbits": [
+    119
+   ],
+   "n_items": 10,
+   "n_scenes_solar_day": 9,
+   "items": [
+    {
+     "id": "S2A_T44QPL_20241210T050212_L2A",
+     "datetime": "2024-12-10T05:12:27.618000Z",
+     "solar_day": "2024-12-10",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 0.159605,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2C_T44QPL_20241210T050239_L2A",
+     "datetime": "2024-12-10T05:12:54.957000Z",
+     "solar_day": "2024-12-10",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 0.19274,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20241215T050610_L2A",
+     "datetime": "2024-12-15T05:12:27.757000Z",
+     "solar_day": "2024-12-15",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 0.370058,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20241225T050853_L2A",
+     "datetime": "2024-12-25T05:12:28.228000Z",
+     "solar_day": "2024-12-25",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 36.359033,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2A_T44QPL_20241230T051135_L2A",
+     "datetime": "2024-12-30T05:12:27.374000Z",
+     "solar_day": "2024-12-30",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 8.93307,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20250104T050438_L2A",
+     "datetime": "2025-01-04T05:12:26.685000Z",
+     "solar_day": "2025-01-04",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 0.000425,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20250114T050648_L2A",
+     "datetime": "2025-01-14T05:12:25.520000Z",
+     "solar_day": "2025-01-14",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 0.008301,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2A_T44QPL_20250119T050123_L2A",
+     "datetime": "2025-01-19T05:12:25.288000Z",
+     "solar_day": "2025-01-19",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 0.125179,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2B_T44QPL_20250124T051138_L2A",
+     "datetime": "2025-01-24T05:12:28.364000Z",
+     "solar_day": "2025-01-24",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 0.000202,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    },
+    {
+     "id": "S2C_T44QPL_20250129T050806_L2A",
+     "datetime": "2025-01-29T05:12:54.007000Z",
+     "solar_day": "2025-01-29",
+     "grid_code": "MGRS-44QPL",
+     "processing_baseline": "05.11",
+     "cloud_cover": 9.848922,
+     "scale_offset": {
+      "blue": [
+       0.0001,
+       -0.1
+      ],
+      "green": [
+       0.0001,
+       -0.1
+      ],
+      "red": [
+       0.0001,
+       -0.1
+      ],
+      "nir": [
+       0.0001,
+       -0.1
+      ],
+      "swir16": [
+       0.0001,
+       -0.1
+      ],
+      "swir22": [
+       0.0001,
+       -0.1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "dynamic_world": {
+  "t1": {
+   "collection": "GOOGLE/DYNAMICWORLD/V1",
+   "band": "trees",
+   "reducer": "mean",
+   "date_filter": [
+    "2022-12-01",
+    "2023-01-31 (inclusive)"
+   ],
+   "tile_filter": "T44QPL",
+   "orbit_filter": [
+    119
+   ],
+   "n_images": 12,
+   "image_ids": [
+    "20221201T050151_20221201T051200_T44QPL",
+    "20221206T050159_20221206T050158_T44QPL",
+    "20221211T050211_20221211T050212_T44QPL",
+    "20221216T050219_20221216T050217_T44QPL",
+    "20221221T050221_20221221T050220_T44QPL",
+    "20221226T050219_20221226T050219_T44QPL",
+    "20221231T050221_20221231T050215_T44QPL",
+    "20230110T050201_20230110T050156_T44QPL",
+    "20230115T050139_20230115T051210_T44QPL",
+    "20230120T050121_20230120T050119_T44QPL",
+    "20230125T050059_20230125T051013_T44QPL",
+    "20230130T050041_20230130T051047_T44QPL"
+   ]
+  },
+  "t2": {
+   "collection": "GOOGLE/DYNAMICWORLD/V1",
+   "band": "trees",
+   "reducer": "mean",
+   "date_filter": [
+    "2024-12-01",
+    "2025-01-31 (inclusive)"
+   ],
+   "tile_filter": "T44QPL",
+   "orbit_filter": [
+    119
+   ],
+   "n_images": 9,
+   "image_ids": [
+    "20241210T050211_20241210T050212_T44QPL",
+    "20241210T050241_20241210T050239_T44QPL",
+    "20241215T050129_20241215T050610_T44QPL",
+    "20241230T050221_20241230T051135_T44QPL",
+    "20250104T050119_20250104T050438_T44QPL",
+    "20250114T050049_20250114T050648_T44QPL",
+    "20250119T050121_20250119T050123_T44QPL",
+    "20250124T050019_20250124T051138_T44QPL",
+    "20250129T050111_20250129T050806_T44QPL"
+   ]
+  }
+ },
+ "reference": {
+  "worldcover": {
+   "product": "ESA WorldCover 2021 v200",
+   "urls": [
+    "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N21E081_Map.tif"
+   ]
+  },
+  "hansen": {
+   "version": "GFC-2025-v1.13",
+   "lossyear_url": "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_lossyear_30N_080E.tif",
+   "treecover2000_url": "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_treecover2000_30N_080E.tif"
+  }
+ },
+ "labels": {
+  "current": "forest = DW > 0.6 and WC = 10; non-forest = (DW < 0.2 and WC not 10 and not 0) or (DW < 0.1 and WC = 10); else 255",
+  "v1": "forest = DW > 0.6 and WC = 10; non-forest = DW < 0.2 and WC not 10 and not 0; else 255"
+ },
+ "data_files_md5": {
+  "data/hasdeo_large_t1_composite.tif": "bf9116fba2b09a9db33c0597bb5bdd69",
+  "data/hasdeo_large_t1_dw_trees.tif": "3cd405c2d6e0d9b60f82e00afba41478",
+  "data/hasdeo_large_t1_dw_count.tif": "a2825d33a7ea2875de667dd517bba224",
+  "data/hasdeo_large_t1_labels.tif": "4185daf09638015acf3ca598e2e8afc2",
+  "data/hasdeo_large_t2_composite.tif": "70ae7314be2c3b7f7093ed441f88cbd8",
+  "data/hasdeo_large_t2_dw_trees.tif": "8e6caa224a260726c09b798d8ebf4bc9",
+  "data/hasdeo_large_t2_dw_count.tif": "a88a964f817a1209d6702cffd13d255e",
+  "data/hasdeo_large_t2_labels.tif": "07bf6b05a5d6933d68f122c2fb280e59",
+  "data/hasdeo_large_worldcover2021.tif": "eac992ab0296a3f1dbb2de2107d76a87",
+  "data/hasdeo_large_hansen_lossyear.tif": "cd76210f421ed8bf9c3323cd44669fac",
+  "data/hasdeo_large_hansen_treecover2000.tif": "675c00251a0b7e057b6d92f8e471f8bc",
+  "data/hasdeo_large_t1_labels_v1.tif": "867b00c876e6c88e709b2c0a6d4c2070",
+  "data/hasdeo_large_t2_labels_v1.tif": "90a2f062ae3744fef518e4dfa3a1d365",
+  "data/hasdeo_large_splits.csv": "56682ccdeacef15955f6f61cc86472d4",
+  "data/hasdeo_large_cv_folds.csv": "ae04a47ac9f8ab9585519198afaf5a16",
+  "data/hasdeo_large_cv_tiles.csv": "2c65613e9fb04e806df6991ca2485325"
+ },
+ "model_files_md5": {
+  "outputs/models/unet_all_seed0_v2.pt": "25687a2ff1c41aef37e390e5998f574e",
+  "outputs/models/unet_all_seed1_v2.pt": "b1172cc98aeb111cb74b76e39e1e05c6",
+  "outputs/models/unet_all_seed2_v2.pt": "3484875916a75c669716c9a2113fc300",
+  "outputs/models/lgbm_all_v2.txt": "8f76c0cbba94323a162e7e0f9ef44c82",
+  "outputs/metrics/unet_all_seed0_v2.json": "a4d553448107f9b56391ca2b425fe4d9",
+  "outputs/metrics/unet_all_seed1_v2.json": "de9a51eaf29a318600fb80e361b60d37",
+  "outputs/metrics/unet_all_seed2_v2.json": "092d8dc2d517d16c029ed09bf7fb4b92",
+  "outputs/metrics/lgbm_all_v2.json": "b4795de1a5500866a37dfde9066f90b8",
+  "outputs/metrics/ndvi_all_v2.json": "85a877bbfea62bd2a21c67c70a0e7b9f"
+ },
+ "reference_points": "hand labels and point keys: reference/ (sha256 in reference/SHA256SUMS)"
+}

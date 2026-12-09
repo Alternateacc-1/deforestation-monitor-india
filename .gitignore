@@ -1,0 +1,31 @@
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
+
+# data and outputs stay local
+/data/
+/outputs/
+/mlruns/
+*.tif
+*.tiff
+*.npy
+*.pt
+*.pth
+*.onnx
+
+# secrets - Earth Engine service account etc.
+*.json.key
+*service-account*.json
+credentials*.json
+.env
+
+# os / editor
+.vscode/
+Thumbs.db
+desktop.ini

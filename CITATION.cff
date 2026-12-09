@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this code or its results, please cite it as below."
+title: "Deforestation Monitor India"
+type: software
+authors:
+  - family-names: Mogare
+    given-names: Tejas
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/Alternateacc-1/deforestation-monitor-india"
+abstract: >-
+  Forest / non-forest maps and canopy-change detection from Sentinel-2 for two coal-belt forests in central India,
+  with stratified reference samples and pre-registered evaluation rules.
+keywords:
+  - remote sensing
+  - Sentinel-2
+  - deforestation
+  - semantic segmentation
+  - accuracy assessment
