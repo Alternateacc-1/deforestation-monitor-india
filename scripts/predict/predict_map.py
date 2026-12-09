@@ -4,9 +4,9 @@ Nothing is fitted, no labels are read and no scores are printed, so a hold-out m
 are labelled.
 
 Usage: python scripts/predict/predict_map.py <aoi> <season> <out_name> <model> [<model> ...] [--phase1]
-By default the models are the released ones in MODEL_DIR (default outputs/models), checked against
-models/models-v2.sha256. --phase1 reads the Phase 1 files (outputs/metrics, outputs/models) without a hash check,
-for strip, CV and retrained models.
+By default the models are the released ones in MODEL_DIR (default outputs/models; a relative MODEL_DIR is taken
+from the current folder), checked against models/models-v2.sha256. --phase1 reads the Phase 1 files
+(outputs/metrics, outputs/models) without a hash check, for strip, CV and retrained models.
 """
 
 import argparse
@@ -17,7 +17,7 @@ import rioxarray
 from defmon import predict as P
 from defmon.paths import ROOT
 
-parser = argparse.ArgumentParser(description="forest map of one AOI and season")
+parser = argparse.ArgumentParser(description="forest map of one AOI and season", allow_abbrev=False)  # no --ph
 parser.add_argument("aoi")
 parser.add_argument("season")
 parser.add_argument("out_name")

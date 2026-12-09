@@ -8,6 +8,7 @@ Phase 1 mode reads outputs/metrics/<name>.json and outputs/models/ as the Phase 
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -52,10 +53,16 @@ def sha256(path):
 def read_hash_list(path):
     """{file name: sha256} from a sha256sum-style file ("<hash>  <name>" per line)."""
     hashes = {}
-    for line in Path(path).read_text().splitlines():
-        if line.strip() and not line.startswith("#"):
-            digest, name = line.split(maxsplit=1)
-            hashes[name.lstrip("*")] = digest.lower()  # "*" marks binary mode in sha256sum output
+    for line in Path(path).read_text(encoding="utf-8-sig").splitlines():  # -sig: drops a BOM (PowerShell adds one)
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split(maxsplit=1)
+        if len(parts) != 2 or not re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
+            raise ValueError(f"{path}: not a '<sha256>  <name>' line: {line!r}")
+        name = parts[1].lstrip("*")  # "*" marks binary mode in sha256sum output
+        if name in hashes:
+            raise ValueError(f"{path}: {name} is listed twice")
+        hashes[name] = parts[0].lower()
     return hashes
 
 
@@ -65,6 +72,8 @@ def verify_files(folder, names, hash_file=HASH_FILE):
         raise FileNotFoundError(f"hash list {hash_file} not found")
     expected = read_hash_list(hash_file)
     for name in names:
+        if Path(name).name != name:
+            raise ValueError(f"{name!r}: a plain file name is expected, not a path")
         path = Path(folder) / name
         if name not in expected:
             raise ValueError(f"{name} is not listed in {hash_file}")
@@ -80,6 +89,7 @@ def load_stats(folder, hash_file=HASH_FILE):
     verify_files(folder, [STATS_FILE], hash_file)
     stats = json.loads((Path(folder) / STATS_FILE).read_text())
     # the code below computes these itself, so the file must describe the same thing
+    assert stats["release"] == "models-v2"
     assert stats["file_bands"] == FILE_BANDS and stats["unet"]["bands"] == UNET_BANDS
     assert stats["unet"]["tile"] == TILE and stats["unet"]["stride"] == STRIDE
     assert stats["lgbm"]["features"] == LGBM_FEATURES and stats["lgbm"]["indices"] == INDEX_FORMULAS
@@ -95,14 +105,23 @@ def release_models(names, folder=None, hash_file=HASH_FILE):
     for name in names:
         if name in stats["unet"]["models"]:
             m = stats["unet"]["models"][name]
-            models[name] = {"kind": "unet", "path": folder / m["file"], "mean": m["band_mean"], "std": m["band_std"]}
+            models[name] = {"kind": "unet", "file": m["file"], "mean": m["band_mean"], "std": m["band_std"]}
         elif name in stats["lgbm"]["models"]:
-            models[name] = {"kind": "lgbm", "path": folder / stats["lgbm"]["models"][name]["file"]}
+            models[name] = {"kind": "lgbm", "file": stats["lgbm"]["models"][name]["file"]}
         elif name in stats["ndvi"]["models"]:
             models[name] = {"kind": "ndvi", "threshold": stats["ndvi"]["models"][name]["threshold"]}  # no file
         else:
             raise ValueError(f"{name} is not a released model (not in {folder / STATS_FILE})")
-    verify_files(folder, [m["path"].name for m in models.values() if "path" in m], hash_file)
+    # released U-Nets are only used together, as the ensemble the model card reports on
+    unets = sorted(n for n in names if models[n]["kind"] == "unet")
+    members = stats["unet"]["ensemble"]["members"]
+    if unets and unets != sorted(members):
+        raise ValueError(f"released U-Nets are used only as the full ensemble {members}, got {unets}")
+    # the exact names from the stats file are checked, and the same names are loaded
+    verify_files(folder, [m["file"] for m in models.values() if "file" in m], hash_file)
+    for m in models.values():
+        if "file" in m:
+            m["path"] = folder / m["file"]
     return models
 
 
