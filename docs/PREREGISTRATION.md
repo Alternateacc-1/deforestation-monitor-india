@@ -85,3 +85,25 @@ and its date are listed too; no rule was changed after its result was seen unles
 - A Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan 2026) will be done; its sample
   design, strata, allocation and a pre-registered test of the "both models agree" observation (statistic, direction,
   alpha, outcome wording, little-change fallback) are added here before the pilot download.
+
+**2026-12-09 - Phase 2 pipeline rules (fixed before any yearly map; review changes 2026-12-10, also before)**
+- Seasons: key `djYYYY` = 1 Dec of YYYY-1 to 31 Jan of YYYY (dates only, whole days in UTC); the Phase 1 names are
+  aliases: t1 = dj2023, t2 = dj2025, t3 = dj2026. A yearly run compares dj(Y-1) with djY and starts from 1 Feb of Y.
+- Valid pixel: all 6 bands present (not NaN) in a composite. A pixel not valid in either composite is never change;
+  it is masked before the 3x3 opening and is 255 in the change maps. Each forest score map is NaN where its own
+  composite is not valid. The Phase 1 maps are unchanged (no mask there; checked pixel-identical).
+- Change rule: shared with Phase 1 (score before >= 0.75 and after <= 0.25, 3x3 opening, 8-connected patches >= 1 ha
+  = 100 px); a 0.5 ha map (>= 50 px) is published as a sensitivity layer only, without polygons or chips.
+- Model: the released 3-seed U-Net ensemble (models-v2, checked by sha256) only, both seasons predicted again in every
+  run, on the CPU with 4 threads (fp32). Only maps made this way are released; a GPU run is for comparison only.
+- Download: an estimate from metadata (scl + 6 bands) is required first, with a cap of 1300 MB per region and season;
+  the download uses exactly the estimated items and stops when it reads more than 1.25 x the estimate + 20 MB.
+- Valid-observation count: scenes per pixel with SCL class 4, 5 or 6 and all 6 bands non-zero; published as its own
+  layer.
+- Before composite: the published composite of the earlier season, checked against composites-v1 or against the
+  run_manifest.json of that season's yearly release (`audit-YYYY` or `audit-YYYY-rN`, never a pilot or dry run).
+- Patches: numbered in raster-scan order of their first pixel; area = pixel count x 0.01 ha; polygons in EPSG:4326,
+  7 decimals. Chips: square, longer box side + 10 px per side, at least 64 px, reflectance 0-0.3 shown as 0-255.
+- Files: every raster is a Cloud-Optimized GeoTIFF (overviews NEAREST for change and count layers, AVERAGE for scores);
+  the STAC catalog is validated offline; SHA256SUMS lists every file.
+- Logs and printed output carry no mapped areas or patch counts; those are only in the released files.
