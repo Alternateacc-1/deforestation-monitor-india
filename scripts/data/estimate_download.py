@@ -1,60 +1,96 @@
-"""Download estimate for an AOI from metadata only (STAC search and COG block indexes), before any pixel is fetched.
+"""Download estimate for one AOI and season from metadata only (STAC search and COG block indexes), before any pixel
+is fetched.
 
-Prints the per-asset MB for estimate_mb in aois.yaml (fetch_composite.py stops at 125% of it) and the TCI ceiling
-of a labelling page.
+Usage: python scripts/data/estimate_download.py <aoi> <season>      (season key like dj2026)
+Writes WORK_DIR/<aoi>/<year>/estimate.json: the items, the MB per composite asset (scl + 6 bands) and their total,
+checked against the cap (1300 MB per AOI and season). The TCI ("visual") MB, the ceiling for a labelling page, is
+kept apart: not counted and not capped. Above the cap the file is still written, marked over_cap, and the script
+stops with an error; fetch_composite.py refuses such a file.
 """
 
+import json
 import math
 import sys
 
 import rasterio
 import yaml
+from rasterio.warp import transform_bounds
 from rasterio.windows import from_bounds
 
-from defmon import bytecount, s2_items
+from defmon import annual, bytecount, s2_items, seasons
 from defmon.paths import ROOT
 
-AOI = sys.argv[1]
 ASSETS = ["scl", "blue", "green", "red", "nir", "swir16", "swir22"]  # same order as fetch_composite.py reads them
+CRS = "EPSG:32644"  # UTM 44N, the CRS of AOIs given only as a lat/lon bbox (as in fetch_composite.py)
 
-cfg = yaml.safe_load(open(ROOT / "configs" / "aois.yaml"))
-aoi = cfg["aois"][AOI]
-g = aoi["grid"]
-left, top = g["left"], g["top"]
-right, bottom = left + g["res"] * g["width"], top - g["res"] * g["height"]
 
-counter = bytecount.start()
-with rasterio.Env(CPL_DEBUG=True, GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
-    for season in ["t1", "t2"]:
-        items = s2_items.full_cover_items(aoi, cfg["dry_seasons"][season])
-        mb = {a: 0.0 for a in ASSETS + ["visual"]}
-        blocks = {}
+def grid_bounds(aoi):
+    """CRS and (left, bottom, right, top) of the AOI's pixel grid, or of its bbox for AOIs without a grid."""
+    if "grid" in aoi:
+        g = aoi["grid"]
+        return g["crs"], (g["left"], g["top"] - g["res"] * g["height"], g["left"] + g["res"] * g["width"], g["top"])
+    return CRS, transform_bounds("EPSG:4326", CRS, *aoi["bbox"], densify_pts=21)
+
+
+def asset_mb(href, crs, bounds, counter, visual=False):
+    """MB GDAL reads for the blocks of one asset that the grid touches, plus the bytes read to open the file."""
+    before = counter.bytes
+    with rasterio.open(href) as src:
+        assert src.crs.to_string() == crs, f"{href} is in {src.crs}"
+        win = from_bounds(*bounds, src.transform)
+        bh, bw = src.block_shapes[0]
+        # first and last block row / col that the grid touches
+        r0 = int(win.row_off // bh)
+        r1 = min(math.ceil((win.row_off + win.height) / bh), math.ceil(src.height / bh)) - 1
+        c0 = int(win.col_off // bw)
+        c1 = min(math.ceil((win.col_off + win.width) / bw), math.ceil(src.width / bw)) - 1
+        if visual:  # pixel-interleaved, so block_size of band 1 is the whole RGB block
+            assert src.interleaving.name == "pixel", src.interleaving
+        header = counter.bytes - before
+        return (header + sum(src.block_size(1, i, j) for i in range(r0, r1 + 1) for j in range(c0, c1 + 1))) / 1e6
+
+
+def main(aoi_name, season):
+    cfg = yaml.safe_load(open(ROOT / "configs" / "aois.yaml"))
+    aoi = cfg["aois"][aoi_name]
+    crs, bounds = grid_bounds(aoi)
+    out = annual.work_dir(aoi_name, season) / "estimate.json"
+    if out.is_file():  # kept, so the fetch sees the same items; delete it to estimate again
+        if json.loads(out.read_text())["over_cap"]:
+            raise SystemExit(f"stop: {out} is above the cap of {bytecount.CAP_MB} MB")
+        print(f"estimate {aoi_name} {season}: {out} exists, skipped")
+        return
+
+    counter = bytecount.start()
+    with rasterio.Env(CPL_DEBUG=True, GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
+        items = s2_items.full_cover_items(aoi, seasons.dates(season))
+        mb = {a: 0.0 for a in ASSETS}
+        tci = 0.0
         for it in items:
-            for a in ASSETS + ["visual"]:
-                before = counter.bytes
-                with rasterio.open(it.assets[a].href) as src:
-                    assert src.crs.to_string() == g["crs"], f"{it.id} {a} is in {src.crs}"
-                    win = from_bounds(left, bottom, right, top, src.transform)
-                    bh, bw = src.block_shapes[0]
-                    # first and last block row / col that the grid touches
-                    r0 = int(win.row_off // bh)
-                    r1 = min(math.ceil((win.row_off + win.height) / bh), math.ceil(src.height / bh)) - 1
-                    c0 = int(win.col_off // bw)
-                    c1 = min(math.ceil((win.col_off + win.width) / bw), math.ceil(src.width / bw)) - 1
-                    if a == "visual":  # pixel-interleaved, so block_size of band 1 is the whole RGB block
-                        assert src.interleaving.name == "pixel", src.interleaving
-                    header = counter.bytes - before  # bytes read to open the file
-                    mb[a] += (
-                        header + sum(src.block_size(1, i, j) for i in range(r0, r1 + 1) for j in range(c0, c1 + 1))
-                    ) / 1e6
-                    blocks[a] = (r1 - r0 + 1) * (c1 - c0 + 1)
-        print(f"{season}: {len(items)} items covering the grid, orbits {sorted({s2_items.orbit(it) for it in items})}")
-        print("  blocks per item: " + ", ".join(f"{a} {n}" for a, n in blocks.items()))
-        print(
-            f"  composite: {sum(mb[a] for a in ASSETS):.0f} MB   estimate_mb for aois.yaml: "
-            + "{"
-            + ", ".join(f"{a}: {mb[a]:.1f}" for a in ASSETS)
-            + "}"
-        )
-        print(f"  labelling page TCI ceiling (every block): {mb['visual']:.0f} MB")
-print(f"metadata read for this estimate: {counter.bytes / 1e6:.1f} MB in {counter.requests} requests")
+            for a in ASSETS:
+                mb[a] += asset_mb(it.assets[a].href, crs, bounds, counter)
+            tci += asset_mb(it.assets["visual"].href, crs, bounds, counter, visual=True)
+
+    total = sum(mb.values())
+    estimate = {
+        "aoi": aoi_name,
+        "season": season,
+        "dates": seasons.dates(season),
+        "items": [s2_items.item_record(it) for it in items],
+        "asset_mb": {a: round(mb[a], 3) for a in ASSETS},
+        "total_mb": round(total, 3),
+        "cap_mb": bytecount.CAP_MB,
+        "over_cap": total > bytecount.CAP_MB,
+        "tci_mb": round(tci, 3),  # labelling-page ceiling only: not in the total, not capped
+        "metadata_read_mb": round(counter.bytes / 1e6, 3),
+    }
+    out.write_text(json.dumps(estimate, indent=1) + "\n")
+    print(f"{len(items)} items, estimate {total:.0f} MB (cap {bytecount.CAP_MB} MB), saved {out}")
+    if estimate["over_cap"]:
+        raise SystemExit(f"stop: the estimate {total:.0f} MB is above the cap of {bytecount.CAP_MB} MB")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        raise SystemExit("usage: estimate_download.py <aoi> <season>")
+    main(sys.argv[1], sys.argv[2])

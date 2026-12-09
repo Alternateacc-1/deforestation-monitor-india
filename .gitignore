@@ -12,6 +12,7 @@ dist/
 /data/
 /outputs/
 /mlruns/
+/work/
 *.tif
 *.tiff
 *.npy

@@ -1,6 +1,7 @@
 # areas of interest, bbox = [min_lon, min_lat, max_lon, max_lat] in EPSG:4326
 # only fill a bbox after checking it on satellite imagery - don't guess coordinates
 # Dec-Jan only: Feb-Mar is leaf-off and Nov 2022 is missing in sentinel-2-c1-l2a
+# the Phase 1 names of the seasons; new runs use season keys (t1 = dj2023, t2 = dj2025, t3 = dj2026, src/defmon/seasons.py)
 dry_seasons:
   t1: ["2022-12-01", "2023-01-31"]
   t2: ["2024-12-01", "2025-01-31"]
@@ -17,9 +18,6 @@ aois:
     note: >
       Singrauli, Madhya Pradesh, held-out test region. 28.16 x 28.16 km around three coal-mine locations (Global Energy Monitor, Global Coal Mine Tracker): 24.072448 N 82.414011 E, 24.113255 N 82.416068 E, 24.141783 N 82.373708 E. Grid snapped to the COG block grid of tile 44QPM (10.24 km blocks from 600000 E / 2700000 N). Download estimate (estimate_download.py): t1 590 MB, t2 592 MB.
     s2_tile: MGRS-44QPM  # grid is fully inside this tile, so only its items are used
-    estimate_mb:  # per asset, all 10 items of the season; fetch_composite.py stops above 125% of it + 20 MB
-      t1: {scl: 1.9, blue: 124.0, green: 125.4, red: 130.3, nir: 135.7, swir16: 36.3, swir22: 36.3}
-      t2: {scl: 1.5, blue: 123.6, green: 125.1, red: 130.6, nir: 138.3, swir16: 36.4, swir22: 36.4}
     chip_ceiling_mb: {t1: 188, t2: 190}  # labelling page TCI ceiling (estimate_download.py); page stops above 125% + 20 MB
     grid: {crs: "EPSG:32644", left: 632000, top: 2678240, width: 2816, height: 2816, res: 10}
     bbox: [82.297, 23.954, 82.578, 24.212]  # grid corners in lat/lon, rounded outwards (only for searching)

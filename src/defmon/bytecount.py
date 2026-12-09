@@ -29,3 +29,16 @@ def start() -> ByteCounter:
     log.setLevel(logging.DEBUG)
     log.addHandler(counter)
     return counter
+
+
+# download limits of the yearly run, in MB (1 MB = 1e6 bytes)
+CAP_MB = 1300  # largest composite estimate allowed per AOI and season
+STOP_FACTOR, STOP_SLACK_MB = 1.25, 20  # stop once the download passes 125% of the estimate + 20 MB
+
+
+def over_limit(counted_bytes: int, expected_mb: float) -> bool:
+    """True when the bytes downloaded so far pass 125% of the estimate for the same assets + 20 MB.
+
+    The 20 MB slack is for header re-reads, so the small 1-2 MB scl step cannot stop falsely.
+    """
+    return counted_bytes / 1e6 > STOP_FACTOR * expected_mb + STOP_SLACK_MB

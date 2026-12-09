@@ -53,17 +53,19 @@ which downloads that file and compares). Scripts find the repository root from t
 ## Reproducing Phase 1
 
 Imagery comes from the AWS Earth Search STAC API (`sentinel-2-c1-l2a`, no account needed). The Dynamic World export
-needs Google Earth Engine (`earthengine authenticate` and `EE_PROJECT` set to your cloud project id). Run
-`estimate_download.py` before a download: one hasdeo_large season is about 0.8 GB. When an AOI in
-`configs/aois.yaml` has `estimate_mb` (Singrauli has; copy it from `estimate_download.py`'s output for the others),
-`fetch_composite.py` stops at 125% of it + 20 MB. Earth Engine and Hansen downloads come without published
-checksums; the md5 of every data file is in `docs/manifest_*.json`, so compare against those.
+needs Google Earth Engine (`earthengine authenticate` and `EE_PROJECT` set to your cloud project id). The Phase 1
+composites are published in the release `composites-v1` (sha256 in `models/composites-v1.sha256`); download them into
+`data/`. To rebuild one instead, run `estimate_download.py` first (metadata only; one hasdeo_large season is about
+0.8-1 GB): `fetch_composite.py` refuses to start without its estimate and stops at 125% of it + 20 MB. Both use
+season keys (`dj2023` = Dec 2022 - Jan 2023 = `t1`, `dj2025` = `t2`) and write into `work/<aoi>/<year>/`; copy the
+result to the Phase 1 name, e.g. `data/hasdeo_large_t1_composite.tif`. Earth Engine and Hansen downloads come
+without published checksums; the md5 of every data file is in `docs/manifest_*.json`, so compare against those.
 
 ```sh
 # data, per AOI: hasdeo_large (training), singrauli (test) and hasdeo (the 10 km box of the label checks);
 # composites and Dynamic World for both seasons, t1 and t2
-python scripts/data/estimate_download.py hasdeo_large
-python scripts/data/fetch_composite.py t1 hasdeo_large
+python scripts/data/estimate_download.py hasdeo_large dj2023
+python scripts/data/fetch_composite.py hasdeo_large dj2023   # then copy to data/hasdeo_large_t1_composite.tif
 python scripts/data/fetch_reference.py hasdeo_large
 python scripts/data/export_dynamic_world.py t1 hasdeo_large
 python scripts/data/build_labels.py hasdeo_large

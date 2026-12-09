@@ -42,3 +42,13 @@ def full_cover_items(aoi: dict, season_dates: list[str]) -> list[Item]:
 def orbit(item: Item) -> int:
     """Relative orbit number from the product name, e.g. ..._N0511_R119_T44QPM_... -> 119."""
     return int(re.search(r"_R(\d{3})_", item.properties["s2:product_uri"]).group(1))
+
+
+def item_record(item: Item) -> dict:
+    """What a run records about one item: id, time, processing baseline and the STAC `updated` time."""
+    return {
+        "id": item.id,
+        "datetime": item.properties["datetime"],
+        "processing_baseline": item.properties["s2:processing_baseline"],
+        "updated": item.properties["updated"],
+    }
