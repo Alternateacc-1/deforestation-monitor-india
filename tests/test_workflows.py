@@ -207,3 +207,32 @@ def test_the_job_summary_names_every_release_check():
     listed = set(re.findall(r'"([^"$]+)"', " ".join(re.findall(r"checks\+?=\((.*)\)", summary))))
     assert len(written) == 13
     assert written == listed
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+@pytest.mark.parametrize("mode", ["pilot", "dry", "audit"])
+def test_the_job_summary_lists_the_checks_of_each_mode(tmp_path, mode):
+    first = ["tag not used before", "models sha256", "run finished", "run manifest (commit, clean, tag, dry run)"]
+    first += ["one draft with this tag", "files uploaded", "draft, pre-release flag, target commit", "file names"]
+    more = {
+        "pilot": [],
+        "dry": [
+            "published",
+            "tag at this commit",
+            "issue body built (dry run, nothing opened)",
+            "release and tag deleted",
+        ],
+        "audit": ["published", "tag at this commit", "audit issue"],
+    }[mode]
+    (tmp_path / "checks.txt").write_text("models sha256\n")
+    summary = tmp_path / "summary.md"
+    env = {**os.environ, "MODE": mode, "RUNNER_TEMP": tmp_path.as_posix(), "GITHUB_STEP_SUMMARY": summary.as_posix()}
+    env.pop("FOLDER", None)  # no run folder: the step reads no gate or SHA256SUMS
+    cmd = [BASH, "-eo", "pipefail", "-c", annual_step("Job summary")["run"]]
+    r = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout == ""
+    text = summary.read_text()
+    listed = re.findall(r"^- (.+): (pass|not passed)$", text, re.M)
+    assert [name for name, _ in listed] == first + more
+    assert [name for name, result in listed if result == "pass"] == ["models sha256"]
