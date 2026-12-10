@@ -49,11 +49,13 @@ for name in $(awk '{print $2}' models/models-v2.sha256); do
   curl -fsSL --output "../models-v2/$name" "$base/$name"
 done
 (cd ../models-v2 && sha256sum --check --strict ../deforestation-monitor-india/models/models-v2.sha256)
+dirty=false   # recorded in the manifest: true if tracked files differ from the commit
+[ -z "$(git status --porcelain --untracked-files=no)" ] || dirty=true
 
 docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
   --volume "$PWD:/work:ro" --volume "$(realpath ../models-v2):/models:ro" --volume "$(realpath ../work):/out" \
   --env PY=python --env MODEL_DIR=/models --env WORK_DIR=/out \
-  --env DEFMON_IMAGE="$image" --env DEFMON_GIT_COMMIT="$(git rev-parse HEAD)" --env DEFMON_GIT_DIRTY=false \
+  --env DEFMON_IMAGE="$image" --env DEFMON_GIT_COMMIT="$(git rev-parse HEAD)" --env DEFMON_GIT_DIRTY="$dirty" \
   "$image" bash scripts/annual_run.sh hasdeo_large <year>
 ```
 
@@ -67,6 +69,40 @@ Limits:
   sha256.
 - The files are not expected to be equal byte for byte: compare the maps within the CPU parity tolerances in
   `docs/PREREGISTRATION.md`.
+
+## Run a year on Windows without Docker
+
+The same stages run on a Windows laptop in Git Bash, with a Python 3.12 environment holding the pins of
+`requirements-laptop-phase2.lock.txt` (release `models-v2`; torch 2.15.0+cu132) plus `jsonschema` and its
+three dependencies at the versions in `requirements-linux.lock.txt`. The package is not installed into that
+environment, so `PYTHONPATH` points at `src/`; `DEFMON_ROOT` stays unset. Run from a checkout of the commit with no
+change to tracked files (git is present, so the manifest records the commit and the dirty flag itself). The work
+folders lie outside the repository.
+
+```bash
+py=<environment>/Scripts/python.exe
+models=<folder with the models-v2 files, checked against models/models-v2.sha256 as above>
+work=<work folder>
+export PYTHONPATH="$PWD/src"
+unset DEFMON_ROOT
+# the older composite from composites-v1, under its released name (its sha256 is checked by the run)
+mkdir -p "$work/hasdeo_large/<year>/inputs"
+cp <composites-v1 file> "$work/hasdeo_large/<year>/inputs/"
+# metadata only: the items and the download estimate; the run below reuses this estimate.json
+WORK_DIR="$work" "$py" scripts/data/estimate_download.py hasdeo_large dj<year>
+PY="$py" MODEL_DIR="$models" WORK_DIR="$work" DRY_RUN=0 bash scripts/annual_run.sh hasdeo_large <year>
+```
+
+Forest scores on the GPU (for a comparison only; published maps are always made on the CPU), in a second work
+folder that holds a copy of the pair and both composites:
+
+```bash
+gpu=<second work folder>
+mkdir -p "$gpu/hasdeo_large/<year>"
+cp "$work/hasdeo_large/<year>/"{pair.json,hasdeo_large_dj<year-1>_composite.tif,hasdeo_large_dj<year>_composite.tif} \
+  "$gpu/hasdeo_large/<year>/"
+MODEL_DIR="$models" WORK_DIR="$gpu" "$py" scripts/predict/predict_pair.py hasdeo_large dj<year-1> dj<year> --device cuda
+```
 
 ## Dry run
 
