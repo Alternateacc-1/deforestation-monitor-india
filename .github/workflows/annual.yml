@@ -237,11 +237,16 @@ jobs:
         run: |
           [[ $TAG =~ ^dryrun-[0-9]+$ ]] || { echo "stop: only dryrun-* releases are deleted" >&2; exit 1; }
           gh release delete "$TAG" --cleanup-tag --yes
-          left=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq ".[] | select(.tag_name == \"$TAG\") | .id")
-          [ -z "$left" ] && [ -z "$(git ls-remote --tags origin "refs/tags/$TAG")" ] \
-            || { echo "stop: $TAG is still there" >&2; exit 1; }
-          echo "deleted $TAG and its tag"
+          # the release list can lag behind: wait up to 2 min for the release and the tag to be gone
+          for try in $(seq 12); do
+            left=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+            tag_left=$(git ls-remote --tags origin "refs/tags/$TAG")
+            [ -z "$left" ] && [ -z "$tag_left" ] && break
+            sleep 10
+          done
+          [ -z "$left" ] && [ -z "$tag_left" ] || { echo "stop: $TAG is still there (try $try)" >&2; exit 1; }
+          echo "deleted $TAG and its tag (try $try)"
 
       # fixed format; for a pilot this summary is what the labeller may look at (no map numbers, no file bytes)
       - name: Job summary
