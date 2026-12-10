@@ -326,20 +326,22 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
   until the validation labels are committed.
 
 **2026-12-11 - How the Hasdeo validation sample is drawn, labelled and scored (before the draw)**
-- Inputs: the runner pilot's files, each checked against the release checksums and the run record; the older
-  composite is the released Dec 2024 - Jan 2025 file. The LightGBM change map is made from the released LightGBM model
-  on the two pilot composites with the same rule, valid mask and code as the U-Net map (1 ha only), on the same grid.
+- Inputs: the files of one pilot run, `pilot-2026-hasdeo-48653860770` at commit e5bb965 (the run whose maps passed the
+  laptop / runner comparison), each checked against the release checksums and the run record; the older composite is
+  the released Dec 2024 - Jan 2025 file. The LightGBM change map is made from the released LightGBM model on the two
+  pilot composites with the same rule, valid mask and code as the U-Net map (1 ha only), on the same grid.
 - Before any strata are made, the valid area of both change maps must be the same, it must equal the pixels valid in
   both composites, and no forest score may be missing inside it. Each point is the centre of a 10 m pixel.
 - Distances between points: 100 m, except between two points of the same change stratum after that stratum's 50 m
   fallback (50 m), and between a point of 1a and a point of 1b (30 m). The draw goes through each stratum's pixels in
   a new random order and takes every pixel that keeps all distances; an attempt that falls short and is followed by
-  another is dropped whole. 1a is topped up after 1b while its first points stay. If stable forest or "other" cannot
-  take its points, the draw stops without writing anything. The 80 points are shuffled and numbered 1-80 with the
-  same random generator.
+  another is dropped whole. 1a is topped up after 1b while its first points stay, at the distance 1a used; a top-up at
+  100 m that falls short is redone at 50 m. If possible loss cannot take its points, it is merged into "other" with
+  all its points. If stable forest or "other" cannot take its points, the draw stops without writing anything. The 80
+  points are shuffled and numbered 1-80 with the same random generator.
 - The draw prints only the planned numbers, the seed, the checksums of the two change maps and the file paths. The
-  checksums of the key and of the sheet are recorded before labelling. The sampler never overwrites an earlier draw:
-  a redraw gets the next draw number and its reason is written down, and the first draw is kept.
+  checksums of the key, the strata file and the sheet are recorded before labelling. The sampler never overwrites an
+  earlier draw: a redraw gets the next draw number and its reason is written down, and the first draw is kept.
 - The labelling page shows, per point, the undated Esri view and every single Sentinel-2 scene of both seasons from
   the public catalog (no pilot file). Before any image is read, the page's scene list for each season must equal the
   list the maps were made from; otherwise it stops. The page text for Dec 2025 - Jan 2026 is: "For Dec 2025-Jan 2026
@@ -348,5 +350,6 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
 - The scoring script is written and tested on made-up answers before labelling starts, and runs once after the labels
   are committed. A point is loss, not loss or undecided by the Phase-1 change rule. Strata without pixels take no
   part. Unsure bounds set every undecided point to loss and to not loss (pixel-weighted per stratum, estimate only).
-  The least-favourable test result is computed only when the test runs. Confidence intervals are estimate +- 1.96
-  standard errors, not clipped; Wilson intervals without continuity correction.
+  The least-favourable test result is computed only when the test runs. Producer's accuracy is given only when no
+  stratum has fewer than 2 decided points and at least one decided point is loss. Confidence intervals are the
+  estimate +- 1.96 standard errors, not clipped; Wilson intervals without continuity correction.
