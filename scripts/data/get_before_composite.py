@@ -70,13 +70,15 @@ def latest_release(aoi, year):
 
 
 def choose(aoi, after):
-    """(season, release tag, file name, sha256) of the before composite."""
+    """(season, release tag, file name, sha256, skipped) of the before composite; skipped = the insufficient-data
+    releases stepped over on the way, newest first, as {"season", "tag"} (the summary names them)."""
     y = seasons.year(after) - 1
+    skipped = []
     while True:
         season = seasons.key(y)
         name = seasons.composites_v1_name(aoi, season)
         if name:
-            return season, "composites-v1", name, read_hash_list(seasons.COMPOSITES_V1)[name]
+            return season, "composites-v1", name, read_hash_list(seasons.COMPOSITES_V1)[name], skipped
         if y < FIRST_YEARLY:
             raise SystemExit(f"stop: no published composite of {aoi} for any season before {after}")
         tag, manifest = latest_release(aoi, y)
@@ -86,21 +88,22 @@ def choose(aoi, after):
             raise SystemExit(f"stop: the run_manifest.json of {tag} is not for {aoi} {season}")
         if manifest.get("gate") == "INSUFFICIENT_DATA":
             print(f"{tag}: insufficient data, no composite; trying the season before")
+            skipped.append({"season": season, "tag": tag})
             y -= 1
             continue
         name = f"{aoi}_{season}_composite.tif"
         if manifest.get("gate") != "PASS" or name not in manifest.get("files", {}):
             raise SystemExit(f"stop: {tag} is not a PASS release with {name}")
-        return season, tag, name, manifest["files"][name]["sha256"]
+        return season, tag, name, manifest["files"][name]["sha256"], skipped
 
 
 def main(aoi, after, choose_only=False):
     folder = annual.work_dir(aoi, after)
     choice_path = folder / "before_choice.json"
     if choose_only:
-        season, tag, name, want = choose(aoi, after)
+        season, tag, name, want, skipped = choose(aoi, after)
         annual.check_pair(folder, aoi, season, after)
-        choice = {"season": season, "tag": tag, "file": name, "sha256": want}
+        choice = {"season": season, "tag": tag, "file": name, "sha256": want, "skipped": skipped}
         choice_path.write_text(json.dumps(choice, indent=1) + "\n")
         print(f"before season {season}: {name} from {tag}")
         return

@@ -44,7 +44,7 @@ def gb(tmp_path, monkeypatch, no_network):
 
 def test_first_yearly_run_uses_the_phase1_composite(gb):
     want = P.read_hash_list(seasons.COMPOSITES_V1)["hasdeo_large_t2_composite.tif"]
-    assert gb.choose(AOI, "dj2026") == ("dj2025", "composites-v1", "hasdeo_large_t2_composite.tif", want)
+    assert gb.choose(AOI, "dj2026") == ("dj2025", "composites-v1", "hasdeo_large_t2_composite.tif", want, [])
     assert gb.choose("singrauli", "dj2026")[2] == "singrauli_t2_composite.tif"
     assert gb.asked == []  # no release read
 
@@ -52,20 +52,21 @@ def test_first_yearly_run_uses_the_phase1_composite(gb):
 def test_each_region_walks_its_own_tags(gb):
     gb.releases["audit-2026-hasdeo"] = manifest("dj2026")
     gb.releases["audit-2026-singrauli"] = manifest("dj2026", digest="c" * 64, aoi="singrauli")
-    assert gb.choose("singrauli", "dj2027")[1:] == ("audit-2026-singrauli", "singrauli_dj2026_composite.tif", "c" * 64)
+    assert gb.choose("singrauli", "dj2027")[1:4] == ("audit-2026-singrauli", "singrauli_dj2026_composite.tif", "c" * 64)
     assert gb.asked == ["audit-2026-singrauli", "audit-2026-singrauli-r2"]
 
 
 def test_latest_rerun_of_a_pass_year(gb):
     gb.releases["audit-2027-hasdeo"] = manifest("dj2027", digest="a" * 64)
     gb.releases["audit-2027-hasdeo-r2"] = manifest("dj2027", digest="b" * 64)
-    season, tag, name, digest = gb.choose(AOI, "dj2028")
+    season, tag, name, digest, skipped = gb.choose(AOI, "dj2028")
     assert (season, tag, name, digest) == (
         "dj2027",
         "audit-2027-hasdeo-r2",
         f"{AOI}_dj2027_composite.tif",
         "b" * 64,
     )
+    assert skipped == []
     assert gb.asked == ["audit-2027-hasdeo", "audit-2027-hasdeo-r2", "audit-2027-hasdeo-r3"]
 
 
@@ -75,6 +76,10 @@ def test_insufficient_years_are_skipped(gb):
     assert gb.choose(AOI, "dj2028")[:2] == ("dj2026", "audit-2026-hasdeo")  # a 2-year interval
     gb.releases["audit-2026-hasdeo"] = manifest("dj2026", gate="INSUFFICIENT_DATA")
     assert gb.choose(AOI, "dj2028")[:2] == ("dj2025", "composites-v1")  # 3 years, back to Phase 1
+    assert gb.choose(AOI, "dj2028")[4] == [
+        {"season": "dj2027", "tag": "audit-2027-hasdeo"},
+        {"season": "dj2026", "tag": "audit-2026-hasdeo"},
+    ]
     gb.releases["audit-2026-hasdeo-r2"] = manifest("dj2026")  # a later re-run of 2026 passed
     assert gb.choose(AOI, "dj2028")[:2] == ("dj2026", "audit-2026-hasdeo-r2")
 
@@ -137,6 +142,7 @@ def test_download_needs_the_choice_and_the_item_check(gb):
         gb.main(AOI, "dj2028")
     gb.main(AOI, "dj2028", choose_only=True)
     assert json.loads((folder / "pair.json").read_text())["before"] == "dj2027"
+    assert json.loads((folder / "before_choice.json").read_text())["skipped"] == []
     assert not (folder / f"{AOI}_dj2027_composite.tif").exists()  # choosing downloads nothing
     with pytest.raises(SystemExit, match="no item check"):
         gb.main(AOI, "dj2028")
