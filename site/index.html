@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canopy change, central India coal belt</title>
+<style>
+  body { font-family: sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>Canopy change, central India coal belt</h1>
+<p>Detected canopy change with stated uncertainty.</p>
+<p>Yearly layers from the published releases of this project. The map view comes later; each release lists its
+accuracy statements in summary.md.</p>
+<ul id="layers"><li>Loading...</li></ul>
+<script>
+  // layers.json is written by scripts/site/build_site.py
+  fetch("layers.json").then(function (r) { return r.json(); }).then(function (layers) {
+    var list = document.getElementById("layers");
+    list.innerHTML = "";
+    if (layers.length === 0) {
+      list.innerHTML = "<li>No yearly release has been published yet.</li>";
+      return;
+    }
+    layers.forEach(function (layer) {
+      var item = document.createElement("li");
+      var url = "https://github.com/Alternateacc-1/deforestation-monitor-india/releases/tag/" + layer.tag;
+      var link = document.createElement("a");
+      link.href = url;
+      link.textContent = layer.tag;
+      item.appendChild(link);
+      item.appendChild(document.createTextNode(layer.maps ? "" : " (insufficient data, no maps)"));
+      list.appendChild(item);
+    });
+  });
+</script>
+</body>
+</html>
