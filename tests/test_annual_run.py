@@ -23,6 +23,8 @@ mkdir -p "$folder"
 case "$(basename "$1")" in
   get_before_composite.py)
     if [ "${4:-}" = "--choose-only" ]; then echo '{"season": "dj2025"}' > "$folder/before_choice.json"; fi ;;
+  make_dry_inputs.py)
+    if [ -z "${4:-}" ]; then echo '{"season": "dj2025"}' > "$folder/before_choice.json"; fi ;;
   quality_gate.py)
     if [ "${5:-}" = "--items-only" ]; then status=$ITEMS; else status=$GATE; fi
     if [ "$status" = "NONE" ]; then exit 0; fi
@@ -45,7 +47,7 @@ def find_bash():
 BASH = find_bash()
 
 
-def run(tmp_path, items, gate="PASS", aoi="hasdeo_large"):
+def run(tmp_path, items, gate="PASS", aoi="hasdeo_large", dry=None):
     stub = tmp_path / "fakepy"
     stub.write_text(STUB, newline="\n")
     stub.chmod(0o755)
@@ -62,10 +64,16 @@ def run(tmp_path, items, gate="PASS", aoi="hasdeo_large"):
         "ITEMS": items,
         "GATE": gate,
     }
+    env.pop("DRY_RUN", None)
+    if dry is not None:
+        env["DRY_RUN"] = dry
     done = subprocess.run([BASH, "scripts/annual_run.sh", aoi, "2026"], cwd=REPO, env=env, capture_output=True)
     lines = log.read_text().splitlines()
     stages = [
-        line.split()[0] + (" items" if "--items-only" in line else "") + (" choose" if "--choose-only" in line else "")
+        line.split()[0]
+        + (" items" if "--items-only" in line else "")
+        + (" choose" if "--choose-only" in line else "")
+        + (" after" if "--after-composite" in line else "")
         for line in lines
     ]
     return done.returncode, stages, done.stderr.decode()
@@ -109,3 +117,33 @@ def test_a_region_without_a_tag_name_stops_first(tmp_path, aoi):
     code, ran, err = run(tmp_path, "ITEMS_OK", aoi=aoi)
     assert code != 0 and ran == []
     assert "stop:" in err and "Traceback" not in err
+
+
+DRY_START = ["make_dry_inputs.py", "quality_gate.py items"]
+DRY_DOWNLOAD = ["get_before_composite.py", "make_dry_inputs.py after", "quality_gate.py"]
+
+
+@pytest.mark.parametrize(
+    "items, gate, ok, stages",
+    [
+        ("ITEMS_OK", "PASS", True, DRY_START + DRY_DOWNLOAD + MAPS + END),
+        ("ITEMS_OK", "ERROR", False, DRY_START + DRY_DOWNLOAD),
+    ],
+)
+def test_dry_run_replaces_only_the_network_stages(tmp_path, items, gate, ok, stages):
+    code, ran, _ = run(tmp_path, items, gate, dry="1")
+    assert (code == 0) == ok
+    assert ran == stages
+
+
+def test_a_real_run_stops_in_a_dry_run_folder(tmp_path):
+    folder = tmp_path / "hasdeo_large" / "2026"
+    folder.mkdir(parents=True)
+    (folder / "dry_run.json").write_text("{}")
+    code, ran, err = run(tmp_path, "ITEMS_OK")
+    assert code != 0 and ran == [] and "holds a dry run" in err
+
+
+def test_dry_run_must_be_0_or_1(tmp_path):
+    code, ran, err = run(tmp_path, "ITEMS_OK", dry="yes")
+    assert code == 2 and ran == [] and "DRY_RUN must be 0 or 1" in err

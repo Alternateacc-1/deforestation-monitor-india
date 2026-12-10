@@ -9,6 +9,9 @@
 # status lines, file names and hashes only; areas, counts and shares are in the files.
 # The data-quality gate decides the path: too few items -> nothing is downloaded; PASS -> maps; INSUFFICIENT_DATA ->
 # a release with the gate and drift reports only; ERROR or any other status -> the run stops.
+# DRY_RUN=1: synthetic inputs (scripts/data/make_dry_inputs.py) instead of the estimate, the before choice and the
+# download; every other stage is the real one. A dry run works in WORK_DIR (default work-dry/), and a real run stops
+# in a folder that holds dry-run files.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -29,6 +32,12 @@ fi
 : "${MODEL_DIR:?set MODEL_DIR to the folder with the models-v2 files}"
 export MODEL_DIR
 cd "$(dirname "$0")/.."  # the stage scripts are given relative to the repository root
+DRY_RUN=${DRY_RUN:-0}
+case "$DRY_RUN" in
+  0) ;;
+  1) export WORK_DIR="${WORK_DIR:-$PWD/work-dry}" ;;  # never the folder of a real run
+  *) echo "DRY_RUN must be 0 or 1, got $DRY_RUN" >&2; exit 2 ;;
+esac
 # the Dec-Jan season of YEAR ends on 31 Jan, so its run can only start in February
 if [ "$(date -u +%Y%m%d)" -lt "${YEAR}0201" ]; then
   echo "the season dj$YEAR is not over yet (runs from 1 Feb $YEAR)" >&2
@@ -39,15 +48,24 @@ AFTER="dj$YEAR"
 "$PY" -c "import sys; from defmon.annual import slug
 try: slug(sys.argv[1])
 except ValueError as e: sys.exit(f'stop: {e}')" "$AOI"
-echo "=== annual run $AOI $AFTER, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "=== annual run $AOI $AFTER$([ "$DRY_RUN" = 1 ] && echo ' (dry run, synthetic inputs)'), $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 WORK="$("$PY" -c "from defmon.annual import work_dir; print(work_dir('$AOI', '$AFTER'))")"
+if [ "$DRY_RUN" = 0 ] && [ -e "$WORK/dry_run.json" ]; then
+  echo "stop: $WORK holds a dry run (dry_run.json): use another WORK_DIR" >&2
+  exit 1
+fi
 json_field() {  # json_field <file> <key>: one top-level value of a JSON file
   "$PY" -c "import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])" "$1" "$2"
 }
 
-echo "=== stage 0: download estimate, before season, item check (metadata only)"
-"$PY" scripts/data/estimate_download.py "$AOI" "$AFTER"
-"$PY" scripts/data/get_before_composite.py "$AOI" "$AFTER" --choose-only
+if [ "$DRY_RUN" = 1 ]; then
+  echo "=== stage 0: synthetic estimate and before composite (dry run, no network), item check"
+  "$PY" scripts/data/make_dry_inputs.py "$AOI" "$AFTER"
+else
+  echo "=== stage 0: download estimate, before season, item check (metadata only)"
+  "$PY" scripts/data/estimate_download.py "$AOI" "$AFTER"
+  "$PY" scripts/data/get_before_composite.py "$AOI" "$AFTER" --choose-only
+fi
 BEFORE="$(json_field "$WORK/before_choice.json" season)"
 echo "before season $BEFORE"
 "$PY" scripts/data/quality_gate.py "$AOI" "$BEFORE" "$AFTER" --items-only
@@ -56,7 +74,11 @@ case "$STATUS" in
   ITEMS_OK)
     echo "=== stage 1: before composite (published), after composite (new)"
     "$PY" scripts/data/get_before_composite.py "$AOI" "$AFTER"
-    "$PY" scripts/data/fetch_composite.py "$AOI" "$AFTER" --no-preview
+    if [ "$DRY_RUN" = 1 ]; then
+      "$PY" scripts/data/make_dry_inputs.py "$AOI" "$AFTER" --after-composite
+    else
+      "$PY" scripts/data/fetch_composite.py "$AOI" "$AFTER" --no-preview
+    fi
 
     echo "=== stage 2: data-quality gate"
     "$PY" scripts/data/quality_gate.py "$AOI" "$BEFORE" "$AFTER"

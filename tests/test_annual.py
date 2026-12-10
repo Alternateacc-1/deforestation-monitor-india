@@ -71,6 +71,12 @@ def work(tmp_path, monkeypatch, no_network):
     annual.write_record(folder / "before.json", {}, choice, [folder / f"{AOI}_{BEFORE}_composite.tif"])
     fetched = [folder / f"{AOI}_{AFTER}_{k}.tif" for k in ["composite", "valid_count"]] + [folder / "download.json"]
     annual.write_record(folder / "fetch.json", {"estimate.json": folder / "estimate.json"}, {}, fetched)
+    use_test_train_stats(tmp_path, monkeypatch)
+    return folder
+
+
+def use_test_train_stats(tmp_path, monkeypatch):
+    """A test train_stats file in MODEL_DIR (the drift baseline), listed in a test hash file."""
     models = tmp_path / "train"
     models.mkdir()
     edges = {"q01": 0.0, "q99": 1.0, "mean": 0.1, "std": 0.05, "psi_outer_edges": "-inf / +inf"}
@@ -80,7 +86,6 @@ def work(tmp_path, monkeypatch, no_network):
     (tmp_path / "hashes").write_text(f"{P.sha256(models / 'train_stats_v2.json')}  train_stats_v2.json\n")
     monkeypatch.setenv("MODEL_DIR", str(models))
     monkeypatch.setattr(P, "HASH_FILE", tmp_path / "hashes")
-    return folder
 
 
 def write_probs(folder):
@@ -420,3 +425,60 @@ def test_aoi_settings_come_from_the_config_next_to_the_code(tmp_path, monkeypatc
     monkeypatch.setattr(annual, "ROOT", tmp_path)
     assert annual.AOIS_CONFIG == REPO / "configs" / "aois.yaml"
     assert annual.load_aoi("hasdeo_large")["grid"]["width"] == 2816
+
+
+@pytest.fixture
+def dry(tmp_path, monkeypatch, no_network):
+    """An empty work folder for a dry run on the 256 px test grid."""
+    monkeypatch.setenv("WORK_DIR", str(tmp_path / "work"))
+    monkeypatch.setattr(annual, "load_aoi", lambda name: TEST_AOI)
+    use_test_train_stats(tmp_path, monkeypatch)
+    return annual.work_dir(AOI, AFTER)
+
+
+def test_dry_run_goes_through_the_real_gate(dry):
+    make_dry = load_script("scripts/data/make_dry_inputs.py")
+    gate = load_script("scripts/data/quality_gate.py")
+    make_dry.main(AOI, AFTER)
+    with pytest.raises(SystemExit, match="item check"):  # the after composite only after the item check
+        make_dry.main(AOI, AFTER, after_composite=True)
+    gate.main(AOI, BEFORE, AFTER, items_only=True)
+    assert json.loads((dry / "gate.json").read_text())["status"] == "ITEMS_OK"
+    load_script("scripts/data/get_before_composite.py").main(AOI, AFTER)  # from inputs/, network blocked
+    make_dry.main(AOI, AFTER, after_composite=True)
+    gate.main(AOI, BEFORE, AFTER)
+    assert json.loads((dry / "gate.json").read_text())["status"] == "PASS"
+    write_probs(dry)  # stand-in for the prediction stage
+    run_stages(dry)
+
+    release = dry / "release"
+    manifest = json.loads((release / "run_manifest.json").read_text())
+    assert manifest["dry_run"] is True and manifest["gate"] == "PASS"
+    assert manifest["before"]["source"]["tag"] == "synthetic"
+    assert "dry_run.json" in json.loads((dry / "fetch.json").read_text())["outputs"]
+    first = "Dry run on synthetic inputs: not a result.\n"
+    assert (release / "summary.md").read_text(encoding="utf-8").startswith(first)
+    assert (dry / "notes.md").read_text(encoding="utf-8").startswith(first)
+
+
+def test_dry_inputs_never_go_into_a_real_folder(dry):
+    write_estimate(dry)  # a real estimate
+    with pytest.raises(SystemExit, match="real estimate.json"):
+        load_script("scripts/data/make_dry_inputs.py").main(AOI, AFTER)
+    assert not (dry / "dry_run.json").exists()
+
+
+def test_dry_after_composite_needs_the_dry_folder(dry):
+    with pytest.raises(SystemExit, match="not a dry-run folder"):
+        load_script("scripts/data/make_dry_inputs.py").main(AOI, AFTER, after_composite=True)
+
+
+def test_dry_count_layer_has_nearest_overviews(tmp_path):
+    # the release checks overview resampling only where overviews exist, so the grid must be big enough for them
+    make_dry = load_script("scripts/data/make_dry_inputs.py")
+    grid = {**GRID, "width": 1024, "height": 1024}
+    path = tmp_path / f"{AOI}_{AFTER}_valid_count.tif"
+    make_dry.write(path, np.full((1, 1024, 1024), 6, "uint8"), grid, None, overview_resampling="NEAREST")
+    with rasterio.open(path) as src:
+        assert src.overviews(1)
+    load_script("scripts/data/make_release.py").check_cogs(tmp_path)  # stops unless NEAREST
