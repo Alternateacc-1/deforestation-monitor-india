@@ -51,4 +51,4 @@ jobs:
           docker pull "$(cat docker/IMAGE)"
           docker run --rm --volume "$PWD:/work:ro" --env MODEL_DIR=/work/downloads/models-v2 "$(cat docker/IMAGE)" \
             python -m pytest -q -p no:cacheprovider tests/test_release_models.py | tee pytest.log
-          grep -q "1 passed" pytest.log  # a skipped test would also exit 0
+          grep -Eq '^1 passed(, [0-9]+ warnings?)? in ' pytest.log  # exactly one test passed; a skip also exits 0
