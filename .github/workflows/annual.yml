@@ -72,6 +72,11 @@ jobs:
             echo "stop: audit-2026-hasdeo waits for the committed validation labels" >&2
             exit 1
           fi
+          # the same stop as in make_release.py, here before any download
+          if [ "$AOI" = hasdeo_large ] && [ "$year" -ge 2027 ]; then
+            echo "stop: from 2027 the Hasdeo statements need the validation line, which is not filled yet" >&2
+            exit 1
+          fi
           echo "YEAR=$year" >> "$GITHUB_ENV"
           echo "IMAGE=$(cat docker/IMAGE)" >> "$GITHUB_ENV"
 

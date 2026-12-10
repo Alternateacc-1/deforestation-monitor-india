@@ -1,11 +1,16 @@
-"""Rules every workflow file must keep (read as text and YAML, nothing is run)."""
+"""Rules every workflow file must keep (read as text and YAML; only the Settings step of annual.yml is run)."""
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
+from test_annual_run import BASH
 
-WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
 FILES = sorted(WORKFLOWS.glob("*.yml"))
 
 
@@ -65,3 +70,37 @@ def test_only_dry_runs_are_deleted_and_pilots_never_published():
     # the first line of each step is the tag check
     assert "pilot" not in publish["run"].split("\n")[0]
     assert "^dryrun-[0-9]+$" in delete["run"].split("\n")[0]
+
+
+def settings(tmp_path, year, mode):
+    """Run the Settings step of annual.yml in bash for a manual run from main."""
+    step = next(s for s in load(WORKFLOWS / "annual.yml")["jobs"]["run"]["steps"] if s.get("name") == "Settings")
+    env = {
+        **os.environ,
+        "GITHUB_RUN_ATTEMPT": "1",
+        "GITHUB_EVENT_NAME": "workflow_dispatch",
+        "GITHUB_REF": "refs/heads/main",
+        "GITHUB_ENV": (tmp_path / "env").as_posix(),
+        "YEAR_INPUT": str(year),
+        "AOI": "hasdeo_large",
+        "MODE": mode,
+    }
+    cmd = [BASH, "-eo", "pipefail", "-c", step["run"]]
+    return subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+@pytest.mark.parametrize("year, mode", [(2027, "dry"), (2027, "pilot"), (2028, "audit")])
+def test_hasdeo_from_2027_stops_before_any_download(tmp_path, year, mode):
+    # the same condition as the stop in make_release.py statements()
+    r = settings(tmp_path, year, mode)
+    assert r.returncode == 1
+    assert "stop: from 2027 the Hasdeo statements need the validation line" in r.stderr
+    assert not (tmp_path / "env").exists()
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_a_2026_dry_run_passes_the_settings(tmp_path):
+    r = settings(tmp_path, 2026, "dry")
+    assert r.returncode == 0, r.stderr
+    assert "YEAR=2026" in (tmp_path / "env").read_text().splitlines()
