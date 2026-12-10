@@ -261,9 +261,12 @@ def test_each_threshold_counts_a_side_change(runner_value, gpu_value):
 
 
 def test_gpu_mean_limit_on_arrays():
-    runner = np.zeros(1000)  # a mean of 1000 equal floats is not exact, so test just inside and outside
-    assert pp.scores_gpu(runner + 0.0009, runner)[0]
-    assert not pp.scores_gpu(runner + 0.0011, runner)[0]
+    runner = np.zeros(1000)
+    gpu = runner.copy()
+    gpu[0] = 1.0  # mean |difference| 1.0 / 1000 = 0.001 exactly (and one side change, also at its limit)
+    assert pp.scores_gpu(gpu, runner)[0]
+    gpu[1] = 0.02  # mean 0.00102, no other side change
+    assert not pp.scores_gpu(gpu, runner)[0]
 
 
 def test_change_pixels_are_counted_on_the_runner_map():
@@ -282,6 +285,22 @@ def break_gate(lm, rm, gpu):
 def break_both_gates(lm, rm, gpu):
     lm["gate"] = rm["gate"] = "INSUFFICIENT_DATA"  # equal, but there are no maps
     del lm["models"], rm["models"]
+
+
+def break_commit(lm, rm, gpu):
+    rm["code"]["commit"] = "def"
+
+
+def break_estimate_items(lm, rm, gpu):
+    rm["after"]["estimate"]["items"][0]["cloud_cover"] = 4.0
+
+
+def break_gpu_models(lm, rm, gpu):
+    gpu["files_sha256"]["unet_all_seed0_v2.pt"] = "other"
+
+
+def break_laptop_older_sha(lm, rm, gpu):
+    lm["before"]["source"]["sha256"] = "0" * 64
 
 
 def break_runner_dirty(lm, rm, gpu):
@@ -309,6 +328,10 @@ def break_gpu_device(lm, rm, gpu):
     [
         (break_gate, "same gate status"),
         (break_both_gates, "gate is PASS (maps exist)"),
+        (break_commit, "same code commit, no uncommitted change"),
+        (break_estimate_items, "same items (estimate)"),
+        (break_gpu_models, "same models (sha256)"),
+        (break_laptop_older_sha, "same older composite (sha256)"),
         (break_runner_dirty, "same code commit, no uncommitted change"),
         (break_pair, "same pair"),
         (break_runner_older_sha, "same older composite (sha256)"),
@@ -334,14 +357,17 @@ def test_each_input_check_stops_the_maps(pilot, capsys, breaks, check):
     [
         ("runner count", "same valid-count layer (pixels and grid)"),
         ("gpu composite", "GPU folder has the laptop's new composite"),
+        ("gpu older composite", "same older composite (sha256)"),
     ],
 )
 def test_input_files_that_differ_stop_the_maps(pilot, capsys, where, check):
     laptop, gpu, runner, _ = pilot
     if where == "runner count":
         edit_tif(runner / f"{AOI}_{AFTER}_valid_count.tif", lambda d: d.__setitem__((0, 1, 1), 5))
-    else:
+    elif where == "gpu composite":
         edit_tif(gpu / f"{AOI}_{AFTER}_composite.tif", lambda d: d.__setitem__((0, 1, 1), 0.5))
+    else:
+        edit_tif(gpu / f"{AOI}_{BEFORE}_composite.tif", lambda d: d.__setitem__((0, 1, 1), 0.5))
     ok, said = run(pilot, capsys)
     assert not ok and said[check] == "fail"
     assert not any(name.startswith(("forest scores", "change map")) for name in said)
