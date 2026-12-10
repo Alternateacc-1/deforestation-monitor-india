@@ -27,7 +27,7 @@ on:
 permissions: {}
 
 # runs of a region never overlap, so two runs never race for a tag. GitHub keeps only one waiting run per group: a
-# newer waiting run cancels the older one, so nothing else is started around the 10 Feb schedule.
+# newer waiting run cancels the older one, so start no manual run around the 10 Feb schedule.
 concurrency:
   group: annual-${{ inputs.aoi || 'hasdeo_large' }}
   cancel-in-progress: false
@@ -72,7 +72,7 @@ jobs:
             echo "stop: audit-2026-hasdeo waits for the committed validation labels" >&2
             exit 1
           fi
-          # the same stop as in make_release.py, here before any download
+          # every Hasdeo run from 2027 stops here, before any download (make_release.py checks PASS runs too)
           if [ "$AOI" = hasdeo_large ] && [ "$year" -ge 2027 ]; then
             echo "stop: from 2027 the Hasdeo statements need the validation line, which is not filled yet" >&2
             exit 1
@@ -286,17 +286,19 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-      # Also after a time-out or a cancel. Pilot and audit failures open an issue first. Then a draft of this run is
-      # deleted (dryrun-*, audit-*), a published dry run is deleted with its tag, a published audit release is never
-      # touched, and a pilot draft is only renamed.
+      # Also after a time-out or a cancel. Pilot and audit failures open an issue first (if that fails, the clean-up
+      # still runs). Then a draft of this run is deleted (dryrun-*, audit-*), a published dry run is deleted with its
+      # tag, a published audit release is never touched, and a pilot draft is only renamed.
       - name: Clean up after a failure
         if: (failure() || cancelled()) && env.SKIP != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          issue_failed=0
           if [ "$MODE" != dry ]; then
             gh issue create --title "Yearly run failed: $AOI ${YEAR:-} ($MODE)" \
-              --body "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (tag ${TAG:-none})" > /dev/null
+              --body "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (tag ${TAG:-none})" > /dev/null \
+              || { echo "could not open the failure issue" >&2; issue_failed=1; }
           fi
           if [ -n "${RELEASE_ID:-}" ]; then
             read -r draft tag < <(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '"\(.draft) \(.tag_name)"')
@@ -310,3 +312,4 @@ jobs:
                 [[ $tag =~ ^dryrun-[0-9]+$ ]] && gh release delete "$tag" --cleanup-tag --yes ;;
             esac
           fi
+          exit "$issue_failed"

@@ -92,7 +92,7 @@ def settings(tmp_path, year, mode):
 @pytest.mark.skipif(BASH is None, reason="no bash found")
 @pytest.mark.parametrize("year, mode", [(2027, "dry"), (2027, "pilot"), (2028, "audit")])
 def test_hasdeo_from_2027_stops_before_any_download(tmp_path, year, mode):
-    # the same condition as the stop in make_release.py statements()
+    # the condition of the stop in make_release.py statements(), here for every run
     r = settings(tmp_path, year, mode)
     assert r.returncode == 1
     assert "stop: from 2027 the Hasdeo statements need the validation line" in r.stderr
