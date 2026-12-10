@@ -174,8 +174,14 @@ jobs:
             -f target_commitish="$GITHUB_SHA" -f name="$TAG" -F body=@"$FOLDER/notes.md" \
             -F draft=true -F prerelease="$prerelease" --jq .id)
           echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
-          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          # a new draft can take a moment to show in the release list: wait up to 2 min for it
+          for try in $(seq 12); do
+            ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+            [ -n "$ids" ] && break
+            sleep 10
+          done
+          echo "releases named $TAG in the list: $(wc -w <<< "$ids") (try $try)"
           [ "$ids" = "$id" ] || { echo "stop: not exactly one release named $TAG" >&2; exit 1; }
           if ! gh release upload "$TAG" "$FOLDER"/release/* "$RUNNER_TEMP/run.log" > "$RUNNER_TEMP/upload.txt" 2>&1; then
             echo "stop: upload failed (its output is kept out of the log)" >&2
