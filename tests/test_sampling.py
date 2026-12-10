@@ -32,7 +32,8 @@ def write_map(path, data):
 def run(script, root, *args):
     (root / "data").mkdir(exist_ok=True)
     env = {**os.environ, "DEFMON_ROOT": str(root), "PYTHONPATH": str(REPO / "src")}
-    subprocess.run([sys.executable, str(REPO / script), AOI, *args], env=env, check=True, capture_output=True)
+    done = subprocess.run([sys.executable, str(REPO / script), AOI, *args], env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr  # the script's own error shows in the test report
 
 
 def min_distance(a, b=None):

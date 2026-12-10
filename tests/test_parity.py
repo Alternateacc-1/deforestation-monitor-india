@@ -7,6 +7,7 @@ docs/PREREGISTRATION.md. A failure is reported or its cause fixed; the tolerance
 Needs MODEL_DIR with the downloaded models-v2 files (tests.yml downloads them).
 """
 
+import importlib.util
 import os
 import platform
 import sys
@@ -25,6 +26,7 @@ MEAN_ABS_GPU = 0.001  # runner CPU vs laptop GPU, mean |difference| of the 3-see
 SIDE_PER_MILLE = 1  # runner CPU vs laptop GPU, at most 0.1% of pixels change side of a threshold
 MAX_ABS_LGBM = 1e-6  # LightGBM, max |difference|
 THREADS = 4  # as the yearly run
+REPO = Path(__file__).resolve().parents[1]
 
 
 def cpu_name():
@@ -52,18 +54,23 @@ def runner(fixtures):
 
     folder = P.model_dir()
     members = P.load_stats(folder)["unet"]["ensemble"]["members"]  # seed 0, 1, 2: the fixtures' order
+    spec = importlib.util.spec_from_file_location("predict_pair", REPO / "scripts" / "predict" / "predict_pair.py")
+    stage = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stage)
+    assert members == stage.UNETS  # same order as the yearly stage: a float32 mean depends on it
     settings = P.release_models(members + ["lgbm_all_v2"], folder)
     device = torch.device("cpu")  # never the GPU, also on a machine that has one
     threads = torch.get_num_threads()
     torch.set_num_threads(THREADS)
     try:
+        used = torch.get_num_threads()
         models = {m: P.load_unet(settings[m]["path"], device) for m in members}
         unet = np.stack([P.ensemble_prob(x, models, settings, device) for x in fixtures["inputs"]])
         lgbm = np.stack([P.lgbm_prob(x, settings["lgbm_all_v2"]["path"]) for x in fixtures["inputs"]])
     finally:
         torch.set_num_threads(threads)
-    print(f"\nparity on: {cpu_name()}, torch {torch.__version__}, {THREADS} threads")
-    return {"unet": unet, "lgbm": lgbm}
+    where = f"{cpu_name()}, torch {torch.__version__}, {used} threads"
+    return {"unet": unet, "lgbm": lgbm, "where": where}
 
 
 def abs_diff(a, b):
@@ -79,8 +86,8 @@ def side_changes(a, b):
     return int(differs.sum())
 
 
-def report(name, value, limit, ok):
-    print(f"{name}: {value:.3g} (limit {limit:g}) {'pass' if ok else 'FAIL'}")
+def report(runner, name, value, limit, ok):
+    print(f"{name}: {value} (limit {limit}) {'pass' if ok else 'FAIL'} [{runner['where']}]")
 
 
 def test_side_changes_by_hand():
@@ -107,7 +114,7 @@ def test_fixture_file_is_as_recorded(fixtures):
 
 def test_cpu_matches_the_laptop_cpu(fixtures, runner):
     worst = abs_diff(runner["unet"], fixtures["unet_deployed_cpu_fp32"]).max()
-    report("U-Net mean, max |diff| vs laptop CPU", worst, MAX_ABS_CPU, worst <= MAX_ABS_CPU)
+    report(runner, "U-Net mean, max |diff| vs laptop CPU", f"{worst:.3g}", MAX_ABS_CPU, worst <= MAX_ABS_CPU)
     assert worst <= MAX_ABS_CPU
 
 
@@ -118,12 +125,13 @@ def test_cpu_matches_the_laptop_gpu(fixtures, runner):
     mean = abs_diff(runner["unet"], gpu).mean()
     changed = side_changes(runner["unet"], gpu)
     side_ok = changed * 1000 <= SIDE_PER_MILLE * gpu.size
-    report("U-Net mean, mean |diff| vs laptop GPU", mean, MEAN_ABS_GPU, mean <= MEAN_ABS_GPU)
-    report("U-Net mean, share of pixels changing side vs laptop GPU", changed / gpu.size, 0.001, side_ok)
+    report(runner, "U-Net mean, mean |diff| vs laptop GPU", f"{mean:.3g}", MEAN_ABS_GPU, mean <= MEAN_ABS_GPU)
+    limit = f"{gpu.size * SIDE_PER_MILLE // 1000} px = 0.1%"
+    report(runner, "U-Net mean, pixels changing side vs laptop GPU", f"{changed} of {gpu.size} px", limit, side_ok)
     assert mean <= MEAN_ABS_GPU and side_ok
 
 
 def test_lightgbm_matches_the_laptop(fixtures, runner):
     worst = abs_diff(runner["lgbm"], fixtures["lgbm_all_v2_cpu"]).max()
-    report("LightGBM, max |diff| vs laptop", worst, MAX_ABS_LGBM, worst <= MAX_ABS_LGBM)
+    report(runner, "LightGBM, max |diff| vs laptop", f"{worst:.3g}", MAX_ABS_LGBM, worst <= MAX_ABS_LGBM)
     assert worst <= MAX_ABS_LGBM

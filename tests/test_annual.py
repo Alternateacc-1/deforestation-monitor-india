@@ -165,8 +165,13 @@ def test_every_raster_is_on_the_composite_grid(work):
     run_stages(work)
     composite = work / f"{AOI}_{AFTER}_composite.tif"
     load_script("scripts/data/quality_gate.py").check_grid(composite, GRID)  # the aois grid, gate tolerance
+    prefix = f"{AOI}_{BEFORE}_{AFTER}"
+    released = [f"{AOI}_{AFTER}_composite.tif", f"{AOI}_{AFTER}_valid_count.tif"]
+    released += [f"{AOI}_{s}_forest_prob.tif" for s in [BEFORE, AFTER]]
+    released += [f"{prefix}_change.tif", f"{prefix}_change_05ha.tif"]
+    assert sorted(p.name for p in (work / "release").glob("*.tif")) == sorted(released)
+    assert sorted(p.name for p in work.glob("*.tif")) == sorted(released + [f"{AOI}_{BEFORE}_composite.tif"])
     rasters = sorted(work.glob("*.tif")) + sorted((work / "release").glob("*.tif"))
-    assert len(rasters) >= 12  # 2 composites, count, 2 forest, 2 change maps in work/ and the copies in release/
     for path in rasters:
         assert grid_of(path) == grid_of(composite), path.name
 

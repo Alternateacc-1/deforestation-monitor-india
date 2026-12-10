@@ -47,7 +47,7 @@ def test_drift_matches_the_laptop():
     for band, d in here.items():
         ref = laptop[band]
         assert d["n"] == ref["n"] and d["bin_counts"] == ref["bin_counts"], band
-        assert d["outside_1_99"] == ref["outside_1_99"], band  # a count over the same n
+        assert d["outside_1_99"] == ref["outside_1_99"], band  # count / n over the same n, so exact
         for key in ["mean", "mean_shift_std", "psi"]:
             assert abs(d[key] - ref[key]) <= 1e-9 * max(abs(ref[key]), 1e-3), (band, key)
 
