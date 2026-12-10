@@ -55,8 +55,8 @@ jobs:
         run: |
           docker run --rm --volume "$PWD:/work:ro" --volume "$RUNNER_TEMP/models-v2:/models:ro" \
             --env MODEL_DIR=/models defmon:ci sh -c \
-            "python -m pytest -q -p no:cacheprovider -rs --ignore=tests/test_parity.py \
-             && python -m pytest -q -p no:cacheprovider -rsP tests/test_parity.py" | tee "$RUNNER_TEMP/pytest.log"
+            "python -m pytest -q -p no:cacheprovider -rfEs --ignore=tests/test_parity.py \
+             && python -m pytest -q -p no:cacheprovider -rfEsP tests/test_parity.py" | tee "$RUNNER_TEMP/pytest.log"
           { grep '^SKIPPED' "$RUNNER_TEMP/pytest.log" || true; } \
             | sed -E 's/^(SKIPPED \[[0-9]+\] [^:]+):[0-9]+:/\1:/' | LC_ALL=C sort | diff tests/ci_skips.txt -
 

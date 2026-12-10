@@ -38,12 +38,13 @@ jobs:
           (cd "$RUNNER_TEMP/models-v2" && sha256sum --check --strict "$GITHUB_WORKSPACE/models/models-v2.sha256")
 
       # the parity numbers are printed in the log (-rP); a skipped test must be one listed in tests/ci_skips.txt
+      # (that file is kept in LC_ALL=C sort order, without line numbers)
       - name: Tests
         run: |
           docker run --rm --volume "$PWD:/work:ro" --volume "$RUNNER_TEMP/models-v2:/models:ro" \
             --env MODEL_DIR=/models "$(cat docker/IMAGE)" sh -c \
-            "python -m pytest -q -p no:cacheprovider -rs --ignore=tests/test_parity.py \
-             && python -m pytest -q -p no:cacheprovider -rsP tests/test_parity.py" | tee "$RUNNER_TEMP/pytest.log"
+            "python -m pytest -q -p no:cacheprovider -rfEs --ignore=tests/test_parity.py \
+             && python -m pytest -q -p no:cacheprovider -rfEsP tests/test_parity.py" | tee "$RUNNER_TEMP/pytest.log"
           { grep '^SKIPPED' "$RUNNER_TEMP/pytest.log" || true; } \
             | sed -E 's/^(SKIPPED \[[0-9]+\] [^:]+):[0-9]+:/\1:/' | LC_ALL=C sort | diff tests/ci_skips.txt -
 
