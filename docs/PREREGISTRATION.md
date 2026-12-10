@@ -271,3 +271,5 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
 - Drift report on the runner vs the laptop, on the fixture input windows: pixel counts, bin counts and the share
   outside the 1-99% range equal; mean, mean shift and PSI within a relative 1e-9.
 - Comparing whole yearly maps (missing values, the change-map rule) is written down before the first pilot run.
+- Added the same day, before any runner result: "relative 1e-9" for the drift numbers means
+  |runner - laptop| <= 1e-9 x max(|laptop value|, 0.001).
