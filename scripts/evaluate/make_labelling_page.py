@@ -39,7 +39,7 @@ if MODE == "points":
     # Writes outputs/<csv name>_page.html (validation: next to the sheet); answers download as <csv name>_labelled.csv.
     # Season "both" (change points): two answers per point, t1 then t2, plus a "small clearing" tick (S key)
     # and the change protocol (loss = inside a cleared patch of about >= 1 ha, no Google Earth).
-    # Validation of the pilot pair: "points <sheet> hasdeo_large both dj2025 dj2026 <runner run_manifest.json>".
+    # Validation of the pilot pair: "points <sheet> hasdeo_large both dj2025 dj2026 <runner folder>".
     import yaml
     from rasterio.windows import Window
     from shapely.geometry import Point, box, shape
@@ -56,7 +56,7 @@ if MODE == "points":
     names = {"t1": "Dec 2022 - Jan 2023", "t2": "Dec 2024 - Jan 2025"}  # the Phase 1 seasons
     t2_rule = "t1: use only the t1 Sentinel-2 scenes. t2: use the t2 Sentinel-2 scenes and the Esri view (no date, context only)."
     out_folder = ROOT / "outputs"
-    # Hasdeo validation of the pilot pair: "... both dj2025 dj2026 <runner run_manifest.json>". The two answers are
+    # Hasdeo validation of the pilot pair: "... both dj2025 dj2026 <runner folder>". The two answers are
     # still called t1 / t2 on the page and in the CSV; their seasons come from the dj keys, the AOI from the
     # aois.yaml next to the code, and the scenes must be the ones the pilot maps were made from.
     keys = sys.argv[5:7] if len(sys.argv) > 5 else None
@@ -64,7 +64,9 @@ if MODE == "points":
         from defmon import annual, validation
         from defmon.seasons import dates, year
 
-        assert both and len(sys.argv) == 8, "usage: ... points <sheet> <aoi> both <before> <after> <run_manifest>"
+        if not (both and len(sys.argv) == 8):
+            raise SystemExit("usage: ... points <sheet> <aoi> both <before> <after> <runner folder>")
+        manifest = validation.check_runner(sys.argv[7])[0]  # the pinned pilot, hash-checked
         aoi = annual.load_aoi(sys.argv[3])
         seasons = {"t1": dates(keys[0]), "t2": dates(keys[1])}
         names = {s: f"Dec {year(k) - 1} - Jan {year(k)}" for s, k in zip(["t1", "t2"], keys)}
@@ -101,7 +103,7 @@ if MODE == "points":
         # stop before any chip if a season's scenes are not the pilot's (e.g. a reprocessed item)
         for s, k in zip(["t1", "t2"], keys):
             found = [s2_items.item_record(it) for it in items_of[s]]
-            if not validation.items_match(found, validation.pilot_items(k, sys.argv[7])):
+            if not validation.items_match(found, validation.pilot_items(k, manifest)):
                 raise SystemExit(f"stop: the Sentinel-2 items of {k} differ from the pilot's; no chip downloaded")
         ceiling = {s: ceiling[k] for s, k in zip(["t1", "t2"], keys)}
     expected = 0.0  # ceiling of the items read so far, MB

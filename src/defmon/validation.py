@@ -12,6 +12,7 @@ from scipy.stats import fisher_exact
 
 from defmon.estimators import stehman, wilson
 from defmon.predict import read_hash_list, sha256
+from defmon.seasons import COMPOSITES_V1
 
 AOI = "hasdeo_large"
 BEFORE, AFTER = "dj2025", "dj2026"
@@ -23,6 +24,13 @@ RUNNER_FILES = {
     "p_before": f"{AOI}_{BEFORE}_forest_prob.tif",
     "p_after": f"{AOI}_{AFTER}_forest_prob.tif",
     "after_composite": f"{AOI}_{AFTER}_composite.tif",
+}
+# the one pilot run the sample is drawn from (its maps passed the pre-registered laptop / runner comparison)
+PILOT = {
+    "tag": "pilot-2026-hasdeo-48653860770",
+    "commit": "e5bb96547ee5fc80d875cf4e7bf73069e544b259",
+    "before_file": "hasdeo_large_t2_composite.tif",  # released Dec 2024 - Jan 2025 composite (composites-v1)
+    "before_hashes": COMPOSITES_V1,
 }
 LGBM_MODEL = "lgbm_all_v2"
 LGBM_CHANGE = f"{PREFIX}_lgbm_change.tif"
@@ -52,9 +60,8 @@ def reference(t1, t2, small):
 
 
 def check_runner(folder):
-    """Check the runner files against the release SHA256SUMS and run_manifest.json.
-
-    Returns the manifest and {file name: sha256}. Stops on any difference.
+    """Check that the runner files are the pinned pilot's: release SHA256SUMS, run_manifest.json, tag, commit and
+    before composite. Returns the manifest and {file name: sha256}. Stops on any difference.
     """
     folder = Path(folder)
     sums = read_hash_list(folder / "SHA256SUMS")
@@ -64,6 +71,15 @@ def check_runner(folder):
     run_id = manifest["github_run"]["GITHUB_RUN_ID"]
     if manifest["release_tag"] != TAG_START + run_id or manifest["aoi"] != AOI:
         raise ValueError("run_manifest.json is not a Hasdeo 2026 pilot")
+    pilot = PILOT  # read at call time (the tests put a synthetic pilot here)
+    if manifest["release_tag"] != pilot["tag"] or manifest["code"]["commit"] != pilot["commit"]:
+        raise ValueError("run_manifest.json is not the pinned pilot run")
+    source = manifest["before"]["source"]
+    if (
+        source["file"] != pilot["before_file"]
+        or source["sha256"] != read_hash_list(pilot["before_hashes"])[source["file"]]
+    ):
+        raise ValueError("the pilot's before composite is not the released one")
     if manifest["before"]["season"] != BEFORE or manifest["after"]["season"] != AFTER:
         raise ValueError("run_manifest.json is not the pair dj2025 -> dj2026")
     if manifest["code"]["dirty"] is not False or manifest["gate"] != "PASS":
@@ -77,14 +93,14 @@ def check_runner(folder):
     return manifest, hashes
 
 
-def pilot_items(season, runner_manifest):
+def pilot_items(season, manifest):
     """The Sentinel-2 items the pilot maps were made from, with the fields that are compared.
 
-    dj2026: the runner's search (id, datetime, cloud_cover, processing_baseline, updated). dj2025: the released
-    composite's list in docs/manifest_hasdeo_large.json (season t2; that list has no `updated`).
+    dj2026: the runner's search in its checked manifest (id, datetime, cloud_cover, processing_baseline, updated).
+    dj2025: the released composite's list in docs/manifest_hasdeo_large.json (season t2; that list has no `updated`).
     """
     if season == AFTER:
-        return json.loads(Path(runner_manifest).read_text())["after"]["estimate"]["items"]
+        return manifest["after"]["estimate"]["items"]
     if season == BEFORE:
         phase1 = Path(__file__).resolve().parents[2] / "docs" / "manifest_hasdeo_large.json"
         items = json.loads(phase1.read_text())["sentinel2"]["t2"]["items"]

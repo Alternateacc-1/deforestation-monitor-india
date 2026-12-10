@@ -25,6 +25,10 @@ Z = 1.96
 PX_HA = 0.01  # one 10 m pixel
 
 
+def num(x):
+    return f"{round(x, 1) + 0.0:.1f}"  # + 0.0 turns -0.0 into 0.0
+
+
 def ci(est, se, scale=100, unit="%"):
     return f"{scale * est:.1f}{unit} (95% CI {scale * (est - Z * se):.1f}-{scale * (est + Z * se):.1f})"
 
@@ -33,6 +37,9 @@ def main(key_path, strata_path, answers_path, runner, lgbm_folder):
     key_path, strata_path, answers_path, runner, lgbm_folder = map(
         Path, [key_path, strata_path, answers_path, runner, lgbm_folder]
     )
+    out = ROOT / "outputs" / f"{key_path.stem.removesuffix('_key')}_scored.csv"
+    if out.exists():
+        raise SystemExit(f"stop: {out} already exists (the scoring runs once)")
     info = json.loads(strata_path.read_text())
     key = pd.read_csv(key_path, dtype={"stratum": str})
     ans = pd.read_csv(answers_path, dtype={"small_clearing": str}, keep_default_na=False)
@@ -87,7 +94,7 @@ def main(key_path, strata_path, answers_path, runner, lgbm_folder):
         for h in ("1a", "1b"):
             k, n, und = t[h]["loss"], t[h]["n"], t[h]["undecided"]
             lo, hi = wilson(k, n)
-            share = f"{100 * k / n:.1f}%, 95% Wilson {100 * lo:.1f}-{100 * hi:.1f}" if n else "no decided point"
+            share = f"{100 * k / n:.1f}%, 95% Wilson {num(100 * lo)}-{num(100 * hi)}" if n else "no decided point"
             print(f"   {h}: {k} of {n} decided points loss ({share}); undecided {und}")
         if "smallest_reachable_p" in t:
             print(f"   smallest reachable one-sided p: {t['smallest_reachable_p']:.4f}")
@@ -116,7 +123,7 @@ def main(key_path, strata_path, answers_path, runner, lgbm_folder):
             for h, (lo, hi) in ua["wilson"].items():
                 k, n = ua["strata"][h]["loss"], ua["strata"][h]["n"]
                 print(
-                    f"   {h}: {k}/{n}, 95% Wilson {100 * lo:.1f}-{100 * hi:.1f}" if n else f"   {h}: 0 decided points"
+                    f"   {h}: {k}/{n}, 95% Wilson {num(100 * lo)}-{num(100 * hi)}" if n else f"   {h}: 0 decided points"
                 )
         b = ua["bounds"]
         print(
@@ -171,7 +178,6 @@ def main(key_path, strata_path, answers_path, runner, lgbm_folder):
         "pair closer than 100 m hints that both points are mapped change; one labeller who knew the hypothesis, "
         "the grid and the Phase-1 points; estimates assume undecided points are missing at random within a stratum."
     )
-    out = ROOT / "outputs" / f"{key_path.stem.removesuffix('_key')}_scored.csv"
     df[["point_id", "stratum", "my_label_t1", "my_label_t2", "small", "ref"]].to_csv(out, index=False)
     print(f"\nper point: {out}")
 

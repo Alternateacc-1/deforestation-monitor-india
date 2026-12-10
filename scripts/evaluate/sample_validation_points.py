@@ -22,7 +22,7 @@ from rasterio.warp import transform
 from defmon import change as C
 from defmon import validation as V
 from defmon.paths import ROOT
-from defmon.predict import load_composite, sha256
+from defmon.predict import HASH_FILE, load_composite, read_hash_list, sha256
 
 
 def read(path):
@@ -61,6 +61,9 @@ def main(runner, before_path, lgbm_folder, sheet_folder, draw):
         record["release_tag"] != manifest["release_tag"]
         or record["inputs"].get(before_path.name) != before_sha
         or record["inputs"].get(after_name) != hashes[after_name]
+        or record["inputs"].get(f"{V.LGBM_MODEL}.txt") != read_hash_list(HASH_FILE)[f"{V.LGBM_MODEL}.txt"]
+        or record["rule"] != [C.P_BEFORE, C.P_AFTER, C.MIN_PX]
+        or record["mask"] != "all 6 bands valid in both composites"
         or record["output"] != {V.LGBM_CHANGE: lgbm_sha}
     ):
         raise SystemExit("stop: the LightGBM change map was not made from these inputs")
