@@ -1,0 +1,65 @@
+# Reproducing a yearly release
+
+## Check a release
+
+Every file of a yearly release `audit-<year>-<region>` is listed in its `SHA256SUMS` (the run log `run.log` is an
+extra file outside that list). No account or token is needed:
+
+```bash
+tag=audit-<year>-hasdeo   # the release to check
+base=https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download/$tag
+mkdir "$tag" && cd "$tag"
+curl -fsSL -O "$base/SHA256SUMS"
+for name in $(awk '{print $2}' SHA256SUMS); do curl -fsSL -O "$base/$name"; done
+sha256sum --check --strict SHA256SUMS
+```
+
+`run_manifest.json` in the release records the code commit, the Docker image digest, the before and after seasons,
+the gate status and the run that made it.
+
+## Run a year again
+
+From a fresh clone, on Linux with Docker. The image is the one in `docker/IMAGE`, by digest; the models are the
+`models-v2` release files, checked against `models/models-v2.sha256`.
+
+```bash
+git clone https://github.com/Alternateacc-1/deforestation-monitor-india.git
+cd deforestation-monitor-india
+git checkout <commit from run_manifest.json>
+image=$(cat docker/IMAGE)
+docker pull "$image"
+
+mkdir -p ../models-v2 ../work
+base=https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download/models-v2
+for name in $(awk '{print $2}' models/models-v2.sha256); do
+  curl -fsSL --output "../models-v2/$name" "$base/$name"
+done
+(cd ../models-v2 && sha256sum --check --strict ../deforestation-monitor-india/models/models-v2.sha256)
+
+docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
+  --volume "$PWD:/work:ro" --volume "$(realpath ../models-v2):/models:ro" --volume "$(realpath ../work):/out" \
+  --env PY=python --env MODEL_DIR=/models --env WORK_DIR=/out \
+  --env DEFMON_IMAGE="$image" --env DEFMON_GIT_COMMIT="$(git rev-parse HEAD)" --env DEFMON_GIT_DIRTY=false \
+  "$image" bash scripts/annual_run.sh hasdeo_large <year>
+```
+
+The release folder is `../work/hasdeo_large/<year>/release/`. The season of a year can only be run from 1 February of
+that year.
+
+Limits:
+
+- The run makes a fresh search of the Sentinel-2 catalog. If items were added, removed or reprocessed since the
+  release, the after composite can differ. The before composite is taken from the earlier release and checked by its
+  sha256.
+- The files are not expected to be equal byte for byte: compare the maps within the CPU parity tolerances in
+  `docs/PREREGISTRATION.md`.
+
+## Dry run
+
+A dry run uses synthetic inputs instead of the catalog search and the download; every other stage (gate, maps,
+patches, drift, release folder) is the real one. Its files say so (`dry_run.json`, `"dry_run": true` in the manifest
+and a first line in the summary). In the command above, add `--env DRY_RUN=1`; nothing is downloaded except the
+models.
+
+The `annual` workflow runs the same with mode `dry`: it makes a release `dryrun-<run id>`, uploads every file and the
+run log, publishes it and then deletes it with its tag. Dry-run and pilot releases never reach the site.
