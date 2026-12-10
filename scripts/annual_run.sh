@@ -35,6 +35,10 @@ if [ "$(date -u +%Y%m%d)" -lt "${YEAR}0201" ]; then
   exit 2
 fi
 AFTER="dj$YEAR"
+# the region needs its tag name (slug) in configs/aois.yaml; the slug is not the AOI name (the 10 km hasdeo has none)
+"$PY" -c "import sys; from defmon.annual import slug
+try: slug(sys.argv[1])
+except ValueError as e: sys.exit(f'stop: {e}')" "$AOI"
 echo "=== annual run $AOI $AFTER, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 WORK="$("$PY" -c "from defmon.annual import work_dir; print(work_dir('$AOI', '$AFTER'))")"
 json_field() {  # json_field <file> <key>: one top-level value of a JSON file

@@ -45,7 +45,7 @@ def find_bash():
 BASH = find_bash()
 
 
-def run(tmp_path, items, gate="PASS"):
+def run(tmp_path, items, gate="PASS", aoi="hasdeo_large"):
     stub = tmp_path / "fakepy"
     stub.write_text(STUB, newline="\n")
     stub.chmod(0o755)
@@ -62,15 +62,13 @@ def run(tmp_path, items, gate="PASS"):
         "ITEMS": items,
         "GATE": gate,
     }
-    done = subprocess.run(
-        [BASH, "scripts/annual_run.sh", "hasdeo_large", "2026"], cwd=REPO, env=env, capture_output=True
-    )
+    done = subprocess.run([BASH, "scripts/annual_run.sh", aoi, "2026"], cwd=REPO, env=env, capture_output=True)
     lines = log.read_text().splitlines()
     stages = [
         line.split()[0] + (" items" if "--items-only" in line else "") + (" choose" if "--choose-only" in line else "")
         for line in lines
     ]
-    return done.returncode, stages
+    return done.returncode, stages, done.stderr.decode()
 
 
 START = ["estimate_download.py", "get_before_composite.py choose", "quality_gate.py items"]
@@ -96,7 +94,7 @@ pytestmark = pytest.mark.skipif(BASH is None, reason="no bash found")
     ],
 )
 def test_branches(tmp_path, items, gate, ok, stages):
-    code, ran = run(tmp_path, items, gate)
+    code, ran, _ = run(tmp_path, items, gate)
     assert (code == 0) == ok
     assert ran == stages
 
@@ -104,3 +102,10 @@ def test_branches(tmp_path, items, gate, ok, stages):
 def test_no_placeholder_status_left():
     text = (REPO / "scripts" / "annual_run.sh").read_text("utf-8")
     assert "NOT_CHECKED" not in text and "quality_gate.py" in text and "drift_report.py" in text
+
+
+@pytest.mark.parametrize("aoi", ["hasdeo", "nowhere"])  # the 10 km box has no slug; an unknown name
+def test_a_region_without_a_tag_name_stops_first(tmp_path, aoi):
+    code, ran, err = run(tmp_path, "ITEMS_OK", aoi=aoi)
+    assert code != 0 and ran == []
+    assert "stop:" in err and "Traceback" not in err

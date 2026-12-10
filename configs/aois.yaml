@@ -7,6 +7,8 @@ dry_seasons:
   t2: ["2024-12-01", "2025-01-31"]
   t3: ["2025-12-01", "2026-01-31"]  # to check Hansen 2025 loss later (t2 -> t3)
 
+# slug = the short name of a region in its release tags (audit-YYYY-<slug>). It is not an AOI name: hasdeo_large has
+# the slug hasdeo, while the 10 km AOI called hasdeo has no slug, so it can never be released.
 aois:
   hasdeo:
     role: train

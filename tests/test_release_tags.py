@@ -24,7 +24,9 @@ def test_pilot_tag():
 def test_no_tag_without_a_slug():
     with pytest.raises(ValueError, match="hasdeo has no slug"):  # the 10 km box is never a yearly region
         annual.release_tag("hasdeo", 2026)
-    with pytest.raises(KeyError):
+    with pytest.raises(ValueError, match="not the AOI name"):
+        annual.pilot_tag("hasdeo", 2026, "1")
+    with pytest.raises(ValueError, match="nowhere is not an AOI"):
         annual.release_tag("nowhere", 2026)
 
 

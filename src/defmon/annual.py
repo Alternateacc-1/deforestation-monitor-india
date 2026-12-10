@@ -145,9 +145,14 @@ def slug(aoi: str) -> str:
     slugs = [a["slug"] for a in aois.values() if "slug" in a]
     if len(slugs) != len(set(slugs)):
         raise ValueError("two AOIs in aois.yaml have the same slug")
+    if aoi not in aois:
+        raise ValueError(f"{aoi} is not an AOI in configs/aois.yaml")
     s = aois[aoi].get("slug")
     if not s or not re.fullmatch(r"[a-z][a-z0-9]*", s):
-        raise ValueError(f"{aoi} has no slug of lowercase letters and digits in aois.yaml, so it has no release tag")
+        raise ValueError(
+            f"{aoi} has no slug of lowercase letters and digits in configs/aois.yaml, so it has no release tag"
+            " (the slug is the short tag name, not the AOI name)"
+        )
     return s
 
 
