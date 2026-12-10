@@ -1,0 +1,3 @@
+SKIPPED [1] tests/test_estimators.py: Singrauli data not on this machine
+SKIPPED [1] tests/test_predict.py: hasdeo_large t2 composite not on this machine
+SKIPPED [2] tests/test_change.py: Phase 1 out-of-fold maps not on this machine

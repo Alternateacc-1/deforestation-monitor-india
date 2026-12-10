@@ -40,11 +40,30 @@ jobs:
       - name: Build
         run: docker build --file docker/Dockerfile --tag defmon:ci .
 
-      - name: Tests, lint and lock check inside the image
+      # a new image is pushed only after the parity tests passed in it (same steps as tests.yml)
+      - name: Download the released models
+        run: |
+          mkdir -p "$RUNNER_TEMP/models-v2"
+          base="https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download/models-v2"
+          for name in $(awk '{print $2}' models/models-v2.sha256); do
+            curl --fail --silent --show-error --location --retry 3 \
+              --output "$RUNNER_TEMP/models-v2/$name" "$base/$name"
+          done
+          (cd "$RUNNER_TEMP/models-v2" && sha256sum --check --strict "$GITHUB_WORKSPACE/models/models-v2.sha256")
+
+      - name: Tests inside the image
+        run: |
+          docker run --rm --volume "$PWD:/work:ro" --volume "$RUNNER_TEMP/models-v2:/models:ro" \
+            --env MODEL_DIR=/models defmon:ci sh -c \
+            "python -m pytest -q -p no:cacheprovider -rs --ignore=tests/test_parity.py \
+             && python -m pytest -q -p no:cacheprovider -rsP tests/test_parity.py" | tee "$RUNNER_TEMP/pytest.log"
+          { grep '^SKIPPED' "$RUNNER_TEMP/pytest.log" || true; } \
+            | sed -E 's/^(SKIPPED \[[0-9]+\] [^:]+):[0-9]+:/\1:/' | LC_ALL=C sort | diff tests/ci_skips.txt -
+
+      - name: Lint and lock check inside the image
         run: |
           docker run --rm --volume "$PWD:/work:ro" defmon:ci sh -c \
-            "python -m pytest -q -p no:cacheprovider && ruff check --no-cache . && ruff format --check --no-cache . \
-             && python scripts/check_locks.py"
+            "ruff check --no-cache . && ruff format --check --no-cache . && python scripts/check_locks.py"
 
       - name: No CUDA packages, LightGBM loads
         run: |
