@@ -307,12 +307,13 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
   its valid-count layer: the decoded pixels equal (missing equal to missing) and the same grid, band count and data
   type; their sha256 is recorded but not compared, since two platforms may compress equal pixels differently.
 - The data-quality gate status is the same on both sides.
-- Forest scores, both seasons, laptop CPU vs runner CPU: the same missing-value pixels; over the other pixels, max
-  |difference| <= 1e-4.
-- Forest scores, both seasons, laptop GPU vs runner CPU (this comparison runs on the laptop, where both maps exist;
-  it replaces, for these maps only, the line above that keeps GPU-vs-CPU off the laptop): the same missing-value
-  pixels; over the other pixels, mean |difference| <= 0.001, and at most 0.1% of them change side of at least one of:
-  score <= 0.25, score > 0.5, score >= 0.75. The GPU result is not used for a change map.
+- Forest scores, laptop CPU vs runner CPU, each season on its own: the same missing-value pixels; over the other
+  pixels, max |difference| <= 1e-4.
+- Forest scores, laptop GPU vs runner CPU, each season on its own (this comparison runs on the laptop, where both
+  maps exist; for these maps only it replaces the sentence "GPU and CPU results of the laptop are not compared on the
+  laptop" in the entry on how the parity tolerances are read): the same missing-value pixels; over the other pixels,
+  mean |difference| <= 0.001, and at most 0.1% of them change side of at least one of: score <= 0.25, score > 0.5,
+  score >= 0.75. The GPU result is not used for a change map.
 - Change maps, 1 ha and 0.5 ha, laptop CPU vs runner CPU, each on its own: the same no-data pixels; the number of
   other pixels that differ, times 1000, is at most the runner's number of change pixels; if the runner map has no
   change pixel, the maps must be equal.
