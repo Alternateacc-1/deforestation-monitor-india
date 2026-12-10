@@ -179,6 +179,10 @@ def test_a_pair_without_patches_says_so(work):
     summary = (work / "release" / "summary.md").read_text(encoding="utf-8")
     assert "No change patch of at least 1 ha was mapped for this pair." in summary
     assert "No change patch" not in (work / "notes.md").read_text(encoding="utf-8")
+    # the file names do not show that nothing was mapped
+    prefix = f"{AOI}_{BEFORE}_{AFTER}"
+    assert (work / "release" / f"{prefix}_patches.geojson").is_file()
+    assert (work / "release" / "chips.zip").is_file()
 
 
 def grid_of(path):
