@@ -111,6 +111,7 @@ jobs:
             exit 1
           fi
           echo "release tag $tag"
+          echo "tag not used before" >> "$RUNNER_TEMP/checks.txt"
 
       # plain URLs, no token, checked against the committed hashes
       - name: Download the released models
@@ -123,6 +124,7 @@ jobs:
               --output "$RUNNER_TEMP/models-v2/$name" "$base/$name"
           done
           (cd "$RUNNER_TEMP/models-v2" && sha256sum --check --strict "$GITHUB_WORKSPACE/models/models-v2.sha256")
+          echo "models sha256" >> "$RUNNER_TEMP/checks.txt"
 
       # The image user (uid 1000) cannot write the runner's folders, so the container runs as the runner user. The
       # checkout is read-only inside, so the run cannot change the code it records; no token goes in.
@@ -144,6 +146,7 @@ jobs:
             --env GITHUB_RUN_ID --env GITHUB_EVENT_NAME --env GITHUB_SHA --env GITHUB_SERVER_URL --env GITHUB_REPOSITORY \
             --env GDAL_HTTP_MAX_RETRY=5 --env GDAL_HTTP_RETRY_DELAY=10 \
             "$IMAGE" bash scripts/annual_run.sh "$AOI" "$YEAR" 2>&1 | tee "$RUNNER_TEMP/run.log"
+          echo "run finished" >> "$RUNNER_TEMP/checks.txt"
 
       - name: Check the run
         id: check
@@ -159,6 +162,7 @@ jobs:
           [ -z "$(git status --porcelain --untracked-files=no)" ]
           { ls "$folder/release"; echo run.log; } | LC_ALL=C sort > "$RUNNER_TEMP/assets.txt"
           echo "FOLDER=$folder" >> "$GITHUB_ENV"
+          echo "run manifest (commit, clean, tag, dry run)" >> "$RUNNER_TEMP/checks.txt"
 
       # the upload output goes to a file that is never printed or kept
       - name: Draft release with every file
@@ -183,14 +187,18 @@ jobs:
           done
           echo "releases named $TAG in the list: $(wc -w <<< "$ids") (try $try)"
           [ "$ids" = "$id" ] || { echo "stop: not exactly one release named $TAG" >&2; exit 1; }
+          echo "one draft with this tag" >> "$RUNNER_TEMP/checks.txt"
           if ! gh release upload "$TAG" "$FOLDER"/release/* "$RUNNER_TEMP/run.log" > "$RUNNER_TEMP/upload.txt" 2>&1; then
             echo "stop: upload failed (its output is kept out of the log)" >&2
             exit 1
           fi
+          echo "files uploaded" >> "$RUNNER_TEMP/checks.txt"
           gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$RUNNER_TEMP/release.json"
           jq -e --arg s "$GITHUB_SHA" --argjson p "$prerelease" \
             '.draft == true and .prerelease == $p and .target_commitish == $s' "$RUNNER_TEMP/release.json"
+          echo "draft, pre-release flag, target commit" >> "$RUNNER_TEMP/checks.txt"
           jq -r '.assets[].name' "$RUNNER_TEMP/release.json" | LC_ALL=C sort | diff "$RUNNER_TEMP/assets.txt" -
+          echo "file names" >> "$RUNNER_TEMP/checks.txt"
 
       # a pilot ends at the draft; the command refuses it too, in case the condition above is ever wrong
       - name: Publish
@@ -205,6 +213,7 @@ jobs:
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
             -F draft=false -f make_latest="$latest" > /dev/null
           echo "published $TAG"
+          echo "published" >> "$RUNNER_TEMP/checks.txt"
 
       # the new tag can take a moment to show: wait up to 2 min for it to point at this commit
       - name: Check the tag
@@ -220,6 +229,7 @@ jobs:
           done
           [ "$ref" = "commit $GITHUB_SHA" ] || { echo "stop: the tag does not point at $GITHUB_SHA (try $try)" >&2; exit 1; }
           echo "tag $TAG at $GITHUB_SHA (try $try)"
+          echo "tag at this commit" >> "$RUNNER_TEMP/checks.txt"
 
       # Opened once per tag, also when a check after the publish failed; a dry run builds the same body and looks
       # for the title, but opens nothing. Existing issues are found by exact title in the issue list.
@@ -242,6 +252,7 @@ jobs:
           else
             echo "issue exists already: $title"
           fi
+          echo "audit issue" >> "$RUNNER_TEMP/checks.txt"
 
       - name: Delete the dry-run release and its tag
         id: delete
@@ -261,6 +272,7 @@ jobs:
           done
           [ -z "$left" ] && [ -z "$tag_left" ] || { echo "stop: $TAG is still there (try $try)" >&2; exit 1; }
           echo "deleted $TAG and its tag (try $try)"
+          echo "release and tag deleted" >> "$RUNNER_TEMP/checks.txt"
 
       # fixed format; for a pilot this summary is what the labeller may look at (no map numbers, no file bytes)
       - name: Job summary
@@ -276,6 +288,11 @@ jobs:
         run: |
           gate=none
           sums=none
+          # every check of this mode; a step writes a check's name when it passes
+          checks=("tag not used before" "models sha256" "run finished" "run manifest (commit, clean, tag, dry run)")
+          checks+=("one draft with this tag" "files uploaded" "draft, pre-release flag, target commit" "file names")
+          if [ "$MODE" != pilot ]; then checks+=("published" "tag at this commit" "audit issue"); fi
+          if [ "$MODE" = dry ]; then checks+=("release and tag deleted"); fi
           if [ -n "${FOLDER:-}" ]; then
             gate=$(jq -r .gate "$FOLDER/release/run_manifest.json")
             sums=$(sha256sum "$FOLDER/release/SHA256SUMS" | cut -d' ' -f1)
@@ -286,6 +303,10 @@ jobs:
             echo "gate: $gate"
             echo "SHA256SUMS sha256: $sums"
             echo "steps: run $RUN, check $CHECK, draft $DRAFT, publish $PUBLISH, tag $TAGCHECK, issue $ISSUE, delete $DELETE"
+            echo "checks:"
+            for c in "${checks[@]}"; do
+              if grep -qxF "$c" "$RUNNER_TEMP/checks.txt" 2> /dev/null; then echo "- $c: pass"; else echo "- $c: not passed"; fi
+            done
             echo "files:"
             if [ -f "$RUNNER_TEMP/assets.txt" ]; then sed 's/^/- /' "$RUNNER_TEMP/assets.txt"; fi
           } >> "$GITHUB_STEP_SUMMARY"

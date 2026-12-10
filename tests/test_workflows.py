@@ -155,3 +155,12 @@ def test_a_published_audit_whose_tag_check_failed_gets_a_loud_failure_issue(tmp_
     assert "Release: published." in issue[0] and "Audit issue: not opened" in issue[0]
     # a published audit release is never touched
     assert not [c for c in calls if "DELETE" in c or "PATCH" in c or "release delete" in c]
+
+
+def test_the_job_summary_names_every_release_check():
+    text = (WORKFLOWS / "annual.yml").read_text(encoding="utf-8")
+    written = set(re.findall(r'echo "([^"]+)" >> "\$RUNNER_TEMP/checks.txt"', text))
+    summary = annual_step("Job summary")["run"]
+    listed = set(re.findall(r'"([^"$]+)"', " ".join(re.findall(r"checks\+?=\((.*)\)", summary))))
+    assert len(written) == 12
+    assert written == listed
