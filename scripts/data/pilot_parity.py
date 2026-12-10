@@ -46,7 +46,7 @@ def same_items(a, b):
 
 def read(path):
     with rasterio.open(path) as src:
-        grid = (src.crs.to_string(), tuple(src.transform), src.width, src.height, src.count, src.dtypes)
+        grid = (src.crs, tuple(src.transform), src.width, src.height, src.count, src.dtypes)
         return src.read(), grid
 
 

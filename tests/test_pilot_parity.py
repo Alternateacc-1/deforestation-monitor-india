@@ -354,3 +354,23 @@ def test_a_map_on_another_grid_fails(pilot, capsys):
     ok, said = run(pilot, capsys)
     assert not ok and said["change map 0.5 ha, laptop CPU vs runner CPU"] == "fail"
     assert said["change map 1 ha, laptop CPU vs runner CPU"] == "pass"
+
+
+@pytest.mark.parametrize("other", ["transform", "crs", "dtype", "bands"])
+def test_same_pixels_needs_the_same_grid_bands_and_type(tmp_path, other):
+    data = np.arange(N * N, dtype="uint8").reshape(N, N)
+    write(tmp_path / "a.tif", data, 0)
+    b = tmp_path / "b.tif"
+    if other == "dtype":
+        write(b, data.astype("uint16"), 0)
+    elif other == "bands":
+        write(b, np.stack([data, data]), 0)
+    else:
+        write(b, data, 0)
+        with rasterio.open(b, "r+") as dst:
+            if other == "transform":
+                dst.transform = from_origin(500010, 2500000, 10, 10)
+            else:
+                dst.crs = "EPSG:32643"
+    assert pp.same_pixels(tmp_path / "a.tif", tmp_path / "a.tif")
+    assert not pp.same_pixels(tmp_path / "a.tif", b)
