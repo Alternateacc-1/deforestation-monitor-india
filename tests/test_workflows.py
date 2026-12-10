@@ -58,7 +58,10 @@ def test_pages_follows_the_annual_workflow_by_its_name():
 
 
 def test_only_dry_runs_are_deleted_and_pilots_never_published():
-    steps = {s.get("name"): s.get("run", "") for s in load(WORKFLOWS / "annual.yml")["jobs"]["run"]["steps"]}
+    steps = {s.get("name"): s for s in load(WORKFLOWS / "annual.yml")["jobs"]["run"]["steps"]}
+    publish, delete = steps["Publish"], steps["Delete the dry-run release and its tag"]
+    assert "env.MODE != 'pilot'" in publish["if"]
+    assert "env.MODE == 'dry'" in delete["if"]
     # the first line of each step is the tag check
-    assert "pilot" not in steps["Publish"].split("\n")[0]
-    assert "^dryrun-[0-9]+$" in steps["Delete the dry-run release and its tag"].split("\n")[0]
+    assert "pilot" not in publish["run"].split("\n")[0]
+    assert "^dryrun-[0-9]+$" in delete["run"].split("\n")[0]
