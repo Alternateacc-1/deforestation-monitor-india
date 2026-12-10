@@ -204,22 +204,36 @@ jobs:
           [ "$MODE" = dry ] && latest=false
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
             -F draft=false -f make_latest="$latest" > /dev/null
-          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
-          [ "$ref" = "commit $GITHUB_SHA" ] || { echo "stop: the tag does not point at $GITHUB_SHA" >&2; exit 1; }
-          echo "published $TAG at $GITHUB_SHA"
+          echo "published $TAG"
 
-      # opened once per tag; a dry run builds the same body and searches, but opens nothing
+      # the new tag can take a moment to show: wait up to 2 min for it to point at this commit
+      - name: Check the tag
+        id: tagcheck
+        if: env.SKIP != '1' && env.MODE != 'pilot'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for try in $(seq 12); do
+            ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha' || true)
+            [ "$ref" = "commit $GITHUB_SHA" ] && break
+            sleep 10
+          done
+          [ "$ref" = "commit $GITHUB_SHA" ] || { echo "stop: the tag does not point at $GITHUB_SHA (try $try)" >&2; exit 1; }
+          echo "tag $TAG at $GITHUB_SHA (try $try)"
+
+      # Opened once per tag, also when a check after the publish failed; a dry run builds the same body and looks
+      # for the title, but opens nothing. Existing issues are found by exact title in the issue list.
       - name: Audit issue
         id: issue
-        if: env.SKIP != '1' && env.MODE != 'pilot'
+        if: always() && env.SKIP != '1' && env.MODE != 'pilot' && steps.publish.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           title="Annual transparency audit $YEAR ($TAG)"
           { cat "$FOLDER/release/summary.md"; echo; echo "Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"; } \
             > "$RUNNER_TEMP/issue.md"
-          open=$(gh issue list --state all --search "\"$title\" in:title" --json title \
-            --jq "[.[] | select(.title == \"$title\")] | length")
+          open=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" \
+            --jq ".[] | select(.title == \"$title\") | .number" | wc -l)
           if [ "$MODE" = dry ]; then
             echo "dry run: issue body built, $open issue(s) with this title, nothing opened"
           elif [ "$open" = 0 ]; then
@@ -256,6 +270,7 @@ jobs:
           CHECK: ${{ steps.check.outcome }}
           DRAFT: ${{ steps.draft.outcome }}
           PUBLISH: ${{ steps.publish.outcome }}
+          TAGCHECK: ${{ steps.tagcheck.outcome }}
           ISSUE: ${{ steps.issue.outcome }}
           DELETE: ${{ steps.delete.outcome }}
         run: |
@@ -270,7 +285,7 @@ jobs:
             echo "tag: ${TAG:-none}"
             echo "gate: $gate"
             echo "SHA256SUMS sha256: $sums"
-            echo "steps: run $RUN, check $CHECK, draft $DRAFT, publish $PUBLISH, issue $ISSUE, delete $DELETE"
+            echo "steps: run $RUN, check $CHECK, draft $DRAFT, publish $PUBLISH, tag $TAGCHECK, issue $ISSUE, delete $DELETE"
             echo "files:"
             if [ -f "$RUNNER_TEMP/assets.txt" ]; then sed 's/^/- /' "$RUNNER_TEMP/assets.txt"; fi
           } >> "$GITHUB_STEP_SUMMARY"
@@ -297,30 +312,41 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-      # Also after a time-out or a cancel. Pilot and audit failures open an issue first (if that fails, the clean-up
-      # still runs). Then a draft of this run is deleted (dryrun-*, audit-*), a published dry run is deleted with its
-      # tag, a published audit release is never touched, and a pilot draft is only renamed.
+      # Also after a time-out or a cancel. Pilot and audit failures open an issue first, saying whether the release
+      # is published and whether the audit issue was opened (if the issue call fails, the clean-up still runs). Then a
+      # draft of this run is deleted (dryrun-*, audit-*), a published dry run is deleted with its tag, a published
+      # audit release is never touched, and a pilot draft is only renamed.
       - name: Clean up after a failure
         if: (failure() || cancelled()) && env.SKIP != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE: ${{ steps.issue.outcome }}
         run: |
+          state=none
+          tag=${TAG:-none}
+          if [ -n "${RELEASE_ID:-}" ]; then
+            state=unknown
+            if info=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '"\(.draft) \(.tag_name)"'); then
+              read -r draft tag <<< "$info"
+              if [ "$draft" = true ]; then state=draft; else state=published; fi
+            fi
+          fi
           issue_failed=0
           if [ "$MODE" != dry ]; then
-            gh issue create --title "Yearly run failed: $AOI ${YEAR:-} ($MODE)" \
-              --body "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (tag ${TAG:-none})" > /dev/null \
+            body="Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (tag ${TAG:-none}). Release: $state."
+            if [ "$MODE" = audit ] && [ "$state" = published ] && [ "$ISSUE" != success ]; then
+              body="$body Audit issue: not opened; open it by hand (docs/REPRODUCE.md)."
+            fi
+            gh issue create --title "Yearly run failed: $AOI ${YEAR:-} ($MODE)" --body "$body" > /dev/null \
               || { echo "could not open the failure issue" >&2; issue_failed=1; }
           fi
-          if [ -n "${RELEASE_ID:-}" ]; then
-            read -r draft tag < <(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '"\(.draft) \(.tag_name)"')
-            case "$tag:$draft" in
-              pilot-*:true)
-                gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-                  -f name="incomplete run, do not publish" > /dev/null ;;
-              dryrun-*:true | audit-*:true)
-                gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" ;;
-              dryrun-*:false)
-                [[ $tag =~ ^dryrun-[0-9]+$ ]] && gh release delete "$tag" --cleanup-tag --yes ;;
-            esac
-          fi
+          case "$tag:$state" in
+            pilot-*:draft)
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+                -f name="incomplete run, do not publish" > /dev/null ;;
+            dryrun-*:draft | audit-*:draft)
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" ;;
+            dryrun-*:published)
+              [[ $tag =~ ^dryrun-[0-9]+$ ]] && gh release delete "$tag" --cleanup-tag --yes ;;
+          esac
           exit "$issue_failed"

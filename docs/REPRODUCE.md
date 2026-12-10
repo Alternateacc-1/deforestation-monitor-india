@@ -17,6 +17,20 @@ sha256sum --check --strict SHA256SUMS
 `run_manifest.json` in the release records the code commit, the Docker image digest, the before and after seasons,
 the gate status and the run that made it.
 
+## Open a missing audit issue
+
+If a yearly run published its release but failed before opening its issue, the failure issue says so. Open it by
+hand (needs a GitHub sign-in with rights to open issues), after checking that no issue with this title exists:
+
+```bash
+year=2027; tag=audit-$year-hasdeo   # the published release
+repo=Alternateacc-1/deforestation-monitor-india
+gh release download "$tag" --repo "$repo" --pattern summary.md --pattern SHA256SUMS --dir "$tag-issue"
+(cd "$tag-issue" && grep ' summary.md$' SHA256SUMS | sha256sum --check --strict)
+{ cat "$tag-issue/summary.md"; echo; echo "Release: https://github.com/$repo/releases/tag/$tag"; } > issue.md
+gh issue create --repo "$repo" --title "Annual transparency audit $year ($tag)" --body-file issue.md
+```
+
 ## Run a year again
 
 From a fresh clone, on Linux with Docker. The image is the one in `docker/IMAGE`, by digest; the models are the

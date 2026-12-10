@@ -104,3 +104,54 @@ def test_a_2026_dry_run_passes_the_settings(tmp_path):
     r = settings(tmp_path, 2026, "dry")
     assert r.returncode == 0, r.stderr
     assert "YEAR=2026" in (tmp_path / "env").read_text().splitlines()
+
+
+def annual_step(name):
+    return next(s for s in load(WORKFLOWS / "annual.yml")["jobs"]["run"]["steps"] if s.get("name") == name)
+
+
+def test_the_audit_issue_step_runs_after_a_later_check_fails():
+    names = [s.get("name") for s in load(WORKFLOWS / "annual.yml")["jobs"]["run"]["steps"]]
+    assert names.index("Publish") < names.index("Check the tag") < names.index("Audit issue")
+    cond = annual_step("Audit issue")["if"]
+    assert "always()" in cond and "steps.publish.outcome == 'success'" in cond and "env.MODE != 'pilot'" in cond
+    assert "git/ref/tags" not in annual_step("Publish")["run"]
+
+
+# a stand-in for gh: logs every call; the release lookup answers "published audit release"
+GH_STUB = """#!/usr/bin/env bash
+echo "$*" >> "$GH_LOG"
+if [ "$1" = api ] && [[ $2 == repos/*/releases/* ]] && [ "$#" -eq 4 ]; then echo "false audit-2027-hasdeo"; fi
+"""
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_a_published_audit_whose_tag_check_failed_gets_a_loud_failure_issue(tmp_path):
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "gh").write_text(GH_STUB, newline="\n")
+    (stub / "gh").chmod(0o755)
+    log = tmp_path / "gh.log"
+    env = {
+        **os.environ,
+        "PATH": str(stub) + os.pathsep + os.environ["PATH"],
+        "GH_LOG": log.as_posix(),
+        "MODE": "audit",
+        "AOI": "hasdeo_large",
+        "YEAR": "2027",
+        "TAG": "audit-2027-hasdeo",
+        "RELEASE_ID": "42",
+        "ISSUE": "skipped",  # the publish worked, the tag check failed, the audit issue step did not open one
+        "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_REPOSITORY": "owner/repo",
+        "GITHUB_RUN_ID": "1",
+    }
+    cmd = [BASH, "-eo", "pipefail", "-c", annual_step("Clean up after a failure")["run"]]
+    r = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text().splitlines()
+    issue = [c for c in calls if c.startswith("issue create")]
+    assert len(issue) == 1
+    assert "Release: published." in issue[0] and "Audit issue: not opened" in issue[0]
+    # a published audit release is never touched
+    assert not [c for c in calls if "DELETE" in c or "PATCH" in c or "release delete" in c]
