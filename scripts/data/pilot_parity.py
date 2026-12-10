@@ -9,8 +9,8 @@ maps: <laptop folder> is the laptop's WORK_DIR/<aoi>/<year> (CPU run, with relea
 the GPU forest scores, <runner folder> holds the runner's release files. Same code commit, same items, same models,
 the same older composite (sha256), the new composite and valid-count layer equal pixel for pixel, the same gate
 status; then the forest scores (laptop CPU and GPU vs runner CPU) and the change maps (laptop CPU vs runner CPU) are
-compared with the tolerances written down before the pilot (docs/PREREGISTRATION.md). If an input check fails, the
-maps are not compared.
+compared with the tolerances written down before the pilot (docs/PREREGISTRATION.md), each map on its own. If an
+input check fails or the gate is not PASS, the maps are not compared.
 Every check prints one line "<name>: pass" or "<name>: fail" and nothing else; the measured values go to
 numbers.json, which is not opened until the validation labels are committed. Exit code 1 if any check fails.
 """
@@ -105,14 +105,26 @@ def items_check(estimate_path, runner_manifest_path):
     return say("items before the download", ok)
 
 
+def layers(a_path, b_path):
+    """Band 1 of two maps, and whether they are on the same grid."""
+    (a, grid_a), (b, grid_b) = read(a_path), read(b_path)
+    return a[0], b[0], grid_a == grid_b
+
+
+def not_run(numbers, numbers_path):
+    print("map comparison: not run (an input check failed or the gate is not PASS)")
+    Path(numbers_path).write_text(json.dumps(numbers, indent=1) + "\n")
+    return False
+
+
 def maps_check(laptop, gpu, runner, numbers_path):
     lm = read_json(laptop / "release" / "run_manifest.json")
     rm = read_json(runner / "run_manifest.json")
     aoi, before, after = lm["aoi"], lm["before"]["season"], lm["after"]["season"]
     numbers = {"pair": [aoi, before, after]}
 
-    # inputs: if one of these fails, the maps are not compared
-    inputs = [
+    # inputs: if one of these fails (or there are no maps), the maps are not compared
+    first = [
         say(
             "same code commit, no uncommitted change",
             lm["code"]["commit"] == rm["code"]["commit"]
@@ -120,14 +132,19 @@ def maps_check(laptop, gpu, runner, numbers_path):
             and rm["code"]["dirty"] is False,
         ),
         say("same pair", [rm["aoi"], rm["before"]["season"], rm["after"]["season"]] == [aoi, before, after]),
+        say("same gate status", lm["gate"] == rm["gate"]),
+    ]
+    if not all(first) or lm["gate"] != "PASS":
+        return not_run(numbers, numbers_path)
+    gpu_models = read_json(gpu / "models.json")
+    inputs = [
         say("same items (estimate)", same_items(lm["after"]["estimate"]["items"], rm["after"]["estimate"]["items"])),
         say("same items (download)", same_items(lm["after"]["download"]["items"], rm["after"]["download"]["items"])),
         say(
             "same models (sha256)",
-            lm["models"]["files_sha256"]
-            == rm["models"]["files_sha256"]
-            == read_json(gpu / "models.json")["files_sha256"],
+            lm["models"]["files_sha256"] == rm["models"]["files_sha256"] == gpu_models["files_sha256"],
         ),
+        say("GPU folder holds a GPU run", gpu_models["device"] == "cuda"),
     ]
     older = f"{aoi}_{before}_composite.tif"
     older_sha = {"laptop": sha256(laptop / older), "gpu copy": sha256(gpu / older)}
@@ -149,23 +166,23 @@ def maps_check(laptop, gpu, runner, numbers_path):
         say("same valid-count layer (pixels and grid)", same_pixels(laptop / "release" / count, runner / count))
     )
     inputs.append(say("GPU folder has the laptop's new composite", sha256(gpu / newer) == sha256(laptop / newer)))
-    inputs.append(say("same gate status", lm["gate"] == rm["gate"]))
     if not all(inputs):
-        print("map comparison: not run (an input check failed)")
-        Path(numbers_path).write_text(json.dumps(numbers, indent=1) + "\n")
-        return False
+        return not_run(numbers, numbers_path)
 
+    # each map on its own; a map on another grid fails without being compared
     results = []
     for season in [before, after]:
         name = f"{aoi}_{season}_forest_prob.tif"
-        runner_p = read(runner / name)[0][0]
-        ok, numbers[f"scores {season} CPU"] = scores_cpu(read(laptop / "release" / name)[0][0], runner_p)
+        lap, run_p, same_grid = layers(laptop / "release" / name, runner / name)
+        ok, numbers[f"scores {season} CPU"] = scores_cpu(lap, run_p) if same_grid else (False, {"same_grid": False})
         results.append(say(f"forest scores {season}, laptop CPU vs runner CPU", ok))
-        ok, numbers[f"scores {season} GPU"] = scores_gpu(read(gpu / name)[0][0], runner_p)
+        gpu_p, run_p, same_grid = layers(gpu / name, runner / name)
+        ok, numbers[f"scores {season} GPU"] = scores_gpu(gpu_p, run_p) if same_grid else (False, {"same_grid": False})
         results.append(say(f"forest scores {season}, laptop GPU vs runner CPU", ok))
     for label, suffix in [("1 ha", "change"), ("0.5 ha", "change_05ha")]:
         name = f"{aoi}_{before}_{after}_{suffix}.tif"
-        ok, numbers[f"change {label}"] = change_maps(read(laptop / "release" / name)[0][0], read(runner / name)[0][0])
+        lap, run_c, same_grid = layers(laptop / "release" / name, runner / name)
+        ok, numbers[f"change {label}"] = change_maps(lap, run_c) if same_grid else (False, {"same_grid": False})
         results.append(say(f"change map {label}, laptop CPU vs runner CPU", ok))
     Path(numbers_path).write_text(json.dumps(numbers, indent=1) + "\n")
     return all(results)

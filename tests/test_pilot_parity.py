@@ -3,7 +3,6 @@ lines are printed."""
 
 import importlib.util
 import json
-import re
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +17,22 @@ spec.loader.exec_module(pp)
 
 AOI, BEFORE, AFTER = "hasdeo_large", "dj2025", "dj2026"
 N = 40  # 40 x 40 = 1600 pixels
-LINE = re.compile(r"[^:\n]+: (pass|fail)|map comparison: not run \(an input check failed\)")
+# every line the check may print: its own check names with pass / fail, nothing else
+NAMES = [
+    "same code commit, no uncommitted change",
+    "same pair",
+    "same gate status",
+    "same items (estimate)",
+    "same items (download)",
+    "same models (sha256)",
+    "GPU folder holds a GPU run",
+    "same older composite (sha256)",
+    "same new composite (pixels and grid)",
+    "same valid-count layer (pixels and grid)",
+    "GPU folder has the laptop's new composite",
+] + [f"forest scores {s}, laptop {d} vs runner CPU" for s in ["dj2025", "dj2026"] for d in ["CPU", "GPU"]]
+NAMES += ["change map 1 ha, laptop CPU vs runner CPU", "change map 0.5 ha, laptop CPU vs runner CPU"]
+NOT_RUN = "map comparison: not run (an input check failed or the gate is not PASS)"
 ITEMS = [
     {
         "id": f"S2_{i}",
@@ -81,14 +95,16 @@ def pilot(tmp_path):
     older_sha = pp.sha256(laptop / f"{AOI}_{BEFORE}_composite.tif")
     for path in [laptop / "release" / "run_manifest.json", runner / "run_manifest.json"]:
         path.write_text(json.dumps(manifest(older_sha)))
-    (gpu / "models.json").write_text(json.dumps({"files_sha256": {"unet_all_seed0_v2.pt": "m0"}}))
+    (gpu / "models.json").write_text(json.dumps({"files_sha256": {"unet_all_seed0_v2.pt": "m0"}, "device": "cuda"}))
     return laptop, gpu, runner, tmp_path / "numbers.json"
 
 
 def run(pilot, capsys):
     ok = pp.maps_check(*pilot)
     lines = capsys.readouterr().out.splitlines()
-    assert all(LINE.fullmatch(line) for line in lines), lines  # nothing but pass / fail lines
+    allowed = {f"{n}: {r}" for n in NAMES for r in ["pass", "fail"]} | {NOT_RUN}
+    assert set(lines) <= allowed, lines  # nothing but pass / fail lines
+    lines = [line for line in lines if line != NOT_RUN]
     return ok, {line.rsplit(": ", 1)[0]: line.rsplit(": ", 1)[1] for line in lines}
 
 
@@ -101,7 +117,7 @@ def edit_tif(path, change):
 
 def test_folders_that_agree_pass_and_keep_the_numbers_apart(pilot, capsys):
     ok, said = run(pilot, capsys)
-    assert ok and set(said.values()) == {"pass"} and len(said) == 16
+    assert ok and set(said.values()) == {"pass"} and len(said) == len(NAMES) == 17
     numbers = json.loads(pilot[3].read_text())
     assert numbers["change 1 ha"] == {"same_no_data": True, "differing_px": 0, "runner_change_px": 400}
     assert numbers["scores dj2026 GPU"]["compared_px"] == N * N - 3
@@ -215,3 +231,120 @@ def test_items_before_the_download(tmp_path, capsys):
     est.write_text(json.dumps({"items": ITEMS[:-1]}))
     assert not pp.items_check(est, rm)
     assert capsys.readouterr().out == "items before the download: pass\nitems before the download: fail\n"
+
+
+def test_cpu_limit_on_arrays():
+    runner = np.zeros(1000)
+    laptop = runner.copy()
+    laptop[0] = 1e-4  # exactly the limit passes
+    assert pp.scores_cpu(laptop, runner)[0]
+    laptop[0] = 0.9e-4
+    assert pp.scores_cpu(laptop, runner)[0]
+    laptop[0] = 1.1e-4
+    assert not pp.scores_cpu(laptop, runner)[0]
+    laptop[0] = np.nan  # missing on one side only
+    assert not pp.scores_cpu(laptop, runner)[0]
+
+
+@pytest.mark.parametrize(
+    "runner_value, gpu_value",
+    [(0.25, 0.2501), (0.5, 0.5001), (0.75, 0.7499), (0.2501, 0.25), (0.5001, 0.5), (0.7499, 0.75)],
+)
+def test_each_threshold_counts_a_side_change(runner_value, gpu_value):
+    runner = np.full(1000, 0.4)
+    gpu = runner.copy()
+    runner[0], gpu[0] = runner_value, gpu_value
+    ok, numbers = pp.scores_gpu(gpu, runner)
+    assert numbers["side_changes_px"] == 1
+    assert ok  # 1 x 1000 <= 1000 compared pixels: exactly the limit
+    runner[1], gpu[1] = runner_value, gpu_value
+    assert not pp.scores_gpu(gpu, runner)[0]  # 2 x 1000 > 1000
+
+
+def test_gpu_mean_limit_on_arrays():
+    runner = np.zeros(1000)  # a mean of 1000 equal floats is not exact, so test just inside and outside
+    assert pp.scores_gpu(runner + 0.0009, runner)[0]
+    assert not pp.scores_gpu(runner + 0.0011, runner)[0]
+
+
+def test_change_pixels_are_counted_on_the_runner_map():
+    runner = np.zeros((100, 100), "uint8")
+    runner.reshape(-1)[:999] = 1  # 999 change pixels on the runner map
+    laptop = runner.copy()
+    laptop.reshape(-1)[999] = 1  # one more on the laptop: 1 x 1000 > 999
+    assert not pp.change_maps(laptop, runner)[0]
+    assert pp.change_maps(runner, laptop)[0]  # against 1000 runner change pixels it passes
+
+
+def break_gate(lm, rm, gpu):
+    rm["gate"] = "INSUFFICIENT_DATA"
+
+
+def break_runner_dirty(lm, rm, gpu):
+    rm["code"]["dirty"] = True
+
+
+def break_pair(lm, rm, gpu):
+    rm["after"]["season"] = "dj2027"
+
+
+def break_runner_older_sha(lm, rm, gpu):
+    rm["before"]["source"]["sha256"] = "0" * 64
+
+
+def break_models(lm, rm, gpu):
+    rm["models"]["files_sha256"]["unet_all_seed0_v2.pt"] = "other"
+
+
+def break_gpu_device(lm, rm, gpu):
+    gpu["device"] = "cpu"
+
+
+@pytest.mark.parametrize(
+    "breaks, check",
+    [
+        (break_gate, "same gate status"),
+        (break_runner_dirty, "same code commit, no uncommitted change"),
+        (break_pair, "same pair"),
+        (break_runner_older_sha, "same older composite (sha256)"),
+        (break_models, "same models (sha256)"),
+        (break_gpu_device, "GPU folder holds a GPU run"),
+    ],
+)
+def test_each_input_check_stops_the_maps(pilot, capsys, breaks, check):
+    laptop, gpu, runner, _ = pilot
+    paths = [laptop / "release" / "run_manifest.json", runner / "run_manifest.json", gpu / "models.json"]
+    docs = [json.loads(path.read_text()) for path in paths]
+    breaks(*docs)
+    for path, doc in zip(paths, docs):
+        path.write_text(json.dumps(doc))
+    ok, said = run(pilot, capsys)
+    assert not ok and said[check] == "fail"
+    assert not any(name.startswith(("forest scores", "change map")) for name in said)
+
+
+@pytest.mark.parametrize(
+    "where, check",
+    [
+        ("runner count", "same valid-count layer (pixels and grid)"),
+        ("gpu composite", "GPU folder has the laptop's new composite"),
+    ],
+)
+def test_input_files_that_differ_stop_the_maps(pilot, capsys, where, check):
+    laptop, gpu, runner, _ = pilot
+    if where == "runner count":
+        edit_tif(runner / f"{AOI}_{AFTER}_valid_count.tif", lambda d: d.__setitem__((0, 1, 1), 5))
+    else:
+        edit_tif(gpu / f"{AOI}_{AFTER}_composite.tif", lambda d: d.__setitem__((0, 1, 1), 0.5))
+    ok, said = run(pilot, capsys)
+    assert not ok and said[check] == "fail"
+    assert not any(name.startswith(("forest scores", "change map")) for name in said)
+
+
+def test_a_map_on_another_grid_fails(pilot, capsys):
+    path = pilot[2] / f"{AOI}_{BEFORE}_{AFTER}_change_05ha.tif"
+    with rasterio.open(path, "r+") as dst:  # same pixels, shifted by one pixel
+        dst.transform = from_origin(500010, 2500000, 10, 10)
+    ok, said = run(pilot, capsys)
+    assert not ok and said["change map 0.5 ha, laptop CPU vs runner CPU"] == "fail"
+    assert said["change map 1 ha, laptop CPU vs runner CPU"] == "pass"
