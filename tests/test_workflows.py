@@ -118,15 +118,15 @@ def test_the_audit_issue_step_runs_after_a_later_check_fails():
     assert "git/ref/tags" not in annual_step("Publish")["run"]
 
 
-# a stand-in for gh: logs every call; the release lookup answers "published audit release"
+# a stand-in for gh: logs every call; the release lookup answers with GH_RELEASE ("<draft> <tag>")
 GH_STUB = """#!/usr/bin/env bash
 echo "$*" >> "$GH_LOG"
-if [ "$1" = api ] && [[ $2 == repos/*/releases/* ]] && [ "$#" -eq 4 ]; then echo "false audit-2027-hasdeo"; fi
+if [ "$1" = api ] && [[ $2 == repos/*/releases/* ]] && [ "$#" -eq 4 ]; then echo "$GH_RELEASE"; fi
 """
 
 
-@pytest.mark.skipif(BASH is None, reason="no bash found")
-def test_a_published_audit_whose_tag_check_failed_gets_a_loud_failure_issue(tmp_path):
+def clean_up(tmp_path, release, issue):
+    """Run the clean-up step of an audit run whose release is 42, with a stub gh; returns the gh calls."""
     stub = tmp_path / "bin"
     stub.mkdir()
     (stub / "gh").write_text(GH_STUB, newline="\n")
@@ -136,12 +136,13 @@ def test_a_published_audit_whose_tag_check_failed_gets_a_loud_failure_issue(tmp_
         **os.environ,
         "PATH": str(stub) + os.pathsep + os.environ["PATH"],
         "GH_LOG": log.as_posix(),
+        "GH_RELEASE": release,
         "MODE": "audit",
         "AOI": "hasdeo_large",
         "YEAR": "2027",
         "TAG": "audit-2027-hasdeo",
         "RELEASE_ID": "42",
-        "ISSUE": "skipped",  # the publish worked, the tag check failed, the audit issue step did not open one
+        "ISSUE": issue,
         "GITHUB_SERVER_URL": "https://github.com",
         "GITHUB_REPOSITORY": "owner/repo",
         "GITHUB_RUN_ID": "1",
@@ -150,11 +151,53 @@ def test_a_published_audit_whose_tag_check_failed_gets_a_loud_failure_issue(tmp_
     r = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     calls = log.read_text().splitlines()
+    assert any(c.startswith("api repos/owner/repo/releases/42 --jq") for c in calls)  # the release state was read
+    return calls
+
+
+def failure_issue(calls):
     issue = [c for c in calls if c.startswith("issue create")]
     assert len(issue) == 1
-    assert "Release: published." in issue[0] and "Audit issue: not opened" in issue[0]
-    # a published audit release is never touched
-    assert not [c for c in calls if "DELETE" in c or "PATCH" in c or "release delete" in c]
+    return issue[0]
+
+
+def touched(calls):
+    return [c for c in calls if "DELETE" in c or "PATCH" in c or "release delete" in c]
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+@pytest.mark.parametrize("issue", ["failure", "cancelled"])
+def test_a_published_audit_without_its_issue_gets_a_loud_failure_issue(tmp_path, issue):
+    # the publish worked, then the audit issue step failed or was cancelled
+    calls = clean_up(tmp_path, "false audit-2027-hasdeo", issue)
+    body = failure_issue(calls)
+    assert "Release: published." in body and "Audit issue: not opened; if the release is published, open it" in body
+    assert not touched(calls)  # a published audit release is never touched
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_a_published_audit_whose_tag_check_failed_says_its_issue_was_opened(tmp_path):
+    # the publish worked, the tag check failed, the audit issue step (always run after a publish) opened the issue
+    calls = clean_up(tmp_path, "false audit-2027-hasdeo", "success")
+    body = failure_issue(calls)
+    assert "Release: published." in body and "Audit issue: opened." in body
+    assert not touched(calls)
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_an_unreadable_release_state_is_unknown(tmp_path):
+    calls = clean_up(tmp_path, "", "skipped")
+    body = failure_issue(calls)
+    assert "Release: unknown." in body and "open it by hand" in body
+    assert not touched(calls)
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_an_audit_draft_is_deleted(tmp_path):
+    calls = clean_up(tmp_path, "true audit-2027-hasdeo", "skipped")
+    body = failure_issue(calls)
+    assert "Release: draft." in body and "Audit issue: not opened (nothing published)." in body
+    assert touched(calls) == ["api --method DELETE repos/owner/repo/releases/42"]
 
 
 def test_the_job_summary_names_every_release_check():
@@ -162,5 +205,5 @@ def test_the_job_summary_names_every_release_check():
     written = set(re.findall(r'echo "([^"]+)" >> "\$RUNNER_TEMP/checks.txt"', text))
     summary = annual_step("Job summary")["run"]
     listed = set(re.findall(r'"([^"$]+)"', " ".join(re.findall(r"checks\+?=\((.*)\)", summary))))
-    assert len(written) == 12
+    assert len(written) == 13
     assert written == listed

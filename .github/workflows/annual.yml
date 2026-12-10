@@ -252,7 +252,11 @@ jobs:
           else
             echo "issue exists already: $title"
           fi
-          echo "audit issue" >> "$RUNNER_TEMP/checks.txt"
+          if [ "$MODE" = dry ]; then
+            echo "issue body built (dry run, nothing opened)" >> "$RUNNER_TEMP/checks.txt"
+          else
+            echo "audit issue" >> "$RUNNER_TEMP/checks.txt"
+          fi
 
       - name: Delete the dry-run release and its tag
         id: delete
@@ -291,8 +295,9 @@ jobs:
           # every check of this mode; a step writes a check's name when it passes
           checks=("tag not used before" "models sha256" "run finished" "run manifest (commit, clean, tag, dry run)")
           checks+=("one draft with this tag" "files uploaded" "draft, pre-release flag, target commit" "file names")
-          if [ "$MODE" != pilot ]; then checks+=("published" "tag at this commit" "audit issue"); fi
-          if [ "$MODE" = dry ]; then checks+=("release and tag deleted"); fi
+          if [ "$MODE" != pilot ]; then checks+=("published" "tag at this commit"); fi
+          if [ "$MODE" = audit ]; then checks+=("audit issue"); fi
+          if [ "$MODE" = dry ]; then checks+=("issue body built (dry run, nothing opened)" "release and tag deleted"); fi
           if [ -n "${FOLDER:-}" ]; then
             gate=$(jq -r .gate "$FOLDER/release/run_manifest.json")
             sums=$(sha256sum "$FOLDER/release/SHA256SUMS" | cut -d' ' -f1)
@@ -349,14 +354,23 @@ jobs:
             state=unknown
             if info=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '"\(.draft) \(.tag_name)"'); then
               read -r draft tag <<< "$info"
-              if [ "$draft" = true ]; then state=draft; else state=published; fi
+              case "$draft" in
+                true) state=draft ;;
+                false) state=published ;;
+              esac
             fi
           fi
           issue_failed=0
           if [ "$MODE" != dry ]; then
             body="Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (tag ${TAG:-none}). Release: $state."
-            if [ "$MODE" = audit ] && [ "$state" = published ] && [ "$ISSUE" != success ]; then
-              body="$body Audit issue: not opened; open it by hand (docs/REPRODUCE.md)."
+            if [ "$MODE" = audit ]; then
+              if [ "$ISSUE" = success ]; then
+                body="$body Audit issue: opened."
+              elif [ "$state" = published ] || [ "$state" = unknown ]; then
+                body="$body Audit issue: not opened; if the release is published, open it by hand (docs/REPRODUCE.md)."
+              else
+                body="$body Audit issue: not opened (nothing published)."
+              fi
             fi
             gh issue create --title "Yearly run failed: $AOI ${YEAR:-} ($MODE)" --body "$body" > /dev/null \
               || { echo "could not open the failure issue" >&2; issue_failed=1; }
