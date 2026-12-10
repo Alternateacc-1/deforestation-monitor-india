@@ -14,12 +14,10 @@ import math
 import sys
 
 import rasterio
-import yaml
 from rasterio.warp import transform_bounds
 from rasterio.windows import from_bounds
 
 from defmon import annual, bytecount, s2_items, seasons
-from defmon.paths import ROOT
 
 ASSETS = ["scl", "blue", "green", "red", "nir", "swir16", "swir22"]  # same order as fetch_composite.py reads them
 CRS = "EPSG:32644"  # UTM 44N, the CRS of AOIs given only as a lat/lon bbox (as in fetch_composite.py)
@@ -52,8 +50,7 @@ def asset_mb(href, crs, bounds, counter, visual=False):
 
 
 def main(aoi_name, season):
-    cfg = yaml.safe_load(open(ROOT / "configs" / "aois.yaml"))
-    aoi = cfg["aois"][aoi_name]
+    aoi = annual.load_aoi(aoi_name)
     crs, bounds = grid_bounds(aoi)
     out = annual.work_dir(aoi_name, season) / "estimate.json"
     if out.is_file():  # kept, so the fetch sees the same items; delete it to estimate again

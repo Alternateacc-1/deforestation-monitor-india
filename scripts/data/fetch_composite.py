@@ -19,13 +19,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rioxarray  # noqa: F401  (adds the .rio accessor used below)
 import xarray as xr
-import yaml
 from affine import Affine
 from odc.geo.geobox import GeoBox
 from odc.stac import configure_rio, load
 
 from defmon import annual, bytecount, s2_items, seasons
-from defmon.paths import ROOT
 
 CRS = "EPSG:32644"  # UTM 44N, checked: Hasdeo items are tile T44QPL, Singrauli items T44QPM, both in this CRS
 BANDS = ["blue", "green", "red", "nir", "swir16", "swir22"]  # Earth Search asset keys
@@ -108,8 +106,7 @@ def write_preview(comp, folder, aoi_name, season):
 
 def main(aoi_name, season, preview=True):
     folder = annual.work_dir(aoi_name, season)
-    cfg = yaml.safe_load(open(ROOT / "configs" / "aois.yaml"))
-    aoi = cfg["aois"][aoi_name]
+    aoi = annual.load_aoi(aoi_name)
     est = annual.read_estimate(folder, aoi_name, season, aoi)  # before any network request
     annual.require_item_check(folder)  # and only once the quality gate counted enough items
     record = folder / "fetch.json"

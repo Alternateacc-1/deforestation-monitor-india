@@ -388,3 +388,12 @@ def test_release_refuses_a_gate_of_another_pair(work):
     (work / "gate.json").write_text(json.dumps({**gate, "before": "dj2024"}))
     with pytest.raises(SystemExit, match="another season pair"):
         load_script("scripts/data/make_release.py").main(AOI, BEFORE, AFTER)
+
+
+def test_aoi_settings_come_from_the_config_next_to_the_code(tmp_path, monkeypatch):
+    # a data folder under DEFMON_ROOT may hold an older aois.yaml without slugs; it must not be read
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs" / "aois.yaml").write_text("aois: {hasdeo_large: {grid: {width: 1}}}\n")
+    monkeypatch.setattr(annual, "ROOT", tmp_path)
+    assert annual.AOIS_CONFIG == REPO / "configs" / "aois.yaml"
+    assert annual.load_aoi("hasdeo_large")["grid"]["width"] == 2816

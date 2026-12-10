@@ -17,6 +17,10 @@ from defmon import bytecount, s2_items, seasons
 from defmon.paths import ROOT
 from defmon.predict import sha256
 
+# the AOI settings and slugs come from the aois.yaml next to the code (DEFMON_ROOT may be a data folder with an
+# older copy)
+AOIS_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "aois.yaml"
+
 
 def work_dir(aoi: str, after: str) -> Path:
     """WORK_DIR/<aoi>/<year of the after season>, created if missing."""
@@ -27,8 +31,8 @@ def work_dir(aoi: str, after: str) -> Path:
 
 
 def load_aoi(name: str) -> dict:
-    """Settings of one AOI from configs/aois.yaml."""
-    with open(ROOT / "configs" / "aois.yaml") as f:
+    """Settings of one AOI from the configs/aois.yaml next to the code (not under DEFMON_ROOT)."""
+    with open(AOIS_CONFIG) as f:
         return yaml.safe_load(f)["aois"][name]
 
 
@@ -133,9 +137,6 @@ def write_cog(path: Path, array, like: Path, nodata, overview_resampling: str) -
 
 # published files can be downloaded without a login from this address + /<tag>/<file>
 RELEASES_URL = "https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download"
-
-# the slugs come from the aois.yaml next to the code (DEFMON_ROOT may be a data folder with an older copy)
-AOIS_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "aois.yaml"
 
 
 def slug(aoi: str) -> str:

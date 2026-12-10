@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 import rasterio
 import xarray as xr
-import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 BANDS = ["blue", "green", "red", "nir", "swir16", "swir22"]
@@ -49,7 +48,7 @@ def fake_scenes(n_time=3, size=8):
 
 def write_estimate(folder, asset_mb, ids=ITEM_IDS, over_cap=False):
     fc = load_fetch()
-    aoi = yaml.safe_load(open(fc.ROOT / "configs" / "aois.yaml"))["aois"]["hasdeo_large"]
+    aoi = fc.annual.load_aoi("hasdeo_large")
     est = {
         "aoi": "hasdeo_large",
         "season": "dj2025",
