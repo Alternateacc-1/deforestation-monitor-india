@@ -28,6 +28,7 @@ def release(tag, draft=False, prerelease=False):
 
 def test_only_published_yearly_releases_are_selected():
     releases = [
+        release("audit-2026-hasdeo-r1"),  # not a tag the workflow makes (listed first: a tie would keep it)
         release("audit-2026-hasdeo"),
         release("audit-2027-hasdeo"),
         release("audit-2027-hasdeo-r2"),
@@ -39,6 +40,8 @@ def test_only_published_yearly_releases_are_selected():
         release("pilot-2026-hasdeo-456"),  # even a published, non-pre-release pilot
         release("models-v2"),
         release("audit-2026-hasdeo-x"),
+        release("audit-2026-hasdeo-r0"),
+        release("audit-2026-hasdeo-r02"),
     ]
     assert bs.select(releases) == [
         (2026, "hasdeo", "audit-2026-hasdeo"),

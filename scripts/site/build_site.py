@@ -25,7 +25,8 @@ from pathlib import Path
 REPO = "Alternateacc-1/deforestation-monitor-india"
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100&page="
 DOWNLOAD = f"https://github.com/{REPO}/releases/download"
-TAG = re.compile(r"audit-(\d{4})-([a-z][a-z0-9]*)(?:-r(\d+))?")
+# a re-run tag starts at -r2 (the first run has no suffix), so -r0 and -r1 are not yearly tags
+TAG = re.compile(r"audit-(\d{4})-([a-z][a-z0-9]*)(?:-r([2-9]|[1-9]\d+))?")
 CHIP = re.compile(r"[A-Za-z0-9_.-]+\.png")  # a plain file name, no folder
 MAX_MB = 200
 SITE = Path(__file__).resolve().parents[2] / "site"
