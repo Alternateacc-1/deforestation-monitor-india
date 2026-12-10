@@ -296,3 +296,29 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
 - The site is built only from published, non-pre-release `audit-YYYY-<short name>` releases (latest re-run per year)
   whose run manifest says not dry run: PASS gives maps, INSUFFICIENT_DATA is listed with no maps, any other status is
   left out; never from drafts, pre-releases, `dryrun-*` or `pilot-*`; no raster on the site.
+
+**2026-12-10 - How the pilot maps of the laptop and the runner are compared (before any pilot map exists)**
+- The pilot pair is Dec 2024-Jan 2025 -> Dec 2025-Jan 2026, Hasdeo. The runner runs first; the laptop runs the same
+  code commit, with no uncommitted change on either side.
+- Same Sentinel-2 items: the laptop's search, before its download, must give the runner's item list with every
+  recorded field equal (id, date, cloud cover, processing baseline, update time); otherwise the laptop stops before
+  downloading. After the run the downloaded item lists are compared the same way.
+- Inputs: the models and the older composite (the same released file on both sides) by sha256. The new composite and
+  its valid-count layer: the decoded pixels equal (missing equal to missing) and the same grid, band count and data
+  type; their sha256 is recorded but not compared, since two platforms may compress equal pixels differently.
+- The data-quality gate status is the same on both sides.
+- Forest scores, both seasons, laptop CPU vs runner CPU: the same missing-value pixels; over the other pixels, max
+  |difference| <= 1e-4.
+- Forest scores, both seasons, laptop GPU vs runner CPU (this comparison runs on the laptop, where both maps exist;
+  it replaces, for these maps only, the line above that keeps GPU-vs-CPU off the laptop): the same missing-value
+  pixels; over the other pixels, mean |difference| <= 0.001, and at most 0.1% of them change side of at least one of:
+  score <= 0.25, score > 0.5, score >= 0.75. The GPU result is not used for a change map.
+- Change maps, 1 ha and 0.5 ha, laptop CPU vs runner CPU, each on its own: the same no-data pixels; the number of
+  other pixels that differ, times 1000, is at most the runner's number of change pixels; if the runner map has no
+  change pixel, the maps must be equal.
+- What a failure means: if an input, item, code or gate check fails, the map comparison is not used and the cause is
+  reported. If the score comparisons pass but a change map fails, it is reported as sensitivity to the thresholds
+  (one pixel can add or remove a whole patch) and does not stop the first yearly release; no tolerance changes. If a
+  score comparison fails, the first yearly release waits until the cause is explained.
+- Each check prints only its name and pass or fail. The measured values are kept in a local file that is not opened
+  until the validation labels are committed.
