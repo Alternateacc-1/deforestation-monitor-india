@@ -416,7 +416,11 @@ def test_sampler_and_scorer_end_to_end(pilot, monkeypatch, capsys):
             [sys.executable, str(script_path), *map(str, args)], env=env, capture_output=True, text=True
         )
         assert done.returncode == 0, done.stderr
-        (p.root / "outputs" / f"{STEM}_scored.csv").unlink()  # the real scoring refuses to run twice
+        again = subprocess.run(
+            [sys.executable, str(script_path), *map(str, args)], env=env, capture_output=True, text=True
+        )
+        assert again.returncode != 0 and "already exists" in again.stderr  # the real scoring runs once
+        (p.root / "outputs" / f"{STEM}_scored.csv").unlink()
         return done.stdout
 
     s = key.stratum
@@ -430,6 +434,19 @@ def test_sampler_and_scorer_end_to_end(pilot, monkeypatch, capsys):
     assert "not estimable: stratum 1a" in got and not re.search(r"[ (]-0\.0", got)
 
 
+def test_sampler_records_unknown_commit_without_git(pilot, monkeypatch, capsys):
+    p = pilot
+    sampler = script("sample_validation_points", monkeypatch, p.root)
+
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(sampler.subprocess, "run", no_git)
+    sampler.main(p.runner, p.before, p.lgbm, p.sheets, "1")
+    info = json.loads((p.root / "data" / f"{STEM}_strata.json").read_text())
+    assert info["sampler_commit"] == "unknown" and info["sampler_dirty"] is None
+
+
 def test_sampler_refuses_changed_inputs(pilot, monkeypatch):
     p = pilot
     sampler = script("sample_validation_points", monkeypatch, p.root)
@@ -440,17 +457,28 @@ def test_sampler_refuses_changed_inputs(pilot, monkeypatch):
     assert not any((p.root / "data").iterdir()) and not p.sheets.exists()
 
 
-@pytest.mark.parametrize("field", ["tag", "commit", "before_file"])
-def test_only_the_pinned_pilot_is_accepted(pilot, monkeypatch, field):
-    monkeypatch.setattr(V, "PILOT", V.PILOT | {field: "other"})
+@pytest.mark.parametrize("field", ["tag", "commit", "before_file", "before_hash"])
+def test_only_the_pinned_pilot_is_accepted(pilot, monkeypatch, tmp_path, field):
+    if field == "before_hash":  # the released list holds another hash for the before file
+        other = tmp_path / "other.sha256"
+        other.write_text(f"{'0' * 64}  {V.PILOT['before_file']}\n")
+        monkeypatch.setattr(V, "PILOT", V.PILOT | {"before_hashes": other})
+    else:
+        monkeypatch.setattr(V, "PILOT", V.PILOT | {field: "other"})
     with pytest.raises(ValueError, match="pinned pilot|released one"):
         V.check_runner(pilot.runner)
 
 
-def test_sampler_refuses_a_lgbm_record_of_other_inputs(pilot, monkeypatch):
+@pytest.mark.parametrize("change", ["rule", "mask", "model"])
+def test_sampler_refuses_a_lgbm_record_of_other_inputs(pilot, monkeypatch, change):
     p = pilot
     record = json.loads((p.lgbm / V.LGBM_RECORD).read_text())
-    record["rule"] = [0.75, 0.25, 50]
+    if change == "rule":
+        record["rule"] = [0.75, 0.25, 50]
+    elif change == "mask":
+        record["mask"] = "no mask"
+    else:
+        record["inputs"]["lgbm_all_v2.txt"] = "0" * 64
     (p.lgbm / V.LGBM_RECORD).write_text(json.dumps(record))
     with pytest.raises(SystemExit, match="not made from these inputs"):
         script("sample_validation_points", monkeypatch, p.root).main(p.runner, p.before, p.lgbm, p.sheets, "1")
@@ -511,8 +539,31 @@ def fake_items(records):
     ]
 
 
+def page_run(monkeypatch, sheet, runner):
+    from defmon import bytecount
+
+    monkeypatch.setattr(bytecount, "start", lambda: bytecount.ByteCounter())  # no handler left on the rasterio logger
+    page = REPO / "scripts" / "evaluate" / "make_labelling_page.py"
+    args = ["points", str(sheet), "hasdeo_large", "both", "dj2025", "dj2026", str(runner)]
+    monkeypatch.setattr(sys, "argv", [str(page), *args])
+    runpy.run_path(str(page), run_name="__main__")
+
+
+def test_page_refuses_another_pilot(pilot, monkeypatch, tmp_path, no_network):
+    sheet = tmp_path / "sheet.csv"
+    pd.DataFrame({"point_id": [1], "lat": [22.8], "lon": [82.8]}).to_csv(sheet, index=False)
+
+    def no_search(*args):
+        raise AssertionError("scene search")
+
+    monkeypatch.setattr(s2_items, "full_cover_items", no_search)
+    monkeypatch.setattr(V, "PILOT", V.PILOT | {"tag": "pilot-2026-hasdeo-999"})
+    with pytest.raises(ValueError, match="pinned pilot"):
+        page_run(monkeypatch, sheet, pilot.runner)
+
+
 @pytest.mark.parametrize("same", [True, False])
-def test_page_checks_the_scenes_before_any_chip(pilot, monkeypatch, tmp_path, same):
+def test_page_checks_the_scenes_before_any_chip(pilot, monkeypatch, tmp_path, same, no_network):
     sheet = tmp_path / "sheet.csv"
     pd.DataFrame({"point_id": [1], "lat": [22.8], "lon": [82.8]}).to_csv(sheet, index=False)
     after = ITEMS_AFTER if same else ITEMS_AFTER[:1]
@@ -523,16 +574,12 @@ def test_page_checks_the_scenes_before_any_chip(pilot, monkeypatch, tmp_path, sa
         raise AssertionError("chip read")
 
     monkeypatch.setattr(rasterio, "open", no_chip)
-    page = REPO / "scripts" / "evaluate" / "make_labelling_page.py"
-    monkeypatch.setattr(
-        sys, "argv", [str(page), "points", str(sheet), "hasdeo_large", "both", "dj2025", "dj2026", str(pilot.runner)]
-    )
     if same:
         with pytest.raises(AssertionError, match="chip read"):  # the check passed, chips come next
-            runpy.run_path(str(page), run_name="__main__")
+            page_run(monkeypatch, sheet, pilot.runner)
     else:
         with pytest.raises(SystemExit, match="items of dj2026 differ"):
-            runpy.run_path(str(page), run_name="__main__")
+            page_run(monkeypatch, sheet, pilot.runner)
 
 
 # --- scoring functions ---
@@ -561,10 +608,10 @@ def test_agreement_test_verdicts():
 
 
 def test_agreement_test_is_one_sided():
-    # 3/3 vs 0/4: one-sided p = 1/35 (testable, supported); two-sided would be 2/35 > 0.05
-    t = verdict((3, 3), (0, 4))
-    assert t["smallest_reachable_p"] == pytest.approx(1 / 35) and t["verdict"] == "supported"
-    assert t["p"] == pytest.approx(1 / 35)
+    # 4/4 vs 0/4: one-sided p = 1/70; two-sided would be 2/70
+    t = verdict((4, 4), (0, 4))
+    assert t["smallest_reachable_p"] == pytest.approx(1 / 70) and t["verdict"] == "supported"
+    assert t["p"] == pytest.approx(1 / 70)
 
 
 def test_change_ua_weighting_and_not_estimable():

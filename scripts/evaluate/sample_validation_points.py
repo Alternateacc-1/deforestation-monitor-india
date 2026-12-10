@@ -33,8 +33,13 @@ def read(path):
 def code_version():
     # commit of this code and whether it has uncommitted changes (recorded, the real draw needs a clean checkout)
     repo = Path(__file__).resolve().parents[2]
-    commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
-    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True).stdout
+    try:
+        commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
+        status = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True
+        ).stdout
+    except FileNotFoundError:  # no git installed (e.g. the CI image)
+        return "unknown", None
     return commit.strip() or "unknown", bool(status.strip())
 
 
