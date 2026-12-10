@@ -365,7 +365,7 @@ jobs:
             body="Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (tag ${TAG:-none}). Release: $state."
             if [ "$MODE" = audit ]; then
               if [ "$ISSUE" = success ]; then
-                body="$body Audit issue: opened."
+                body="$body Audit issue: opened or already there."
               elif [ "$state" = published ] || [ "$state" = unknown ]; then
                 body="$body Audit issue: not opened; if the release is published, open it by hand (docs/REPRODUCE.md)."
               else

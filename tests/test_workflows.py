@@ -176,11 +176,11 @@ def test_a_published_audit_without_its_issue_gets_a_loud_failure_issue(tmp_path,
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
-def test_a_published_audit_whose_tag_check_failed_says_its_issue_was_opened(tmp_path):
+def test_a_published_audit_whose_tag_check_failed_says_its_issue_is_there(tmp_path):
     # the publish worked, the tag check failed, the audit issue step (always run after a publish) opened the issue
     calls = clean_up(tmp_path, "false audit-2027-hasdeo", "success")
     body = failure_issue(calls)
-    assert "Release: published." in body and "Audit issue: opened." in body
+    assert "Release: published." in body and "Audit issue: opened or already there." in body
     assert not touched(calls)
 
 
