@@ -279,6 +279,8 @@ def is_dry(folder):
 
 
 def git_commit():
+    """Commit of the code. The image has no git, so in a container the workflow passes the commit and the state of
+    the checkout from the host (DEFMON_GIT_COMMIT, DEFMON_GIT_DIRTY = true / false)."""
     try:
         head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
         dirty = subprocess.run(
@@ -289,6 +291,9 @@ def git_commit():
         )
         return {"commit": head.stdout.strip(), "dirty": bool(dirty.stdout.strip())}
     except (OSError, subprocess.CalledProcessError):
+        commit, dirty = os.environ.get("DEFMON_GIT_COMMIT"), os.environ.get("DEFMON_GIT_DIRTY")
+        if commit and dirty in ("true", "false"):
+            return {"commit": commit, "dirty": dirty == "true", "source": "host (no git in the container)"}
         return {"commit": "unknown", "dirty": None}
 
 

@@ -114,3 +114,16 @@ def test_notes_have_no_run_numbers():
     assert mr.NO_PATCHES not in notes and mr.DRY_LINE not in notes
     assert mr.notes_text(True, [mr.INSUFFICIENT]).startswith(f"{mr.DRY_LINE}\n\nDetected canopy change")
 
+
+def test_commit_from_the_host_when_git_is_missing(monkeypatch):
+    def no_git(*args, **kwargs):
+        raise OSError("git not found")
+
+    monkeypatch.setattr(mr.subprocess, "run", no_git)
+    monkeypatch.delenv("DEFMON_GIT_COMMIT", raising=False)
+    assert mr.git_commit() == {"commit": "unknown", "dirty": None}
+    monkeypatch.setenv("DEFMON_GIT_COMMIT", "a" * 40)
+    monkeypatch.setenv("DEFMON_GIT_DIRTY", "false")
+    assert mr.git_commit() == {"commit": "a" * 40, "dirty": False, "source": "host (no git in the container)"}
+    monkeypatch.setenv("DEFMON_GIT_DIRTY", "maybe")
+    assert mr.git_commit()["commit"] == "unknown"
