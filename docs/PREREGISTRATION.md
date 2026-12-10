@@ -259,3 +259,15 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
   pixels only, Hasdeo only, raster only) is shown from the next February run, with the statement above. Any other
   result is reported in the issue only. If the pilot season has insufficient data, the validation is not done this
   year.
+
+**2026-12-10 - How the parity tolerances are read (before any parity difference was computed)**
+- Fixtures: all 4 x 256 x 256 pixels of `parity_fixtures_v2.npz`, differences in float64; a missing value in any
+  compared array fails. The U-Net value compared is the 3-seed ensemble mean, the layer that is published.
+- Runner CPU vs laptop CPU: max |difference| <= 1e-4. Runner CPU vs laptop GPU: mean |difference| <= 0.001, and at
+  most 0.1% of the pixels change side of at least one of: score <= 0.25, score > 0.5, score >= 0.75 (the change rule
+  and forest thresholds as used). LightGBM: max |difference| <= 1e-6.
+- The runner side is predicted on the CPU with 4 threads, by the same function the yearly run uses. GPU and CPU
+  results of the laptop are not compared on the laptop; that comparison runs on the runner only.
+- Drift report on the runner vs the laptop, on the fixture input windows: pixel counts, bin counts and the share
+  outside the 1-99% range equal; mean, mean shift and PSI within a relative 1e-9.
+- Comparing whole yearly maps (missing values, the change-map rule) is written down before the first pilot run.
