@@ -32,4 +32,6 @@ aois:
     s2_tile: MGRS-44QPL  # grid is fully inside this tile, so only its items are used
     grid: {crs: "EPSG:32644", left: 672070, top: 2540810, width: 2816, height: 2816, res: 10}
     bbox: [82.675, 22.709, 82.954, 22.967]  # grid corners in lat/lon, rounded outwards (only for searching)
-    chip_ceiling_mb: {t1: 255, t2: 260}  # labelling page TCI ceiling (estimate_download.py, 2026-12-08); page stops above 125% + 20 MB
+    # labelling page TCI ceiling, MB (estimate_download.py tci_mb; page stops above 125% + 20 MB): t1 / t2 2026-12-08;
+    # dj2025 = t2 (same items, checked by the page); dj2026 from the pilot estimate (290.697)
+    chip_ceiling_mb: {t1: 255, t2: 260, dj2025: 260, dj2026: 291}

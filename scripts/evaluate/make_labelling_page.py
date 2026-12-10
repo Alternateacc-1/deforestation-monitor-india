@@ -36,9 +36,10 @@ if MODE == "points":
     # every single S2 scene of t1 and t2 that fetch_composite.py uses for this AOI (s2_items.py: cloud < 40%, the AOI's
     # S2 tile, footprint contains the whole grid) as small chips, all with the same fixed ESA true-colour stretch (the
     # TCI "visual" asset). No label / model / DW / WorldCover / Hansen data.
-    # Writes outputs/<csv name>_page.html; answers download as <csv name>_labelled.csv.
+    # Writes outputs/<csv name>_page.html (validation: next to the sheet); answers download as <csv name>_labelled.csv.
     # Season "both" (change points): two answers per point, t1 then t2, plus a "small clearing" tick (S key)
     # and the change protocol (loss = inside a cleared patch of about >= 1 ha, no Google Earth).
+    # Validation of the pilot pair: "points <sheet> hasdeo_large both dj2025 dj2026 <runner run_manifest.json>".
     import yaml
     from rasterio.windows import Window
     from shapely.geometry import Point, box, shape
@@ -52,6 +53,23 @@ if MODE == "points":
     both = label_season == "both"  # answers at t1 and t2
     pts = pd.read_csv(csv_path, usecols=["point_id", "lat", "lon"])  # nothing else is read
     seasons = cfg["dry_seasons"]
+    names = {"t1": "Dec 2022 - Jan 2023", "t2": "Dec 2024 - Jan 2025"}  # the Phase 1 seasons
+    t2_rule = "t1: use only the t1 Sentinel-2 scenes. t2: use the t2 Sentinel-2 scenes and the Esri view (no date, context only)."
+    out_folder = ROOT / "outputs"
+    # Hasdeo validation of the pilot pair: "... both dj2025 dj2026 <runner run_manifest.json>". The two answers are
+    # still called t1 / t2 on the page and in the CSV; their seasons come from the dj keys, the AOI from the
+    # aois.yaml next to the code, and the scenes must be the ones the pilot maps were made from.
+    keys = sys.argv[5:7] if len(sys.argv) > 5 else None
+    if keys:
+        from defmon import annual, validation
+        from defmon.seasons import dates, year
+
+        assert both and len(sys.argv) == 8, "usage: ... points <sheet> <aoi> both <before> <after> <run_manifest>"
+        aoi = annual.load_aoi(sys.argv[3])
+        seasons = {"t1": dates(keys[0]), "t2": dates(keys[1])}
+        names = {s: f"Dec {year(k) - 1} - Jan {year(k)}" for s, k in zip(["t1", "t2"], keys)}
+        t2_rule = f"t1 ({names['t1']}): use only its Sentinel-2 scenes. t2: {validation.PAGE_TEXT_AFTER}"
+        out_folder = csv_path.parent  # the page goes next to the sheet
     env = box(*s2_items.grid_envelope(aoi))
     assert all(env.contains(Point(p.lon, p.lat)) for p in pts.itertuples()), "a point is outside the AOI grid"
     CHIP_SCALE = 4  # each S2 pixel shown as 4 x 4 screen pixels -> 164 px chips
@@ -78,11 +96,19 @@ if MODE == "points":
     }
     counter = bytecount.start()
     ceiling = aoi.get("chip_ceiling_mb")  # TCI ceiling per season from estimate_download.py (set for singrauli)
+    items_of = {s: s2_items.full_cover_items(aoi, seasons[s]) for s in ["t1", "t2"]}  # same items as the composite
+    if keys:
+        # stop before any chip if a season's scenes are not the pilot's (e.g. a reprocessed item)
+        for s, k in zip(["t1", "t2"], keys):
+            found = [s2_items.item_record(it) for it in items_of[s]]
+            if not validation.items_match(found, validation.pilot_items(k, sys.argv[7])):
+                raise SystemExit(f"stop: the Sentinel-2 items of {k} differ from the pilot's; no chip downloaded")
+        ceiling = {s: ceiling[k] for s, k in zip(["t1", "t2"], keys)}
     expected = 0.0  # ceiling of the items read so far, MB
     n_items = {}
     with rasterio.Env(CPL_DEBUG=True, GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
         for s in ["t1", "t2"]:
-            items = s2_items.full_cover_items(aoi, seasons[s])  # same items as the composite
+            items = items_of[s]
             n_items[s] = len(items)
             for it in sorted(items, key=lambda it: it.datetime):
                 foot = shape(it.geometry)
@@ -154,8 +180,8 @@ if MODE == "points":
 """  # the one-answer panel
     PANEL_BOTH = """  <p><a id="ge" hidden></a>Coordinates: <code id="coords"></code> (no Google Earth in this step)</p></div>
  <div class="help"><h3>Labelling protocol (fixed before labelling)</h3><ol>
-  <li>Two answers per point for the 10 m pixel (red box): first t1 (Dec 2022 - Jan 2023), then t2 (Dec 2024 - Jan 2025).</li>
-  <li>t1: use only the t1 Sentinel-2 scenes. t2: use the t2 Sentinel-2 scenes and the Esri view (no date, context only).</li>
+  <li>Two answers per point for the 10 m pixel (red box): first t1 (__T1_NAME__), then t2 (__T2_NAME__).</li>
+  <li>__T2_RULE__</li>
   <li>Forest only if tree crowns cover more than half of the 10 m pixel (more than 8 of the 16 small cells).
    Grass and crops = non-forest.</li>
   <li>Loss in this study = the pixel lies inside a patch of about 1 ha or more (about 100 x 100 m, half the yellow
@@ -196,8 +222,8 @@ if MODE == "points":
  <div><h3>Esri World Imagery (image date unknown, context only)</h3><div id="map"></div>
 __PANEL__  <p>Labels save automatically in this browser; download the CSV when done.</p></div>
 </div>
-<h3>Sentinel-2 single scenes, t1 (Dec 2022 - Jan 2023), same stretch for all - scroll sideways</h3><div class="strip" id="t1"></div>
-<h3>Sentinel-2 single scenes, t2 (Dec 2024 - Jan 2025), same stretch for all - scroll sideways</h3><div class="strip" id="t2"></div>
+<h3>Sentinel-2 single scenes, t1 (__T1_NAME__), same stretch for all - scroll sideways</h3><div class="strip" id="t1"></div>
+<h3>Sentinel-2 single scenes, t2 (__T2_NAME__), same stretch for all - scroll sideways</h3><div class="strip" id="t2"></div>
 <p style="font-size:12px">Each chip is 410 m wide; red = the 10 m pixel, yellow = 200 m.</p>
 <script>
 const POINTS = __POINTS__;
@@ -314,9 +340,12 @@ show();
         panel = PANEL_ONE
         season_dates = " to ".join(seasons[label_season])
     stem = csv_path.stem
-    out = ROOT / "outputs" / f"{stem}_page.html"
+    out = out_folder / f"{stem}_page.html"
     page = (
         page.replace("__PANEL__", panel)
+        .replace("__T1_NAME__", names["t1"])
+        .replace("__T2_NAME__", names["t2"])
+        .replace("__T2_RULE__", t2_rule)
         .replace("__BOTH__", "true" if both else "false")
         .replace("__TITLE__", f"Labelling: {stem}")
         .replace("__KEY__", f"points_{stem}_v1")
