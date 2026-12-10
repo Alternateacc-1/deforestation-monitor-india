@@ -294,5 +294,5 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
   refusal; it changes no map). A tag that exists in any form, including a draft, stops a run; re-running a job
   attempt is refused (start a new run).
 - The site is built only from published, non-pre-release `audit-YYYY-<short name>` releases (latest re-run per year)
-  whose run manifest says PASS and not dry run; never from drafts, pre-releases, `dryrun-*` or `pilot-*`; no raster
-  on the site.
+  whose run manifest says not dry run: PASS gives maps, INSUFFICIENT_DATA is listed with no maps, any other status is
+  left out; never from drafts, pre-releases, `dryrun-*` or `pilot-*`; no raster on the site.
