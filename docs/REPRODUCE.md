@@ -58,8 +58,10 @@ Limits:
 
 A dry run uses synthetic inputs instead of the catalog search and the download; every other stage (gate, maps,
 patches, drift, release folder) is the real one. Its files say so (`dry_run.json`, `"dry_run": true` in the manifest
-and a first line in the summary). In the command above, add `--env DRY_RUN=1`; nothing is downloaded except the
-models.
+and a first line in the summary). In the command above, add `--env DRY_RUN=1` and mount an empty folder of its own
+(e.g. `../work-dry`) at `/out`, because a real run stops in a folder that holds a dry run. Nothing is downloaded
+except the models.
 
-The `annual` workflow runs the same with mode `dry`: it makes a release `dryrun-<run id>`, uploads every file and the
-run log, publishes it and then deletes it with its tag. Dry-run and pilot releases never reach the site.
+The `annual` workflow has a mode `dry` for the same run on GitHub. It is built to make a release `dryrun-<run id>`,
+upload every file and the run log, publish it and then delete it with its tag. The site builder skips dry-run and
+pilot releases.
