@@ -85,6 +85,7 @@ and its date are listed too; no rule was changed after its result was seen unles
 - A Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan 2026) will be done; its sample
   design, strata, allocation and a pre-registered test of the "both models agree" observation (statistic, direction,
   alpha, outcome wording, little-change fallback) are added here before the pilot download.
+  (Added on 2026-12-10, see the last section.)
 
 **2026-12-09 - Phase 2 pipeline rules (fixed before any yearly map; review changes 2026-12-10, also before)**
 - Seasons: key `djYYYY` = 1 Dec of YYYY-1 to 31 Jan of YYYY (dates only, whole days in UTC); the Phase 1 names are
@@ -141,3 +142,120 @@ and its date are listed too; no rule was changed after its result was seen unles
 - Each region has a short name in configs/aois.yaml: hasdeo_large -> `hasdeo`, singrauli -> `singrauli`. Yearly
   releases are `audit-YYYY-<short name>` (e.g. `audit-2026-hasdeo`), re-runs `audit-YYYY-<short name>-r2`, `-r3`, ...;
   the pilot is `pilot-YYYY-<short name>-<run id>`. "audit-YYYY" above means the yearly release of each region.
+
+**2026-12-10 - Statements, re-runs, interval study, Hasdeo validation (before the pilot download)**
+
+Layers, interval, gate
+- Published per region and year: the forest score map of each season (U-Net 3-seed ensemble, CPU), the 1 ha change
+  map (main layer), the 0.5 ha change map (sensitivity only, no polygons or chips), the patches file with chips, the
+  new season's valid-observation count and composite, the gate and drift reports. No LightGBM or NDVI layer, except
+  the shared layer below, and only after a "supported" test result.
+- Interval: the season before; after an insufficient-data year the latest earlier published season, so N years (2 or
+  more). A missing season is never downloaded again or waited for.
+- Data-quality gate frozen as built (configs/quality.yaml sha256
+  d4b1c3ff0b47de0cbe443ec6bd4c2572b78afc8664c016cdca621a492d9c5f3e): the item check on the download estimate before
+  any download; grids equal to the configuration (transform within 1e-6 m); a broken input, a wrong grid, a before
+  composite below 99.0% valid, or an item check that no longer passes after the downloads is an error, checked before
+  any "insufficient data" check. A threshold change needs a new dated rule here before the run it applies to, never
+  after seeing a map.
+
+Statements (fields in {braces} are filled from the run's manifest; subtitle everywhere: "Detected canopy change with
+stated uncertainty.")
+- Hasdeo change layer: "Phase-1 check (Hasdeo, Dec 2022-Jan 2023 to Dec 2024-Jan 2025, 2-year interval, U-Net
+  out-of-fold 1 ha change map, 80 stratified points, one labeller): 14 of 26 decided mapped-change points were loss
+  (user's accuracy 53.8%, 95% CI 34.3-73.4; likely optimistic). Estimated loss 127.3 ha (95% CI 81.1-173.5) against
+  236.5 ha mapped. Omission was not measurable. The maps shown use models trained on all Hasdeo labels of Dec
+  2022-Jan 2023 and Dec 2024-Jan 2025, and a {N}-year interval. Their accuracy has not been measured. Mapped areas
+  are not loss estimates."
+- Training-season line: Hasdeo: "Training seasons: before ({season}) {was / was not} a training season; after
+  ({season}) {was / was not}." (models-v2 training seasons: Dec 2022-Jan 2023 and Dec 2024-Jan 2025; a new model
+  version brings its own list.) Singrauli: "The models were trained on Hasdeo labels only; no Singrauli imagery was in
+  the training data."
+- Interval longer than 1 year: "{seasons} had insufficient data ({release tags}), so this map compares {before} with
+  {after}, a {N}-year interval. The Phase-1 2-year result was for out-of-fold maps of another pair; it does not
+  describe this map."
+- Hasdeo forest layer: "The models were trained on Hasdeo labels of Dec 2022-Jan 2023 and Dec 2024-Jan 2025. No
+  accuracy has been measured for these season maps; a season that was a training season is in-sample."
+- Singrauli forest layer: "Forest = model score above 0.5. Deployed U-Net overall accuracy 86.2% (SE 4.1) on 100
+  reference points (74 decided), measured on the Phase-1 map of Dec 2024-Jan 2025 only (one labeller, Esri view +
+  Sentinel-2 chips). Other seasons: not measured." Singrauli change layer: "Not validated: no accuracy has been
+  measured for any Singrauli change map. Mapped areas are not loss estimates."
+- After the Hasdeo validation below, from the first February run after its result is committed, one more Hasdeo
+  change-layer line: "Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map (models-v2, 1-year interval,
+  80 stratified points, one labeller, blind to the map): user's accuracy {x}% (95% CI {a}-{b}); estimated loss {y} ha
+  (95% CI {c}-{d}) against {z} ha mapped. Measured for that map only." If it was not done: "A planned validation of
+  the Dec 2025-Jan 2026 map was not done: {reason}."
+- Shared layer, only if shown: "Shown because a test pre-registered on 2026-12-10 supported it: on the Hasdeo Dec
+  2024-Jan 2025 -> Dec 2025-Jan 2026 map of models-v2 (one labeller), {k} of {n} decided points where both models map
+  change were loss ({x}%, 95% Wilson {a}-{b}), against {k'} of {n'} where only the U-Net does (Fisher one-sided p =
+  {p}). Measured for that map only. The 53.8% above does not describe this layer."
+- Insufficient data: "No maps are published for this season: the data-quality gate found too little usable
+  Sentinel-2 data (gate.json lists the checks). The next yearly run uses the last published composite as its before
+  composite, so its interval is longer than one year." No patches: "No change patch of at least 1 ha was mapped for
+  this pair." "Accuracy not measured" = a Hasdeo yearly map; "not validated" = Singrauli change.
+- These texts go into the release summary, release notes and issue before the pilot runs, so the pilot already uses
+  them.
+
+Failure and re-run
+- A run publishes a complete release or nothing (draft, then every asset including the run log, then publish); a
+  failed run deletes its own draft. Error: fix the cause in a commit, run the same year again (items searched again).
+  Insufficient data: a release `audit-YYYY-<short name>` with the gate and drift reports only, final for that year
+  unless a dated rule here gives an outside reason (such as reprocessed scenes); a drift number is never a reason.
+- A published year is never overwritten: a re-run needs a dated reason here, becomes `-r2`, `-r3`, ..., uses the
+  models of the first release and says what changed; no re-run to change a result. Tags are never reused.
+- A region joins the scheduled run once its first yearly release exists. A new model version inherits none of these
+  statements or the validation result.
+
+Interval study (1-year vs 2-year, fixed before the Dec 2023 - Jan 2024 composite is downloaded)
+- That composite passes the same gate (otherwise the study is not done). Out-of-fold U-Net maps for it with the
+  Phase-1 cross-validation procedure, checked first by re-making the Dec 2022 - Jan 2023 out-of-fold map pixel for
+  pixel. The yearly change rule with its valid mask on both 1-year pairs; their union is the "chained 1-year" map; the
+  masked area is reported.
+- Scored on the same 80 Phase-1 change points and answers, with their strata. Reported first: the chained map's
+  change area and its decided points per stratum. Primary, inside the Phase-1 change stratum (decided points, y = 1
+  if loss, x = 1 if inside the chained map): p2 = mean(y), pc = sum(x y) / sum(x), d = pc - p2, SE(d) = sd(z) /
+  sqrt(n) with z = x (y - pc) / mean(x) - (y - p2), 95% CI d +- 1.96 SE; "not estimable" if sum(x) < 2. Secondary:
+  the same inside the possible-loss stratum and inside stable forest + other together; whole-map user's accuracy only
+  if every stratum the chained map touches has >= 2 decided points inside it.
+- Prediction (direction only): more mapped change and a lower user's accuracy than the 2-year map. CI excludes 0 in
+  that direction -> "supported"; that direction with 0 inside the CI -> "consistent, not detected with this sample";
+  otherwise "does not support". Exploratory: the answers are known.
+
+Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan 2026, models-v2)
+- Maps: the U-Net 1 ha change map and forest score maps of the runner pilot (tag `pilot-2026-hasdeo-<run id>`), and
+  the released LightGBM model's change map on the same two composites with the same rule and valid mask (for the
+  sample and the test only, never published). The sample key records the tag, the run id and the sha256 of both
+  composites, both score maps and both change maps. The Dec 2024 - Jan 2025 season was a training season, so that
+  map is in-sample.
+- Strata (pixels valid in both seasons only; the rest is reported as "not covered"): 1a both models map change, 1b
+  only the U-Net maps change, 2 stable forest (score > 0.5 in both seasons), 3 possible loss (> 0.5 before, <= 0.5
+  after, outside 1a / 1b), 4 everything else.
+- Sample: 80 points, stratified random, seed 20261210; 1a 20 / 1b 20 / 2 15 / 3 15 / 4 10, drawn in that order.
+  Points >= 100 m apart, except a 1a and a 1b point, which need >= 30 m (so the edge of a clearing both models map
+  stays in 1b). 50 m fallback only inside 1a or 1b. The number of 1a-1b pairs closer than 100 m is recorded; each
+  point is judged on its own.
+- Little change: possible loss with < 2,000 pixels is merged into "other" before drawing. A short change stratum
+  passes its shortfall to the other change stratum (1a is topped up after 1b); what still does not fit goes equally
+  to strata 2, 3, 4 (remainder in that order). No change mapped: the 40 points go +14 / +13 / +13 to strata 2 / 3 /
+  4, result "no change mapped", no test.
+- Blindness: the pilot stays a draft release (not public) until the labels are committed, then it is published as a
+  pre-release. Until then the labeller opens no pilot output (maps, polygons, chips, release, logs, drift reports)
+  and no Phase-1 change map, Hansen layer or Phase-1 answer; the pilot is checked by hashes, pass / fail parity and
+  the gate status only. If a bug fix changes a change map after the draw, the draw is redone before labelling. The
+  first yearly Hasdeo release is made only after the labels are committed; until then the next year's run waits.
+- Answers: the Phase-1 change protocol (forest / non-forest / unsure per season, small-clearing tick, loss = forest
+  -> non-forest inside a cleared patch of about >= 1 ha). For Dec 2025 - Jan 2026 the Sentinel-2 chips decide; the
+  Esri view is undated, context only.
+- Estimates (Stehman 2014): user's accuracy of the U-Net change map (1a + 1b) and loss area with 95% CI, unsure
+  bounds, the empty-stratum rule; if 1a or 1b has < 2 decided points the combined user's accuracy is "not estimable"
+  and each is reported as k / n with a Wilson interval.
+- "Both models agree" test, decided before any 2 x 2 table is built: "not testable this year" if 1a or 1b has < 2
+  decided points or the smallest reachable one-sided p is >= 0.05. Otherwise one-sided Fisher exact test on the
+  decided counts (1a loss share > 1b loss share), alpha 0.05: p < 0.05 -> "supported"; 1a share higher with p >= 0.05
+  -> "consistent, not detected with this sample"; otherwise "does not support". Undecided counts and the
+  least-favourable result (1a undecided = not loss, 1b undecided = loss) are reported and never change the label.
+  Scope: "for the Hasdeo Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map of models-v2, one labeller".
+- Only "supported" changes anything: then a shared layer (pixels where both models' 1 ha change maps agree, valid
+  pixels only, Hasdeo only, raster only) is shown from the next February run, with the statement above. Any other
+  result is reported in the issue only. If the pilot season has insufficient data, the validation is not done this
+  year.
