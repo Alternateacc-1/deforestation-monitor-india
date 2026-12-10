@@ -155,6 +155,22 @@ def test_change_patches_and_release(work):
         assert P.sha256(release / name) == digest
 
 
+def grid_of(path):
+    with rasterio.open(path) as src:
+        return src.crs, src.transform, src.width, src.height
+
+
+def test_every_raster_is_on_the_composite_grid(work):
+    write_probs(work)
+    run_stages(work)
+    composite = work / f"{AOI}_{AFTER}_composite.tif"
+    load_script("scripts/data/quality_gate.py").check_grid(composite, GRID)  # the aois grid, gate tolerance
+    rasters = sorted(work.glob("*.tif")) + sorted((work / "release").glob("*.tif"))
+    assert len(rasters) >= 12  # 2 composites, count, 2 forest, 2 change maps in work/ and the copies in release/
+    for path in rasters:
+        assert grid_of(path) == grid_of(composite), path.name
+
+
 def test_stac_validation_finds_an_error(work):
     write_probs(work)
     run_stages(work)
@@ -212,6 +228,8 @@ def test_prediction_stage(work, monkeypatch, tmp_path):
         prob = src.read(1)
         assert src.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG"
     assert np.isnan(prob[100, 100]) and np.isnan(prob).sum() == 1
+    for season in [BEFORE, AFTER]:  # each map on the grid of its composite
+        assert grid_of(work / f"{AOI}_{season}_forest_prob.tif") == grid_of(work / f"{AOI}_{season}_composite.tif")
     assert ((prob[~np.isnan(prob)] >= 0) & (prob[~np.isnan(prob)] <= 1)).all()
     info = json.loads((work / "models.json").read_text())
     assert info["device"] == "cpu" and info["torch_threads"] == 4
