@@ -22,6 +22,7 @@ NAMES = [
     "same code commit, no uncommitted change",
     "same pair",
     "same gate status",
+    "gate is PASS (maps exist)",
     "same items (estimate)",
     "same items (download)",
     "same models (sha256)",
@@ -32,7 +33,6 @@ NAMES = [
     "GPU folder has the laptop's new composite",
 ] + [f"forest scores {s}, laptop {d} vs runner CPU" for s in ["dj2025", "dj2026"] for d in ["CPU", "GPU"]]
 NAMES += ["change map 1 ha, laptop CPU vs runner CPU", "change map 0.5 ha, laptop CPU vs runner CPU"]
-NOT_RUN = "map comparison: not run (an input check failed or the gate is not PASS)"
 ITEMS = [
     {
         "id": f"S2_{i}",
@@ -102,9 +102,8 @@ def pilot(tmp_path):
 def run(pilot, capsys):
     ok = pp.maps_check(*pilot)
     lines = capsys.readouterr().out.splitlines()
-    allowed = {f"{n}: {r}" for n in NAMES for r in ["pass", "fail"]} | {NOT_RUN}
+    allowed = {f"{n}: {r}" for n in NAMES for r in ["pass", "fail"]}
     assert set(lines) <= allowed, lines  # nothing but pass / fail lines
-    lines = [line for line in lines if line != NOT_RUN]
     return ok, {line.rsplit(": ", 1)[0]: line.rsplit(": ", 1)[1] for line in lines}
 
 
@@ -117,7 +116,7 @@ def edit_tif(path, change):
 
 def test_folders_that_agree_pass_and_keep_the_numbers_apart(pilot, capsys):
     ok, said = run(pilot, capsys)
-    assert ok and set(said.values()) == {"pass"} and len(said) == len(NAMES) == 17
+    assert ok and set(said.values()) == {"pass"} and len(said) == len(NAMES) == 18
     numbers = json.loads(pilot[3].read_text())
     assert numbers["change 1 ha"] == {"same_no_data": True, "differing_px": 0, "runner_change_px": 400}
     assert numbers["scores dj2026 GPU"]["compared_px"] == N * N - 3
@@ -280,6 +279,11 @@ def break_gate(lm, rm, gpu):
     rm["gate"] = "INSUFFICIENT_DATA"
 
 
+def break_both_gates(lm, rm, gpu):
+    lm["gate"] = rm["gate"] = "INSUFFICIENT_DATA"  # equal, but there are no maps
+    del lm["models"], rm["models"]
+
+
 def break_runner_dirty(lm, rm, gpu):
     rm["code"]["dirty"] = True
 
@@ -304,6 +308,7 @@ def break_gpu_device(lm, rm, gpu):
     "breaks, check",
     [
         (break_gate, "same gate status"),
+        (break_both_gates, "gate is PASS (maps exist)"),
         (break_runner_dirty, "same code commit, no uncommitted change"),
         (break_pair, "same pair"),
         (break_runner_older_sha, "same older composite (sha256)"),
@@ -321,6 +326,7 @@ def test_each_input_check_stops_the_maps(pilot, capsys, breaks, check):
     ok, said = run(pilot, capsys)
     assert not ok and said[check] == "fail"
     assert not any(name.startswith(("forest scores", "change map")) for name in said)
+    assert pilot[3].exists()  # the numbers file is written on an early stop too
 
 
 @pytest.mark.parametrize(

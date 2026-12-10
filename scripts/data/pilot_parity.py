@@ -10,7 +10,8 @@ the GPU forest scores, <runner folder> holds the runner's release files. Same co
 the same older composite (sha256), the new composite and valid-count layer equal pixel for pixel, the same gate
 status; then the forest scores (laptop CPU and GPU vs runner CPU) and the change maps (laptop CPU vs runner CPU) are
 compared with the tolerances written down before the pilot (docs/PREREGISTRATION.md), each map on its own. If an
-input check fails or the gate is not PASS, the maps are not compared.
+input check fails (the gate not PASS included: then there are no maps), the maps are not compared and the result is
+fail.
 Every check prints one line "<name>: pass" or "<name>: fail" and nothing else; the measured values go to
 numbers.json, which is not opened until the validation labels are committed. Exit code 1 if any check fails.
 """
@@ -112,7 +113,6 @@ def layers(a_path, b_path):
 
 
 def not_run(numbers, numbers_path):
-    print("map comparison: not run (an input check failed or the gate is not PASS)")
     Path(numbers_path).write_text(json.dumps(numbers, indent=1) + "\n")
     return False
 
@@ -133,8 +133,9 @@ def maps_check(laptop, gpu, runner, numbers_path):
         ),
         say("same pair", [rm["aoi"], rm["before"]["season"], rm["after"]["season"]] == [aoi, before, after]),
         say("same gate status", lm["gate"] == rm["gate"]),
+        say("gate is PASS (maps exist)", lm["gate"] == rm["gate"] == "PASS"),
     ]
-    if not all(first) or lm["gate"] != "PASS":
+    if not all(first):
         return not_run(numbers, numbers_path)
     gpu_models = read_json(gpu / "models.json")
     inputs = [

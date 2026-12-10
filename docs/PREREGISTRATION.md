@@ -306,7 +306,8 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
 - Inputs: the models and the older composite (the same released file on both sides) by sha256. The new composite and
   its valid-count layer: the decoded pixels equal (missing equal to missing) and the same grid, band count and data
   type; their sha256 is recorded but not compared, since two platforms may compress equal pixels differently.
-- The data-quality gate status is the same on both sides.
+- The data-quality gate status is the same on both sides, and it is PASS. If it is not PASS, no maps exist, none are
+  compared and the comparison fails.
 - Forest scores, laptop CPU vs runner CPU, each season on its own: the same missing-value pixels; over the other
   pixels, max |difference| <= 1e-4.
 - Forest scores, laptop GPU vs runner CPU, each season on its own (this comparison runs on the laptop, where both
