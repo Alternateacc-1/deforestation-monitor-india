@@ -57,3 +57,21 @@ def loss_area_ha(y: np.ndarray, h: np.ndarray, N_h: dict, px_ha: float) -> tuple
     p, se = stehman(y, None, h, N_h)
     total = px_ha * sum(N_h.values())
     return p * total, se * total
+
+
+def holm(p, alpha: float = 0.05) -> tuple[np.ndarray, np.ndarray]:
+    """Holm step-down over m tests: adjusted p-values and reject flags, both in the input order.
+
+    In ascending order of p (k = 0, 1, ...), adjusted p = running max of min(1, (m - k) p); a test is rejected
+    until the first p > alpha / (m - k), and none after it.
+    """
+    p = np.asarray(p, dtype=float)
+    m = len(p)
+    adjusted, reject = np.empty(m), np.zeros(m, bool)
+    running, stopped = 0.0, False
+    for k, i in enumerate(np.argsort(p, kind="stable")):
+        running = max(running, min(1.0, (m - k) * p[i]))
+        adjusted[i] = running
+        stopped = stopped or p[i] > alpha / (m - k)
+        reject[i] = not stopped
+    return adjusted, reject

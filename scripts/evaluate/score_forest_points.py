@@ -13,7 +13,7 @@ import pandas as pd
 import rasterio
 from scipy.stats import binomtest, norm
 
-from defmon.estimators import stehman, wilson
+from defmon.estimators import holm, stehman, wilson
 from defmon.paths import ROOT
 
 AOI = sys.argv[1]
@@ -118,14 +118,11 @@ for a, b in PAIRS:
             "p": p,
         }
     )
-order = np.argsort([r["p"] for r in rows])
-running, stopped = 0.0, False
-for k, i in enumerate(order):  # Holm step-down
-    running = max(running, min(1.0, (len(rows) - k) * rows[i]["p"]))
-    rows[i]["p Holm"] = round(running, 4)
-    stopped = stopped or rows[i]["p"] > 0.05 / (len(rows) - k)
-    rows[i]["significant (Holm)"] = "yes" if not stopped else "no"
-    rows[i]["p"] = round(rows[i]["p"], 4)
+adjusted, reject = holm([r["p"] for r in rows], 0.05)  # Holm step-down
+for r, p_holm, rejected in zip(rows, adjusted, reject):
+    r["p Holm"] = round(p_holm, 4)
+    r["significant (Holm)"] = "yes" if rejected else "no"
+    r["p"] = round(r["p"], 4)
 print(pd.DataFrame(rows).to_string(index=False))
 print("   exact McNemar on the sample (unweighted, DESCRIPTIVE ONLY): b = A right / B wrong, c = A wrong / B right")
 for a, b in PAIRS:

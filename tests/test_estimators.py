@@ -1,4 +1,5 @@
-"""Stehman (2014) estimators on small cases worked out by hand, plus a grid check of the Singrauli maps.
+"""Stehman (2014) estimators and the Holm step-down on small cases worked out by hand, plus a grid check of the
+Singrauli maps.
 
 The grid check is skipped when the data is not on this machine.
 """
@@ -6,7 +7,7 @@ The grid check is skipped when the data is not on this machine.
 import numpy as np
 import pytest
 
-from defmon.estimators import loss_area_ha, stehman
+from defmon.estimators import holm, loss_area_ha, stehman
 from defmon.paths import ROOT
 
 # two strata: stratum 1 has 100 pixels and 4 points, stratum 0 has 300 pixels and 5 points
@@ -74,6 +75,34 @@ def test_loss_area_by_hand():
     area, se = loss_area_ha(y, h, {1: 400, 2: 9600}, 0.01)
     assert area == pytest.approx(22.2)
     assert se == pytest.approx(100 * np.sqrt(0.0016 * 0.99 * 0.25 / 4 + 0.9216 * (1 - 5 / 9600) * 0.2 / 5))
+
+
+def test_holm_by_hand():
+    # sorted: 0.01 x 3 = 0.03, 0.01 <= 0.05 / 3 -> rejected; 0.03 x 2 = 0.06, 0.03 > 0.05 / 2 -> stop here;
+    # 0.04 x 1 = 0.04, but the running max keeps 0.06 and nothing after the stop is rejected
+    adjusted, reject = holm([0.01, 0.04, 0.03])
+    assert adjusted == pytest.approx([0.03, 0.06, 0.06])
+    assert reject.tolist() == [True, False, False]
+
+
+def test_holm_all_rejected_and_boundary():
+    adjusted, reject = holm([0.001, 0.02, 0.01])  # 0.003, 0.02, 0.02: each at or under its limit
+    assert adjusted == pytest.approx([0.003, 0.02, 0.02]) and reject.all()
+    assert holm([0.025, 0.05])[1].all()  # exactly at alpha / (m - k) is still rejected
+
+
+def test_holm_stops_at_the_first_failure():
+    # 0.03 > 0.05 / 2, so 0.04 is not rejected although it is below 0.05
+    adjusted, reject = holm([0.03, 0.04])
+    assert adjusted == pytest.approx([0.06, 0.06]) and not reject.any()
+
+
+def test_holm_clamps_at_1_and_handles_ties():
+    assert holm([0.6, 0.7])[0].tolist() == [1.0, 1.0]
+    adjusted, reject = holm([0.02, 0.5, 0.02])  # tie: 0.02 x 3 = 0.06 > alpha already, then 0.02 x 2, 0.5 x 1
+    assert adjusted == pytest.approx([0.06, 0.5, 0.06]) and not reject.any()
+    adjusted, reject = holm([0.01, 0.01])
+    assert adjusted == pytest.approx([0.02, 0.02]) and reject.all()
 
 
 def test_singrauli_maps_share_the_composite_grid():
