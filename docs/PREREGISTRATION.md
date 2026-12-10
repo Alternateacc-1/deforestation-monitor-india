@@ -273,3 +273,26 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
 - Comparing whole yearly maps (missing values, the change-map rule) is written down before the first pilot run.
 - Added the same day, before any runner result: "relative 1e-9" for the drift numbers means
   |runner - laptop| <= 1e-9 x max(|laptop value|, 0.001).
+
+**2026-12-10 - Release workflow, dry runs, statement format (before any workflow publishes a release)**
+- Statement format: seasons are written by their dates, e.g. "Dec 2024-Jan 2025". The Hasdeo forest-layer sentence
+  ends "a season that was a training season (see above) is in-sample." "{season}" / "{seasons}" above are the same
+  fields as the before / after season and the seasons stepped over. The training-season line comes from the models
+  release (models-v2: Dec 2022-Jan 2023 and Dec 2024-Jan 2025); any other models release stops the run until its own
+  statements are written down. The validation line and the shared-layer statement are fixed above; they are filled
+  only by the code that comes with their inputs, and a Hasdeo run for 2027 or later stops until then.
+- A run publishes nothing else as text: release notes = the subtitle and the statements (no numbers); the audit issue
+  = the release summary and a link. The run log is an extra release file, outside SHA256SUMS.
+- Dry runs (`dryrun-<run id>`): synthetic inputs made by a script on the region's grid, no Sentinel-2 data; the real
+  quality gate, prediction with the released models and release steps; the release is published as a pre-release and
+  then deleted with its tag. A dry run uses its own work folder; a real run stops if its folder holds dry-run files.
+- Pilot (`pilot-YYYY-<short name>-<run id>`): the workflow stops at the draft and never publishes or deletes it; a
+  failed pilot draft is renamed "incomplete run, do not publish". No file size is printed by the workflow; report
+  files are not kept as run artifacts for a pilot. Until the validation labels are committed, the labeller checks the
+  pilot only through the run's job summary (status, tag, gate status, checksum, file names, pass / fail).
+- The workflow refuses to make audit-2026-hasdeo until the validation labels are committed (one commit then lifts the
+  refusal; it changes no map). A tag that exists in any form, including a draft, stops a run; re-running a job
+  attempt is refused (start a new run).
+- The site is built only from published, non-pre-release `audit-YYYY-<short name>` releases (latest re-run per year)
+  whose run manifest says PASS and not dry run; never from drafts, pre-releases, `dryrun-*` or `pilot-*`; no raster
+  on the site.
