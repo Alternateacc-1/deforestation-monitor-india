@@ -299,6 +299,25 @@ def test_unet_prob_matches_old_code(tmp_path):
     np.testing.assert_array_equal(new, old_unet_prob(bands, path, mean, std))
 
 
+def test_ensemble_matches_old_code(tmp_path):
+    # the yearly stage used to average the three seeds inline; the shared function must give the same bits
+    import segmentation_models_pytorch as smp
+    import torch
+
+    torch.manual_seed(0)
+    dev = torch.device("cpu")
+    models, settings = {}, {}
+    for seed in range(3):
+        path = tmp_path / f"unet{seed}.pt"
+        torch.save(smp.Unet("resnet34", encoder_weights=None, in_channels=6, classes=1).state_dict(), path)
+        models[f"m{seed}"] = P.load_unet(path, dev)
+        settings[f"m{seed}"] = {"mean": [0.07 + seed / 100] * 6, "std": [0.05] * 6}
+    bands = synthetic_bands()
+    probs = [P.unet_prob(bands, models[m], settings[m]["mean"], settings[m]["std"], dev) for m in models]
+    old = np.mean(probs, axis=0).astype("float32")
+    np.testing.assert_array_equal(P.ensemble_prob(bands, models, settings, dev), old)
+
+
 def test_lgbm_and_ndvi_match_old_code(tmp_path):
     import lightgbm as lgb
 

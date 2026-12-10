@@ -201,6 +201,15 @@ def unet_prob(bands, model, mean, std, device):
     return prob_sum / n
 
 
+def ensemble_prob(bands, models, settings, device):
+    """Mean forest probability of the loaded U-Nets in `models` ({name: model}, used in this order).
+
+    The yearly run and the parity tests both call this, so the tests check the code that makes the maps.
+    """
+    probs = [unet_prob(bands, models[m], settings[m]["mean"], settings[m]["std"], device) for m in models]
+    return np.mean(probs, axis=0).astype("float32")
+
+
 def index_bands(bands):
     """NDVI, NBR, NDMI (3, H, W) from file-order bands, in the input dtype."""
     red, nir, sw1, sw2 = bands[2], bands[3], bands[4], bands[5]

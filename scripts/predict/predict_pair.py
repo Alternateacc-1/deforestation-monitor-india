@@ -48,8 +48,7 @@ def main(aoi, before, after, device_name="cpu"):
     models = {m: P.load_unet(settings[m]["path"], device) for m in UNETS}
     for season, out in zip([before, after], outs):
         bands = P.load_composite(comps[season])
-        probs = [P.unet_prob(bands, models[m], settings[m]["mean"], settings[m]["std"], device) for m in UNETS]
-        prob = np.mean(probs, axis=0).astype("float32")
+        prob = P.ensemble_prob(bands, models, settings, device)  # models holds the UNETS in this order
         prob[~valid_pixels(bands)] = np.nan  # a zero-filled input gives no evidence
         annual.write_cog(out, prob, comps[season], np.nan, "AVERAGE")
         print(f"saved {out.name}")
