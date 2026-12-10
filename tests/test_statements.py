@@ -1,0 +1,116 @@
+"""Accuracy statements of the release summary and notes, checked word for word against the pre-registered texts."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def load_release():
+    spec = importlib.util.spec_from_file_location("make_release", REPO / "scripts" / "data" / "make_release.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+mr = load_release()
+
+# typed from docs/PREREGISTRATION.md, filled for the pilot pair Dec 2024-Jan 2025 -> Dec 2025-Jan 2026
+PILOT_CHANGE = (
+    "Phase-1 check (Hasdeo, Dec 2022-Jan 2023 to Dec 2024-Jan 2025, 2-year interval, U-Net out-of-fold 1 ha change"
+    " map, 80 stratified points, one labeller): 14 of 26 decided mapped-change points were loss (user's accuracy"
+    " 53.8%, 95% CI 34.3-73.4; likely optimistic). Estimated loss 127.3 ha (95% CI 81.1-173.5) against 236.5 ha"
+    " mapped. Omission was not measurable. The maps shown use models trained on all Hasdeo labels of Dec 2022-Jan"
+    " 2023 and Dec 2024-Jan 2025, and a 1-year interval. Their accuracy has not been measured. Mapped areas are not"
+    " loss estimates."
+)
+PILOT_TRAINING = (
+    "Training seasons: before (Dec 2024-Jan 2025) was a training season; after (Dec 2025-Jan 2026) was not."
+)
+HASDEO_FOREST = (
+    "The models were trained on Hasdeo labels of Dec 2022-Jan 2023 and Dec 2024-Jan 2025. No accuracy has been"
+    " measured for these season maps; a season that was a training season (see above) is in-sample."
+)
+SINGRAULI_CHANGE = (
+    "Not validated: no accuracy has been measured for any Singrauli change map. Mapped areas are not loss estimates."
+)
+SINGRAULI_TRAINING = "The models were trained on Hasdeo labels only; no Singrauli imagery was in the training data."
+SINGRAULI_FOREST = (
+    "Forest = model score above 0.5. Deployed U-Net overall accuracy 86.2% (SE 4.1) on 100 reference points (74"
+    " decided), measured on the Phase-1 map of Dec 2024-Jan 2025 only (one labeller, Esri view + Sentinel-2 chips)."
+    " Other seasons: not measured."
+)
+
+
+def test_season_labels():
+    assert mr.season_label("dj2025") == "Dec 2024-Jan 2025"
+    assert mr.season_label("dj2023") == "Dec 2022-Jan 2023"
+
+
+def test_pilot_pair():
+    first, change, forest = mr.statements("hasdeo_large", "dj2025", "dj2026", [], "models-v2")
+    assert first == "1-year interval, accuracy not measured."
+    assert change == [PILOT_CHANGE, PILOT_TRAINING]
+    assert forest == HASDEO_FOREST
+
+
+def test_two_year_interval_names_the_skipped_year():
+    skipped = [{"season": "dj2025", "tag": "audit-2025-hasdeo"}]
+    first, change, _ = mr.statements("hasdeo_large", "dj2024", "dj2026", skipped, "models-v2")
+    assert first == "2-year interval, accuracy not measured."
+    assert "and a 2-year interval." in change[0]
+    assert change[1] == (
+        "Training seasons: before (Dec 2023-Jan 2024) was not a training season; after (Dec 2025-Jan 2026) was not."
+    )
+    assert change[2] == (
+        "Dec 2024-Jan 2025 had insufficient data (audit-2025-hasdeo), so this map compares Dec 2023-Jan 2024 with"
+        " Dec 2025-Jan 2026, a 2-year interval. The Phase-1 2-year result was for out-of-fold maps of another pair;"
+        " it does not describe this map."
+    )
+
+
+def test_singrauli():
+    assert mr.statements("singrauli", "dj2025", "dj2026", [], "models-v2") == (
+        "1-year interval, not validated.",
+        [SINGRAULI_CHANGE, SINGRAULI_TRAINING],
+        SINGRAULI_FOREST,
+    )
+    skipped = [{"season": "dj2028", "tag": "audit-2028-singrauli"}, {"season": "dj2027", "tag": "audit-2027-singrauli"}]
+    _, change, _ = mr.statements("singrauli", "dj2026", "dj2029", skipped, "models-v2")
+    assert change[2].startswith(
+        "Dec 2026-Jan 2027 and Dec 2027-Jan 2028 had insufficient data (audit-2027-singrauli, audit-2028-singrauli),"
+        " so this map compares Dec 2025-Jan 2026 with Dec 2028-Jan 2029, a 3-year interval."
+    )
+
+
+@pytest.mark.parametrize(
+    "aoi, before, after, skipped, release, match",
+    [
+        ("hasdeo", "dj2025", "dj2026", [], "models-v2", "no accuracy statements .* hasdeo"),
+        ("hasdeo_large", "dj2025", "dj2026", [], "models-v3", "no accuracy statements .* models-v3"),
+        ("hasdeo_large", "dj2026", "dj2027", [], "models-v2", "validation line"),
+        ("hasdeo_large", "dj2024", "dj2026", [], "models-v2", "seasons between"),
+        ("singrauli", "dj2025", "dj2026", [{"season": "dj2024", "tag": "x"}], "models-v2", "seasons between"),
+    ],
+)
+def test_no_statement_no_release(aoi, before, after, skipped, release, match):
+    with pytest.raises(SystemExit, match=match):
+        mr.statements(aoi, before, after, skipped, release)
+
+
+def test_frozen_texts_for_later():
+    # not filled yet; the wording is fixed now (docs/PREREGISTRATION.md)
+    assert mr.VALIDATION_NOT_DONE == "A planned validation of the Dec 2025-Jan 2026 map was not done: {reason}."
+    assert mr.VALIDATION_DONE.startswith("Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map")
+    assert mr.VALIDATION_DONE.endswith("against {z} ha mapped. Measured for that map only.")
+    assert mr.SHARED_LAYER.endswith("Measured for that map only. The 53.8% above does not describe this layer.")
+
+
+def test_notes_have_no_run_numbers():
+    notes = mr.notes_text(False, [PILOT_CHANGE, PILOT_TRAINING, HASDEO_FOREST])
+    assert notes.startswith("Detected canopy change with stated uncertainty.\n\n")
+    assert mr.NO_PATCHES not in notes and mr.DRY_LINE not in notes
+    assert mr.notes_text(True, [mr.INSUFFICIENT]).startswith(f"{mr.DRY_LINE}\n\nDetected canopy change")
+

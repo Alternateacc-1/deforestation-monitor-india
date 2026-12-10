@@ -10,6 +10,9 @@ run_manifest.json, summary.md and SHA256SUMS. The STAC catalog is validated with
 (no download) and every .tif must have the COG layout, else the stage stops.
 INSUFFICIENT_DATA: only the gate and drift reports, run_manifest.json, summary.md and SHA256SUMS; no raster and no
 composite, so a published composite has always passed the gate.
+summary.md holds the pre-registered accuracy statements of the region; notes.md (in the work folder, not a release
+file) holds the subtitle and the statements without any number of this run, for the release notes. A dry run
+(dry_run.json in the work folder) says so in the first line of both and in run_manifest.json.
 Only files made by the stages of this folder are released: every stage record the path needs must exist, every
 output it lists must still have its sha256, and every input it read must still be the same file (work folder files,
 models-v2 files, configs/quality.yaml). The maps must come from the CPU with 4 threads. Only the sha256 of SHA256SUMS
@@ -43,8 +46,60 @@ from defmon.predict import read_hash_list, sha256
 REPO = Path(__file__).resolve().parents[2]  # the code, for the git commit
 FRAMING = "Detected canopy change with stated uncertainty."
 QUALITY_CONFIG = REPO / "configs" / "quality.yaml"  # the gate's thresholds, next to the code
-ACCURACY = "Accuracy statement: not fixed yet; it is added before the first published yearly run."
 LICENCE = "CC-BY-4.0"
+DRY_LINE = "Dry run on synthetic inputs: not a result."
+
+# Accuracy statements, word for word as pre-registered (docs/PREREGISTRATION.md, 2026-12-10). Only the fields in
+# {braces} are filled, from the files of the run.
+HASDEO_CHANGE = (
+    "Phase-1 check (Hasdeo, Dec 2022-Jan 2023 to Dec 2024-Jan 2025, 2-year interval, U-Net out-of-fold 1 ha change"
+    " map, 80 stratified points, one labeller): 14 of 26 decided mapped-change points were loss (user's accuracy"
+    " 53.8%, 95% CI 34.3-73.4; likely optimistic). Estimated loss 127.3 ha (95% CI 81.1-173.5) against 236.5 ha"
+    " mapped. Omission was not measurable. The maps shown use models trained on all Hasdeo labels of Dec 2022-Jan"
+    " 2023 and Dec 2024-Jan 2025, and a {n}-year interval. Their accuracy has not been measured. Mapped areas are not"
+    " loss estimates."
+)
+HASDEO_TRAINING = "Training seasons: before ({before}) {before_was} a training season; after ({after}) {after_was}."
+HASDEO_FOREST = (
+    "The models were trained on Hasdeo labels of Dec 2022-Jan 2023 and Dec 2024-Jan 2025. No accuracy has been"
+    " measured for these season maps; a season that was a training season (see above) is in-sample."
+)
+SINGRAULI_CHANGE = (
+    "Not validated: no accuracy has been measured for any Singrauli change map. Mapped areas are not loss estimates."
+)
+SINGRAULI_TRAINING = "The models were trained on Hasdeo labels only; no Singrauli imagery was in the training data."
+SINGRAULI_FOREST = (
+    "Forest = model score above 0.5. Deployed U-Net overall accuracy 86.2% (SE 4.1) on 100 reference points (74"
+    " decided), measured on the Phase-1 map of Dec 2024-Jan 2025 only (one labeller, Esri view + Sentinel-2 chips)."
+    " Other seasons: not measured."
+)
+LONGER_INTERVAL = (
+    "{between} had insufficient data ({tags}), so this map compares {before} with {after}, a {n}-year interval. The"
+    " Phase-1 2-year result was for out-of-fold maps of another pair; it does not describe this map."
+)
+NO_PATCHES = "No change patch of at least 1 ha was mapped for this pair."
+INSUFFICIENT = (
+    "No maps are published for this season: the data-quality gate found too little usable Sentinel-2 data"
+    " (gate.json lists the checks). The next yearly run uses the last published composite as its before"
+    " composite, so its interval is longer than one year."
+)
+# Not filled yet: the validation line comes with the scoring of the Hasdeo validation, the shared-layer statement
+# with the shared layer. A Hasdeo run from 2027 on stops until the validation line is filled (see statements()).
+VALIDATION_DONE = (
+    "Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map (models-v2, 1-year interval, 80 stratified"
+    " points, one labeller, blind to the map): user's accuracy {x}% (95% CI {a}-{b}); estimated loss {y} ha (95% CI"
+    " {c}-{d}) against {z} ha mapped. Measured for that map only."
+)
+VALIDATION_NOT_DONE = "A planned validation of the Dec 2025-Jan 2026 map was not done: {reason}."
+SHARED_LAYER = (
+    "Shown because a test pre-registered on 2026-12-10 supported it: on the Hasdeo Dec 2024-Jan 2025 -> Dec"
+    " 2025-Jan 2026 map of models-v2 (one labeller), {k} of {n} decided points where both models map change were loss"
+    " ({x}%, 95% Wilson {a}-{b}), against {k'} of {n'} where only the U-Net does (Fisher one-sided p = {p}). Measured"
+    " for that map only. The 53.8% above does not describe this layer."
+)
+# training seasons belong to the models release (model card); a new release brings its own list and statements
+TRAINING_SEASONS = {"models-v2": ["dj2023", "dj2025"]}
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
 def read_json(path, default=None):
@@ -218,6 +273,11 @@ def github_run():
     return run
 
 
+def is_dry(folder):
+    """True for a dry run: make_dry_inputs.py left dry_run.json in the folder."""
+    return (folder / "dry_run.json").is_file()
+
+
 def git_commit():
     try:
         head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
@@ -242,8 +302,54 @@ def versions():
     return out
 
 
-def summary_text(aoi, before, after, interval, gate, numbers):
-    interval_line = f"{interval}-year interval, accuracy not measured."
+def season_label(season):
+    """Dates of a season key in words, e.g. dj2025 -> Dec 2024-Jan 2025."""
+    start, end = (dt.date.fromisoformat(d) for d in seasons.dates(season))
+    return f"{MONTHS[start.month - 1]} {start.year}-{MONTHS[end.month - 1]} {end.year}"
+
+
+def statements(aoi, before, after, skipped, models_release):
+    """(first line, change-layer statements, forest-layer statement) for this region and season pair."""
+    interval = seasons.year(after) - seasons.year(before)
+    between = [seasons.key(y) for y in range(seasons.year(before) + 1, seasons.year(after))]
+    if sorted(s["season"] for s in skipped) != between:  # the walk records every year it stepped over
+        raise SystemExit("stop: before_choice.json does not list the seasons between before and after")
+    if models_release not in TRAINING_SEASONS:
+        raise SystemExit(f"stop: no accuracy statements are written down for {models_release}")
+    longer = []
+    if interval > 1:
+        older_first = list(reversed(skipped))
+        fields = {
+            "between": " and ".join(season_label(s["season"]) for s in older_first),
+            "tags": ", ".join(s["tag"] for s in older_first),
+            "before": season_label(before),
+            "after": season_label(after),
+            "n": interval,
+        }
+        longer = [LONGER_INTERVAL.format(**fields)]
+    if aoi == "hasdeo_large":
+        if seasons.year(after) >= 2027:
+            raise SystemExit("stop: from 2027 the Hasdeo statements need the validation line, which is not filled yet")
+        trained = TRAINING_SEASONS[models_release]
+        was = {s: "was" if s in trained else "was not" for s in [before, after]}
+        training = HASDEO_TRAINING.format(
+            before=season_label(before), before_was=was[before], after=season_label(after), after_was=was[after]
+        )
+        first = f"{interval}-year interval, accuracy not measured."
+        return first, [HASDEO_CHANGE.format(n=interval), training, *longer], HASDEO_FOREST
+    if aoi == "singrauli":
+        first = f"{interval}-year interval, not validated."
+        return first, [SINGRAULI_CHANGE, SINGRAULI_TRAINING, *longer], SINGRAULI_FOREST
+    raise SystemExit(f"stop: no accuracy statements are written down for {aoi}")
+
+
+def notes_text(dry, lines):
+    """Release notes: the subtitle and the statements, never a number of this run."""
+    return (f"{DRY_LINE}\n\n" if dry else "") + "\n\n".join([FRAMING, *lines]) + "\n"
+
+
+def summary_text(aoi, before, after, interval, gate, numbers, said, dry):
+    first, change_lines, forest_line = said
     rows = [
         ("Region", aoi),
         (
@@ -259,15 +365,20 @@ def summary_text(aoi, before, after, interval, gate, numbers):
         ("Sensitivity map, patches of at least 0.5 ha", f"{numbers['change_05ha']['ha']} ha"),
     ]
     table = "\n".join(f"| {a} | {b} |" for a, b in rows)
+    no_patches = f"{NO_PATCHES}\n\n" if numbers["change"]["patches"] == 0 else ""
     return (
-        f"# Canopy change {aoi}, {before} to {after}\n\n{FRAMING} {interval_line}\n\n| | |\n|---|---|\n{table}\n\n"
-        "Mapped areas are not loss estimates. Scores in the patches file are model scores, not calibrated"
-        " probabilities.\n\n"
-        f"{ACCURACY}\n"
+        (f"{DRY_LINE}\n\n" if dry else "")
+        + f"# Canopy change {aoi}, {before} to {after}\n\n{FRAMING} {first}\n\n| | |\n|---|---|\n{table}\n\n"
+        + no_patches
+        + "Scores in the patches file are model scores, not calibrated probabilities.\n\n"
+        + "## Accuracy\n\n"
+        + "Change layer: "
+        + " ".join(change_lines)
+        + f"\n\nForest layer: {forest_line}\n"
     )
 
 
-def insufficient_summary(aoi, after, gate):
+def insufficient_summary(aoi, after, gate, dry):
     rows = [
         ("Region", aoi),
         ("Season", f"{after} ({' to '.join(seasons.dates(after))})"),
@@ -275,10 +386,9 @@ def insufficient_summary(aoi, after, gate):
     ]
     table = "\n".join(f"| {a} | {b} |" for a, b in rows)
     return (
-        f"# Canopy change {aoi}, {after}: insufficient data\n\n{FRAMING}\n\n| | |\n|---|---|\n{table}\n\n"
-        "No maps are published for this season: the data-quality gate found too little usable Sentinel-2 data"
-        " (gate.json lists the checks). The next yearly run uses the last published composite as its before"
-        " composite, so its interval is longer than one year.\n"
+        (f"{DRY_LINE}\n\n" if dry else "")
+        + f"# Canopy change {aoi}, {after}: insufficient data\n\n{FRAMING}\n\n| | |\n|---|---|\n{table}\n\n"
+        + f"{INSUFFICIENT}\n"
     )
 
 
@@ -286,6 +396,8 @@ def common_manifest(aoi, before, after, folder, gate, files):
     """The parts of run_manifest.json both kinds of release have."""
     return {
         "aoi": aoi,
+        "dry_run": is_dry(folder),
+        "release_tag": os.environ.get("RELEASE_TAG", "none"),
         "year": seasons.year(after),
         "before": {
             "season": before,
@@ -329,7 +441,9 @@ def release_insufficient(aoi, before, after, folder, release, gate):
     for name in ["gate.json", "drift.json", "drift.md"]:
         shutil.copyfile(folder / name, release / name)
         reports.append(release / name)
-    (release / "summary.md").write_text(insufficient_summary(aoi, after, gate), encoding="utf-8")
+    dry = is_dry(folder)
+    (release / "summary.md").write_text(insufficient_summary(aoi, after, gate, dry), encoding="utf-8")
+    (folder / "notes.md").write_text(notes_text(dry, [INSUFFICIENT]), encoding="utf-8")
     manifest = common_manifest(aoi, before, after, folder, gate, sorted([*reports, release / "summary.md"]))
     (release / "run_manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     sums = write_sums(release)
@@ -357,6 +471,9 @@ def main(aoi, before, after):
         raise SystemExit(f"stop: {folder} has a GPU prediction; only CPU maps are released")
     if models["device"] != "cpu" or models["torch_threads"] != 4:
         raise SystemExit("stop: the forest maps were not made on the CPU with 4 threads")
+    # the statements first, so a region or models release without written statements stops before any copying
+    said = statements(aoi, before, after, read_json(folder / "before_choice.json")["skipped"], models["release"])
+    dry = is_dry(folder)
 
     prefix = f"{aoi}_{before}_{after}"
     names = {
@@ -390,8 +507,9 @@ def main(aoi, before, after):
     numbers = read_json(folder / "change.json")
     interval = seasons.year(after) - seasons.year(before)
     (release / "summary.md").write_text(
-        summary_text(aoi, before, after, interval, gate["status"], numbers), encoding="utf-8"
+        summary_text(aoi, before, after, interval, gate["status"], numbers, said, dry), encoding="utf-8"
     )
+    (folder / "notes.md").write_text(notes_text(dry, [*said[1], said[2]]), encoding="utf-8")
     data_files = sorted([*files.values(), *stac_files, release / "summary.md"])
     manifest = common_manifest(aoi, before, after, folder, gate, data_files)
     manifest["before"]["source"] = read_json(folder / "before.json")["params"]

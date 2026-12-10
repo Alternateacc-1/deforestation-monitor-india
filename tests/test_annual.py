@@ -66,6 +66,7 @@ def work(tmp_path, monkeypatch, no_network):
     write_tif(folder / f"{AOI}_{AFTER}_valid_count.tif", np.full((SIZE, SIZE), 6, "uint8"), None)
     (folder / "download.json").write_text(json.dumps({"bytes": 1}))
     choice = {"season": BEFORE, "tag": "composites-v1", "file": f"{AOI}_t2_composite.tif", "sha256": "0" * 64}
+    choice["skipped"] = []
     (folder / "before_choice.json").write_text(json.dumps(choice))
     annual.write_record(folder / "before.json", {}, choice, [folder / f"{AOI}_{BEFORE}_composite.tif"])
     fetched = [folder / f"{AOI}_{AFTER}_{k}.tif" for k in ["composite", "valid_count"]] + [folder / "download.json"]
@@ -94,7 +95,7 @@ def write_probs(folder):
     for season, p in [(BEFORE, before), (AFTER, after)]:
         write_tif(folder / f"{AOI}_{season}_forest_prob.tif", p, np.nan)
     # the record and models.json the CPU prediction stage would write
-    (folder / "models.json").write_text(json.dumps({"device": "cpu", "torch_threads": 4}))
+    (folder / "models.json").write_text(json.dumps({"release": "models-v2", "device": "cpu", "torch_threads": 4}))
     outs = [folder / f"{AOI}_{s}_forest_prob.tif" for s in [BEFORE, AFTER]] + [folder / "models.json"]
     comps = {f"{AOI}_{s}_composite.tif": folder / f"{AOI}_{s}_composite.tif" for s in [BEFORE, AFTER]}
     annual.write_record(folder / "predict_cpu.json", comps, {}, outs)
@@ -146,13 +147,33 @@ def test_change_patches_and_release(work):
     assert manifest["after"]["season"] == AFTER and manifest["gate"] == "PASS" and manifest["gate_failed"] == []
     assert manifest["after"]["download"] == {"bytes": 1} and manifest["models"]["device"] == "cpu"
     assert manifest["before"]["source"]["tag"] == "composites-v1" and manifest["interval_years"] == 1
-    assert "Data-quality gate | PASS" in (release / "summary.md").read_text(encoding="utf-8")
+    summary = (release / "summary.md").read_text(encoding="utf-8")
+    assert "Data-quality gate | PASS" in summary and "## Accuracy" in summary
+    assert "and a 1-year interval. Their accuracy has not been measured." in summary
+    assert "after (Dec 2025-Jan 2026) was not." in summary and "No change patch" not in summary
+    assert manifest["dry_run"] is False and manifest["release_tag"] == "none"
+    notes = (work / "notes.md").read_text(encoding="utf-8")  # the release notes: statements, no run numbers
+    assert notes.startswith("Detected canopy change with stated uncertainty.") and "notes.md" not in names
+    assert "2.0 ha" not in notes and "patches" not in notes and "Dry run" not in notes
     assert f"{AOI}_{AFTER}_composite.tif" in manifest["files"]  # next year's before composite
     sums = (release / "SHA256SUMS").read_text().splitlines()
     assert len(sums) == len(names) - 1
     for line in sums:
         digest, name = line.split("  ")
         assert P.sha256(release / name) == digest
+
+
+def test_a_pair_without_patches_says_so(work):
+    write_probs(work)
+    for season in [BEFORE, AFTER]:  # forest in both seasons: no change at all
+        write_tif(work / f"{AOI}_{season}_forest_prob.tif", np.full((SIZE, SIZE), 0.95, "float32"), np.nan)
+    outs = [work / f"{AOI}_{s}_forest_prob.tif" for s in [BEFORE, AFTER]] + [work / "models.json"]
+    comps = {f"{AOI}_{s}_composite.tif": work / f"{AOI}_{s}_composite.tif" for s in [BEFORE, AFTER]}
+    annual.write_record(work / "predict_cpu.json", comps, {}, outs)
+    run_stages(work)
+    summary = (work / "release" / "summary.md").read_text(encoding="utf-8")
+    assert "No change patch of at least 1 ha was mapped for this pair." in summary
+    assert "No change patch" not in (work / "notes.md").read_text(encoding="utf-8")
 
 
 def grid_of(path):
@@ -323,6 +344,8 @@ def test_insufficient_items_release_has_no_maps(work):
     assert set(manifest["files"]) == {"gate.json", "drift.json", "drift.md", "summary.md"}
     summary = (release / "summary.md").read_text(encoding="utf-8")
     assert "No maps are published" in summary and "INSUFFICIENT_DATA (failed: items)" in summary
+    notes = (work / "notes.md").read_text(encoding="utf-8")
+    assert notes.startswith("Detected canopy change") and "No maps are published for this season" in notes
     for line in (release / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split("  ")
         assert P.sha256(release / name) == digest
