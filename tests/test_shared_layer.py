@@ -24,6 +24,10 @@ BARE = [0.10, 0.14, 0.18, 0.24, 0.32, 0.26]
 BOTH = [(slice(20, 30), slice(20, 30)), (slice(30, 40), slice(30, 40))]  # 200 px, touching at a corner
 UNET_ONLY = (slice(150, 165), slice(150, 165))  # change only in the U-Net scores
 LGBM_ONLY = (slice(60, 75), slice(60, 75))  # bare in the after composite, but the U-Net scores stay forest
+# two 1 ha patches, one in each map, that overlap in 7 x 7 = 49 px: the overlap stays (no new size filter)
+UNET_PART = (slice(200, 215), slice(20, 35))
+LGBM_PART = (slice(208, 223), slice(28, 43))
+OVERLAP = (slice(208, 215), slice(28, 35))
 
 
 def bands_of(values, rng):
@@ -70,7 +74,7 @@ def shared_work(tmp_path, monkeypatch, no_network):
     rng = np.random.default_rng(3)
     before = bands_of(FOREST, rng)
     after = bands_of(FOREST, rng)
-    for block in [*BOTH, LGBM_ONLY]:
+    for block in [*BOTH, LGBM_ONLY, LGBM_PART]:
         after[(slice(None), *block)] = bands_of(BARE, rng)[(slice(None), *block)]
     after[:, 100, 100] = np.nan
     write_tif(folder / f"{AOI}_{BEFORE}_composite.tif", before, np.nan)
@@ -87,7 +91,7 @@ def shared_work(tmp_path, monkeypatch, no_network):
     # U-Net scores: forest before; after, change in the "both" blocks and the U-Net-only block
     p_before = np.full((SIZE, SIZE), 0.95, "float32")
     p_after = p_before.copy()
-    for block in [*BOTH, UNET_ONLY]:
+    for block in [*BOTH, UNET_ONLY, UNET_PART]:
         p_after[block] = 0.05
     p_after[100, 100] = np.nan
     for season, p in [(BEFORE, p_before), (AFTER, p_after)]:
@@ -144,7 +148,8 @@ def test_the_shared_layer_is_where_both_maps_show_change(shared_work, capsys):
         assert (shared[block] == 1).all()
     assert (shared[UNET_ONLY] == 0).all() and (unet[UNET_ONLY] == 1).all()
     assert (shared[LGBM_ONLY] == 0).all() and (lgbm[LGBM_ONLY] == 1).all()
-    assert json.loads((shared_work / "shared.json").read_text())["px"] == 200
+    assert (shared[OVERLAP] == 1).all() and shared[UNET_PART].sum() == 49 and shared[LGBM_PART].sum() == 49
+    assert json.loads((shared_work / "shared.json").read_text())["px"] == 249
     # file names and sha256 only, never the numbers
     assert printed[:2] == [f"saved {p.name} sha256 {P.sha256(p)}" for p in [shared_path, lgbm_path]]
     assert printed[2:] == ["saved shared.json (numbers not printed)"]
@@ -153,10 +158,14 @@ def test_the_shared_layer_is_where_both_maps_show_change(shared_work, capsys):
     names = {p.name for p in release.iterdir()}
     assert f"{PREFIX}_shared_change.tif" in names and f"{PREFIX}_lgbm_change.tif" not in names
     change_item = json.loads((release / f"{PREFIX}_change.json").read_text())
-    assert change_item["assets"]["shared_change"]["href"] == f"./{PREFIX}_shared_change.tif"
+    asset = change_item["assets"]["shared_change"]
+    assert asset["href"] == f"./{PREFIX}_shared_change.tif"
+    assert asset["title"] == (
+        "canopy change where the U-Net and LightGBM 1 ha change maps both show change (1 both, 0 not both, 255 no data)"
+    )
     manifest = json.loads((release / "run_manifest.json").read_text())
     layer = manifest["shared_layer"]
-    assert layer["px"] == 200 and layer["ha"] == 2.0 and layer["lgbm_parity"] == "pass"
+    assert layer["px"] == 249 and layer["ha"] == 2.49 and layer["lgbm_parity"] == "pass"
     assert layer["parity_max_abs"] == 1e-6 and manifest["versions"]["lightgbm"] != "not installed"
     lgbm_map = layer["lgbm_change_map_not_released"]
     assert lgbm_map == {f"{PREFIX}_lgbm_change.tif": P.sha256(shared_work / f"{PREFIX}_lgbm_change.tif")}
@@ -167,7 +176,7 @@ def test_the_shared_layer_is_where_both_maps_show_change(shared_work, capsys):
     summary = (release / "summary.md").read_text(encoding="utf-8")
     rows = [line for line in summary.splitlines() if line.startswith("| ")]
     one_ha = next(i for i, row in enumerate(rows) if row.startswith("| Mapped change, patches of at least 1 ha |"))
-    assert rows[one_ha + 1] == "| Change shown by both models (U-Net and LightGBM 1 ha maps) | 2.0 ha |"
+    assert rows[one_ha + 1] == "| Change shown by both models (U-Net and LightGBM 1 ha maps) | 2.49 ha |"
     accuracy = summary.split("## Accuracy\n\n")[1].split("\n\n")
     assert accuracy[0].startswith("Change layer: ") and accuracy[1] == said
     assert accuracy[2].startswith("Forest layer: ")
