@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 STUB = """#!/usr/bin/env bash
 if [ "$1" = "-c" ]; then exec "$REAL_PY" "$@"; fi
 echo "$(basename "$1") ${*:2}" >> "$STUB_LOG"
-folder="$WORK_DIR/hasdeo_large/2026"
+folder="$WORK_DIR/hasdeo_large/$RUN_YEAR"
 mkdir -p "$folder"
 case "$(basename "$1")" in
   get_before_composite.py)
@@ -47,7 +47,7 @@ def find_bash():
 BASH = find_bash()
 
 
-def run(tmp_path, items, gate="PASS", aoi="hasdeo_large", dry=None):
+def run(tmp_path, items, gate="PASS", aoi="hasdeo_large", dry=None, year="2026"):
     stub = tmp_path / "fakepy"
     stub.write_text(STUB, newline="\n")
     stub.chmod(0o755)
@@ -63,11 +63,12 @@ def run(tmp_path, items, gate="PASS", aoi="hasdeo_large", dry=None):
         "STUB_LOG": log.as_posix(),
         "ITEMS": items,
         "GATE": gate,
+        "RUN_YEAR": year,
     }
     env.pop("DRY_RUN", None)
     if dry is not None:
         env["DRY_RUN"] = dry
-    done = subprocess.run([BASH, "scripts/annual_run.sh", aoi, "2026"], cwd=REPO, env=env, capture_output=True)
+    done = subprocess.run([BASH, "scripts/annual_run.sh", aoi, year], cwd=REPO, env=env, capture_output=True)
     lines = log.read_text().splitlines()
     stages = [
         line.split()[0]
@@ -147,3 +148,12 @@ def test_a_real_run_stops_in_a_dry_run_folder(tmp_path):
 def test_dry_run_must_be_0_or_1(tmp_path):
     code, ran, err = run(tmp_path, "ITEMS_OK", dry="yes")
     assert code == 2 and ran == [] and "DRY_RUN must be 0 or 1" in err
+
+
+def test_only_a_dry_run_may_start_before_its_season_is_over(tmp_path):
+    # the season of 2099 is not over; a real run stops before anything, a dry run (no images) goes through
+    code, ran, err = run(tmp_path, "ITEMS_OK", year="2099")
+    assert code == 2 and ran == [] and "not over yet" in err
+    code, ran, err = run(tmp_path, "ITEMS_OK", dry="1", year="2099")
+    assert code == 0, err
+    assert ran == DRY_START + DRY_DOWNLOAD + MAPS + END

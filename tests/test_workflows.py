@@ -96,20 +96,29 @@ def settings(tmp_path, year, mode, schedule_year=None):
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
-@pytest.mark.parametrize("year, mode", [(2027, "dry"), (2027, "pilot"), (2027, "audit"), (2028, "audit")])
+@pytest.mark.parametrize("year, mode", [(2027, "pilot"), (2027, "audit"), (2028, "pilot"), (2028, "audit")])
 def test_hasdeo_from_2027_stops_before_any_download(tmp_path, year, mode):
-    # the condition of the stop in make_release.py statements(), here for every run
+    # pilot and audit runs wait until a dry run of the shared layer has passed on the runner
     r = settings(tmp_path, year, mode)
     assert r.returncode == 1
-    assert "stop: from 2027 the Hasdeo runs wait for the shared layer, which is not built yet" in r.stderr
+    assert "stop: from 2027 the Hasdeo pilot and audit runs wait for a dry run of the shared layer" in r.stderr
     assert not (tmp_path / "env").exists()
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+@pytest.mark.parametrize("year", [2027, 2028])
+def test_a_hasdeo_dry_run_from_2027_passes_the_settings(tmp_path, year):
+    # synthetic inputs only; make_release.py still stops a run from 2028 until the re-test lines are written
+    r = settings(tmp_path, year, "dry")
+    assert r.returncode == 0, r.stderr
+    assert f"YEAR={year}" in (tmp_path / "env").read_text().splitlines()
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
 def test_the_scheduled_hasdeo_run_of_2027_stops(tmp_path):
     r = settings(tmp_path, None, "audit", schedule_year=2027)
     assert r.returncode == 1
-    assert "stop: from 2027 the Hasdeo runs wait for the shared layer" in r.stderr
+    assert "stop: from 2027 the Hasdeo pilot and audit runs wait for a dry run" in r.stderr
     assert not (tmp_path / "env").exists()
 
 

@@ -11,7 +11,7 @@
 # a release with the gate and drift reports only; ERROR or any other status -> the run stops.
 # DRY_RUN=1: synthetic inputs (scripts/data/make_dry_inputs.py) instead of the estimate, the before choice and the
 # download; every other stage is the real one. A dry run works in WORK_DIR (default work-dry/), and a real run stops
-# in a folder that holds dry-run files.
+# in a folder that holds dry-run files. A dry run may start before its season is over.
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
@@ -38,8 +38,8 @@ case "$DRY_RUN" in
   1) export WORK_DIR="${WORK_DIR:-$PWD/work-dry}" ;;  # never the folder of a real run
   *) echo "DRY_RUN must be 0 or 1, got $DRY_RUN" >&2; exit 2 ;;
 esac
-# the Dec-Jan season of YEAR ends on 31 Jan, so its run can only start in February
-if [ "$(date -u +%Y%m%d)" -lt "${YEAR}0201" ]; then
+# the Dec-Jan season of YEAR ends on 31 Jan, so its real run can only start in February (a dry run uses no images)
+if [ "$DRY_RUN" = 0 ] && [ "$(date -u +%Y%m%d)" -lt "${YEAR}0201" ]; then
   echo "the season dj$YEAR is not over yet (runs from 1 Feb $YEAR)" >&2
   exit 2
 fi
