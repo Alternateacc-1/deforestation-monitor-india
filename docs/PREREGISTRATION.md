@@ -373,3 +373,88 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
 - Restated, not new: the result was "supported", so a Hasdeo run for 2027 or later stops until the shared layer is
   built. If it is not ready by the 10 February run, that run stops with a failure issue, and the 2027 run is started
   by hand once the layer is in.
+
+**2026-12-12 - Shared layer and the 2027 re-test (written after the validation was scored, before any Dec 2026-Jan
+2027 image was downloaded or looked at)**
+- This block was written after the Hasdeo validation was scored (result "supported", issue #1), before any Dec
+  2026-Jan 2027 Sentinel-2 image was downloaded or looked at, and before any map or run of that season existed. It
+  fixes how the shared layer above is made and shown, and a re-test of it on the Dec 2025-Jan 2026 -> Dec 2026-Jan
+  2027 map. The shared-layer statement and the validation line are unchanged.
+- Reported with the result, not part of the shared-layer statement: under the least favourable reading (undecided
+  points counted against the test) the one-sided p is 0.3025, and 10 of the 20 points where only the U-Net maps
+  change were undecided.
+
+Which runs, what the layer is
+- Hasdeo runs whose data-quality gate passed, whose after season is Dec 2026-Jan 2027 or later, with models-v2.
+  Never Singrauli, never a re-run of Dec 2025-Jan 2026, never an insufficient-data release, never another model
+  version. A dry run of such a season pair makes it too, on its synthetic inputs.
+- The layer: 1 where both the U-Net 1 ha change map and a LightGBM 1 ha change map show change, 0 where the pixel is
+  valid and not both, 255 where either composite has no valid data. Not filtered again, so it can hold pieces
+  smaller than 1 ha (the same pixels as the "both models" stratum of the validation). The LightGBM change map uses
+  the released LightGBM model on the two composites of the run, with the same change rule and valid mask as the U-Net
+  map. The run stops unless the U-Net change map's no-data area equals the invalid pixels of the two composites.
+- File `<region>_<before>_<after>_shared_change.tif` (uint8 Cloud-Optimized GeoTIFF, nearest-neighbour overviews,
+  no-data 255), listed in the STAC change item and in SHA256SUMS; raster only, no polygons or chips (the patches stay
+  the U-Net's). The summary table gets a row "Change shown by both models (U-Net and LightGBM 1 ha maps)" with its
+  area in ha.
+- The yearly run uses LightGBM only for this layer. Its forest scores are never written; its change map stays in the
+  run's work folder and is not released; its sha256, the model file's sha256 and the LightGBM version go into
+  run_manifest.json, so it can be rebuilt from the released composites and model.
+- Before the composites are predicted, the run predicts the 4 parity fixture windows with the same LightGBM code and
+  stops unless every pixel is within 1e-6 of the fixture values (differences in float64, no missing value), as fixed
+  on 2026-12-10. The manifest records "pass" and the tolerance.
+
+Statement and stops
+- Where the shared-layer statement goes: in the summary, after the change-layer statements and before the forest
+  layer, as "Shared layer (both models): " followed by the statement; in the release notes in the same order with
+  the same label. Its numbers are filled by the release code from
+  `reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt` (sha256 checked); the run stops unless that file says
+  "verdict: supported".
+- The release code builds the layer and the statement before the refusal of Hasdeo runs for 2027 or later is
+  lifted. Until then dry runs pass that refusal and real runs do not. One later commit lifts the refusal, after a dry
+  run of Dec 2026-Jan 2027 has passed on the runner with the layer code. If that commit is not on the main branch by
+  the 10 February 2027 run, that run stops with a failure issue and the 2027 run is started by hand after it.
+- Dry runs (synthetic inputs, their own work folder, a `dryrun-<run id>` release deleted after the run) may run
+  before 1 February of their year; real runs still start from 1 February.
+
+Re-test on the 2027 map (fixed before any Dec 2026-Jan 2027 image was downloaded or looked at, and before any map or
+run of that season existed)
+- Map: the published `audit-2027-hasdeo` (the latest published re-run at the time of the draw). The result describes
+  the drawn files by sha256; a re-run published after the draw changes nothing. From that release: the U-Net change
+  map, the shared map and both forest score maps. Frame: pixels where the U-Net change map is not 255. Strata: both
+  models (shared map 1), U-Net only (U-Net change 1, shared 0), stable forest, possible loss and other as in the
+  validation above, from that release's forest scores.
+- Sample, answers, estimates and test as in the validation above (same allocation, order, spacing, fallbacks,
+  protocol, Stehman estimates, the "both models agree" test and its wording), seed 20261212; earlier season Dec
+  2025-Jan 2026, later season Dec 2026-Jan 2027, the Sentinel-2 chips decide for the later season. Scope: "for the
+  Hasdeo dj2026 -> dj2027 map of models-v2, one labeller". Drawn once and scored once; the answers are committed
+  before scoring.
+- Blindness by commitment: the map is public before labelling. Until the labels are committed the labeller opens no
+  file, page, issue, comment or e-mail of `audit-2027-hasdeo`, no site page, run log or drift report, and receives
+  no notifications from this repository; the labeller sees only the run's pass / fail status, the planned
+  allocation, the seed and sha256 values, and the labelling page. Every result says "labelled after the map was
+  public, blind by commitment".
+- The result goes into a comment on the `audit-2027-hasdeo` issue. From the first Hasdeo run with after season Dec
+  2027-Jan 2028 or later (models-v2), filled by code from the committed score file
+  `reference/hasdeo_large_dj2026_dj2027_retest_draw1_score.txt`:
+  - Change layer, after the validation line above: "Hasdeo validation of the Dec 2025-Jan 2026 -> Dec 2026-Jan 2027
+    map (models-v2, 1-year interval, 80 stratified points, one labeller, labelled after the map was public, blind by
+    commitment): user's accuracy {x}% (95% CI {a}-{b}); estimated loss {y} ha (95% CI {c}-{d}) against {z} ha
+    mapped. Measured for that map only." Fields as scored; "not estimable" with bounds where needed.
+  - "supported" or "consistent, not detected with this sample": the layer stays; after its statement: "Re-test on
+    the Hasdeo Dec 2025-Jan 2026 -> Dec 2026-Jan 2027 map of models-v2 (no training season; one labeller, labelled
+    after the map was public, blind by commitment): {verdict}; {k} of {n} decided points where both models map change
+    were loss, against {k'} of {n'} where only the U-Net does (Fisher one-sided p = {p}; least favourable, undecided
+    points counted against the test, p = {q}). Measured for that map only."
+  - "does not support": the shared layer is no longer made; the change layer gets: "A layer of change shown by both
+    the U-Net and LightGBM was published in audit-2027-hasdeo. A re-test on the Hasdeo Dec 2025-Jan 2026 -> Dec
+    2026-Jan 2027 map did not support it ({k} of {n} against {k'} of {n'} decided points were loss; Fisher one-sided
+    p = {p}), so it is no longer shown."
+  - "not testable this year" or "no change mapped": the layer stays; after its statement: "Re-test on the Hasdeo Dec
+    2025-Jan 2026 -> Dec 2026-Jan 2027 map of models-v2: {verdict}."
+  - Not done: the layer stays; after its statement: "A planned re-test of this layer on the Dec 2025-Jan 2026 -> Dec
+    2026-Jan 2027 map was not done: {reason}." and in the change layer: "A planned validation of the Dec 2026-Jan
+    2027 map was not done: {reason}." Reasons: "insufficient data" (`audit-2027-hasdeo` has no maps), "the labels
+    were not committed by 30 June 2027".
+- If the 2027 run fails, the re-test uses `audit-2027-hasdeo` once it is published. The code for these lines lands
+  before the February 2028 run; until then a Hasdeo run with after season Dec 2027-Jan 2028 or later stops.
