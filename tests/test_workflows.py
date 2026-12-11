@@ -72,8 +72,8 @@ def test_only_dry_runs_are_deleted_and_pilots_never_published():
     assert "^dryrun-[0-9]+$" in delete["run"].split("\n")[0]
 
 
-def settings(tmp_path, year, mode):
-    """Run the Settings step of annual.yml in bash for a manual run from main."""
+def settings(tmp_path, year, mode, schedule_year=None):
+    """Run the Settings step of annual.yml in bash for a manual run from main (or a scheduled one in schedule_year)."""
     step = next(s for s in load(WORKFLOWS / "annual.yml")["jobs"]["run"]["steps"] if s.get("name") == "Settings")
     env = {
         **os.environ,
@@ -85,18 +85,40 @@ def settings(tmp_path, year, mode):
         "AOI": "hasdeo_large",
         "MODE": mode,
     }
-    cmd = [BASH, "-eo", "pipefail", "-c", step["run"]]
+    script = step["run"]
+    if schedule_year:
+        # a scheduled run takes the year from `date -u +%Y`; a shell function named date prints the year we want
+        # (a function wins over every PATH entry, also where Git Bash puts /usr/bin first)
+        env.update(GITHUB_EVENT_NAME="schedule", YEAR_INPUT="")
+        script = f"date() {{ echo {schedule_year}; }}\n" + script
+    cmd = [BASH, "-eo", "pipefail", "-c", script]
     return subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
-@pytest.mark.parametrize("year, mode", [(2027, "dry"), (2027, "pilot"), (2028, "audit")])
+@pytest.mark.parametrize("year, mode", [(2027, "dry"), (2027, "pilot"), (2027, "audit"), (2028, "audit")])
 def test_hasdeo_from_2027_stops_before_any_download(tmp_path, year, mode):
     # the condition of the stop in make_release.py statements(), here for every run
     r = settings(tmp_path, year, mode)
     assert r.returncode == 1
-    assert "stop: from 2027 the Hasdeo statements need the validation line" in r.stderr
+    assert "stop: from 2027 the Hasdeo runs wait for the shared layer, which is not built yet" in r.stderr
     assert not (tmp_path / "env").exists()
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_the_scheduled_hasdeo_run_of_2027_stops(tmp_path):
+    r = settings(tmp_path, None, "audit", schedule_year=2027)
+    assert r.returncode == 1
+    assert "stop: from 2027 the Hasdeo runs wait for the shared layer" in r.stderr
+    assert not (tmp_path / "env").exists()
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_a_scheduled_run_takes_the_year_from_the_date(tmp_path):
+    # control for the test above: the stub date is the one used
+    r = settings(tmp_path, None, "audit", schedule_year=2026)
+    assert r.returncode == 0, r.stderr
+    assert "YEAR=2026" in (tmp_path / "env").read_text().splitlines()
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")

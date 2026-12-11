@@ -69,7 +69,7 @@ jobs:
           fi
           # every Hasdeo run from 2027 stops here, before any download (make_release.py checks PASS runs too)
           if [ "$AOI" = hasdeo_large ] && [ "$year" -ge 2027 ]; then
-            echo "stop: from 2027 the Hasdeo statements need the validation line, which is not filled yet" >&2
+            echo "stop: from 2027 the Hasdeo runs wait for the shared layer, which is not built yet" >&2
             exit 1
           fi
           echo "YEAR=$year" >> "$GITHUB_ENV"

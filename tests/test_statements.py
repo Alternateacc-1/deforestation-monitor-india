@@ -90,7 +90,7 @@ def test_singrauli():
     [
         ("hasdeo", "dj2025", "dj2026", [], "models-v2", "no accuracy statements .* hasdeo"),
         ("hasdeo_large", "dj2025", "dj2026", [], "models-v3", "no accuracy statements .* models-v3"),
-        ("hasdeo_large", "dj2026", "dj2027", [], "models-v2", "validation line"),
+        ("hasdeo_large", "dj2026", "dj2027", [], "models-v2", "wait for the shared layer"),
         ("hasdeo_large", "dj2024", "dj2026", [], "models-v2", "seasons between"),
         ("singrauli", "dj2025", "dj2026", [{"season": "dj2024", "tag": "x"}], "models-v2", "seasons between"),
     ],
@@ -101,7 +101,7 @@ def test_no_statement_no_release(aoi, before, after, skipped, release, match):
 
 
 def test_frozen_texts_for_later():
-    # not filled yet; the wording is fixed now (docs/PREREGISTRATION.md)
+    # the wording is fixed (docs/PREREGISTRATION.md); the validation line is filled below, the shared layer comes later
     assert mr.VALIDATION_NOT_DONE == "A planned validation of the Dec 2025-Jan 2026 map was not done: {reason}."
     assert mr.VALIDATION_DONE.startswith("Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map")
     assert mr.VALIDATION_DONE.endswith("against {z} ha mapped. Measured for that map only.")
@@ -127,3 +127,55 @@ def test_commit_from_the_host_when_git_is_missing(monkeypatch):
     assert mr.git_commit() == {"commit": "a" * 40, "dirty": False, "source": "host (no git in the container)"}
     monkeypatch.setenv("DEFMON_GIT_DIRTY", "maybe")
     assert mr.git_commit()["commit"] == "unknown"
+
+
+# the validation line: its numbers come from the scorer's printed output in reference/, never typed here
+SCORE = REPO / "reference" / "hasdeo_large_dj2025_dj2026_9b_draw1_score.txt"
+
+
+def test_the_validation_template_is_the_preregistered_one():
+    prereg = " ".join((REPO / "docs" / "PREREGISTRATION.md").read_text(encoding="utf-8").split())
+    start = prereg.index('"Hasdeo validation of the Dec 2024-Jan 2025')
+    quoted = prereg[start + 1 : prereg.index('"', start + 1)]
+    assert quoted == mr.VALIDATION_DONE
+
+
+def test_the_pinned_hash_is_the_published_one():
+    sums = (REPO / "reference" / "SHA256SUMS").read_text().splitlines()
+    assert f"{mr.VALIDATION_SCORE_SHA256} *{SCORE.name}" in sums
+    assert mr.VALIDATION_SCORE == SCORE
+
+
+def test_the_validation_line_quotes_the_score_file():
+    lines = SCORE.read_bytes().decode("ascii").split("\r\n")
+    ua = lines[lines.index("2) User's accuracy of the U-Net change map (1a + 1b)") + 1].strip()
+    area = next(line.strip() for line in lines if line.startswith("   estimated loss "))
+    # "93.5% (95% CI ...)" and "estimated loss ... ha mapped" as printed, put into the pre-registered sentence
+    expected = (
+        "Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map (models-v2, 1-year interval, 80 stratified"
+        f" points, one labeller, blind to the map): user's accuracy {ua}; {area}. Measured for that map only."
+    )
+    assert mr.validation_line() == expected
+
+
+@pytest.mark.parametrize("change", ["one byte", "line ends"])
+def test_a_changed_score_file_stops(tmp_path, monkeypatch, change):
+    data = SCORE.read_bytes()
+    data = data.replace(b"93.5%", b"93.6%") if change == "one byte" else data.replace(b"\r\n", b"\n")
+    copy = tmp_path / SCORE.name
+    copy.write_bytes(data)
+    monkeypatch.setattr(mr, "VALIDATION_SCORE", copy)
+    with pytest.raises(SystemExit, match="is not the scored file"):
+        mr.validation_line()
+
+
+def test_the_validation_line_follows_the_phase1_check_from_2027():
+    assert mr.hasdeo_change(1, "dj2026") == [PILOT_CHANGE]
+    change = mr.hasdeo_change(1, "dj2027")
+    assert change == [PILOT_CHANGE, mr.validation_line()]
+
+
+def test_2026_and_singrauli_do_not_read_the_score_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(mr, "VALIDATION_SCORE", tmp_path / "missing.txt")
+    assert mr.statements("hasdeo_large", "dj2025", "dj2026", [], "models-v2")[1] == [PILOT_CHANGE, PILOT_TRAINING]
+    assert mr.statements("singrauli", "dj2025", "dj2026", [], "models-v2")[1][0] == SINGRAULI_CHANGE

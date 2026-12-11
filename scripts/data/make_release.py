@@ -20,10 +20,12 @@ is printed.
 """
 
 import datetime as dt
+import hashlib
 import importlib.metadata
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -83,13 +85,20 @@ INSUFFICIENT = (
     " (gate.json lists the checks). The next yearly run uses the last published composite as its before"
     " composite, so its interval is longer than one year."
 )
-# Not filled yet: the validation line comes with the scoring of the Hasdeo validation, the shared-layer statement
-# with the shared layer. A Hasdeo run from 2027 on stops until the validation line is filled (see statements()).
+# The validation line is filled from the scorer's printed output (validation_line()). The shared-layer statement
+# comes with the shared layer; until then a Hasdeo run from 2027 on stops (see statements()).
 VALIDATION_DONE = (
     "Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map (models-v2, 1-year interval, 80 stratified"
     " points, one labeller, blind to the map): user's accuracy {x}% (95% CI {a}-{b}); estimated loss {y} ha (95% CI"
     " {c}-{d}) against {z} ha mapped. Measured for that map only."
 )
+# the scorer's printed output of the Hasdeo validation (scored once), kept byte-exact; a changed file stops the run
+VALIDATION_SCORE = REPO / "reference" / "hasdeo_large_dj2025_dj2026_9b_draw1_score.txt"
+VALIDATION_SCORE_SHA256 = "92c8054223e4d5bd00f36f5a9ec78906470208c647b0cd726616bf699cae70e2"
+# the two lines the validation line takes its numbers from
+UA_HEADER = "2) User's accuracy of the U-Net change map (1a + 1b)"
+UA_LINE = r"   ([0-9.]+)% \(95% CI ([0-9.]+)-([0-9.]+)\)"
+AREA_LINE = r"   estimated loss ([0-9.]+) ha \(95% CI ([0-9.]+)-([0-9.]+)\) against ([0-9.]+) ha mapped"
 VALIDATION_NOT_DONE = "A planned validation of the Dec 2025-Jan 2026 map was not done: {reason}."
 SHARED_LAYER = (
     "Shown because a test pre-registered on 2026-12-10 supported it: on the Hasdeo Dec 2024-Jan 2025 -> Dec"
@@ -313,6 +322,30 @@ def season_label(season):
     return f"{MONTHS[start.month - 1]} {start.year}-{MONTHS[end.month - 1]} {end.year}"
 
 
+def validation_line():
+    """The pre-registered validation line, with the numbers exactly as the scorer printed them."""
+    data = VALIDATION_SCORE.read_bytes()
+    if hashlib.sha256(data).hexdigest() != VALIDATION_SCORE_SHA256:
+        raise SystemExit(f"stop: {VALIDATION_SCORE.name} is not the scored file")
+    lines = data.decode("ascii").splitlines()
+    ua = re.fullmatch(UA_LINE, lines[lines.index(UA_HEADER) + 1])  # the line under its header
+    area = [re.fullmatch(AREA_LINE, line) for line in lines]
+    area = [m for m in area if m]
+    if ua is None or len(area) != 1:
+        raise SystemExit(f"stop: {VALIDATION_SCORE.name} does not have the expected accuracy and area lines")
+    x, a, b = ua.groups()
+    y, c, d, z = area[0].groups()
+    return VALIDATION_DONE.format(x=x, a=a, b=b, y=y, c=c, d=d, z=z)
+
+
+def hasdeo_change(interval, after):
+    """The Phase-1 check, then the validation line for every Hasdeo map from Dec 2026-Jan 2027 on."""
+    lines = [HASDEO_CHANGE.format(n=interval)]
+    if seasons.year(after) >= 2027:
+        lines.append(validation_line())
+    return lines
+
+
 def statements(aoi, before, after, skipped, models_release):
     """(first line, change-layer statements, forest-layer statement) for this region and season pair."""
     interval = seasons.year(after) - seasons.year(before)
@@ -334,14 +367,14 @@ def statements(aoi, before, after, skipped, models_release):
         longer = [LONGER_INTERVAL.format(**fields)]
     if aoi == "hasdeo_large":
         if seasons.year(after) >= 2027:
-            raise SystemExit("stop: from 2027 the Hasdeo statements need the validation line, which is not filled yet")
+            raise SystemExit("stop: from 2027 the Hasdeo runs wait for the shared layer, which is not built yet")
         trained = TRAINING_SEASONS[models_release]
         was = {s: "was" if s in trained else "was not" for s in [before, after]}
         training = HASDEO_TRAINING.format(
             before=season_label(before), before_was=was[before], after=season_label(after), after_was=was[after]
         )
         first = f"{interval}-year interval, accuracy not measured."
-        return first, [HASDEO_CHANGE.format(n=interval), training, *longer], HASDEO_FOREST
+        return first, [*hasdeo_change(interval, after), training, *longer], HASDEO_FOREST
     if aoi == "singrauli":
         first = f"{interval}-year interval, not validated."
         return first, [SINGRAULI_CHANGE, SINGRAULI_TRAINING, *longer], SINGRAULI_FOREST
