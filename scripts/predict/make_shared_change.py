@@ -3,13 +3,13 @@
 Usage: python scripts/predict/make_shared_change.py <aoi> <before> <after>      (season keys, e.g. dj2026 dj2027)
 Made only for the runs defmon.annual.shared_layer() names (Hasdeo, after season Dec 2026-Jan 2027 or later); for any
 other run it says so and writes nothing.
-First the released LightGBM model (hash-checked) predicts the parity fixture windows, and the run stops unless every
-pixel is within 1e-6 of the released values (docs/PREREGISTRATION.md). Then it predicts both composites and makes a
-LightGBM 1 ha change map with the U-Net map's rule and valid mask. The shared map is 1 where both maps are 1, 0 where
-the pixel is valid and not both, 255 where a composite has no valid data; it is not filtered again, so pieces below
-1 ha can stay. Writes <aoi>_<before>_<after>_shared_change.tif (released), ..._lgbm_change.tif (stays in the work
-folder, never released) and shared.json (pixels and ha). The LightGBM scores are never written. The log shows file
-names and sha256 only.
+First the released LightGBM model (hash-checked) predicts the parity fixture windows, in every run, and the run stops
+unless every pixel is within 1e-6 of the released values (docs/PREREGISTRATION.md). Then it predicts both composites
+and makes a LightGBM 1 ha change map with the U-Net map's rule and valid mask. The shared map is 1 where both maps
+are 1, 0 where the pixel is valid and not both, 255 where a composite has no valid data; it is not filtered again, so
+pieces below 1 ha can stay. Writes <aoi>_<before>_<after>_shared_change.tif (released), ..._lgbm_change.tif (stays
+in the work folder, never released) and shared.json (pixels and ha). The LightGBM scores are never written. The log
+shows file names and sha256 only.
 """
 
 import json
@@ -69,12 +69,12 @@ def main(aoi, before, after):
         "parity_max_abs": MAX_ABS_LGBM,
         "lightgbm": lightgbm.__version__,
     }
+    check_lgbm_parity(model["path"], model_dir / FIXTURES)  # in every run, also when the maps are up to date
     record = folder / "shared_stage.json"
     if annual.up_to_date(record, inputs, params):
         print(f"shared layer {prefix}: up to date, skipped")
         return
 
-    check_lgbm_parity(model["path"], model_dir / FIXTURES)
     valid = np.ones((1,), bool)
     probs = {}
     for s in [before, after]:  # one season at a time, to keep memory low

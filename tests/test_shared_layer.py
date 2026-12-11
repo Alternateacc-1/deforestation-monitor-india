@@ -193,6 +193,16 @@ def test_lightgbm_must_match_the_parity_fixtures(shared_work, tmp_path, shift):
     assert not (shared_work / "shared_stage.json").exists()
 
 
+def test_lightgbm_parity_is_checked_also_when_up_to_date(shared_work, monkeypatch):
+    load_script("scripts/predict/make_yearly_change.py").main(AOI, BEFORE, AFTER)
+    load_script("scripts/predict/make_shared_change.py").main(AOI, BEFORE, AFTER)
+    # same files, but LightGBM now gives other values (as another build could): the record alone would skip the stage
+    real = P.lgbm_prob
+    monkeypatch.setattr(P, "lgbm_prob", lambda bands, path: real(bands, path) + np.float32(2e-6))
+    with pytest.raises(SystemExit, match="parity fixtures"):
+        load_script("scripts/predict/make_shared_change.py").main(AOI, BEFORE, AFTER)
+
+
 def test_the_no_data_areas_must_agree(shared_work):
     load_script("scripts/predict/make_yearly_change.py").main(AOI, BEFORE, AFTER)
     path = shared_work / f"{PREFIX}_change.tif"
