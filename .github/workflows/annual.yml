@@ -67,10 +67,11 @@ jobs:
             echo "stop: pilot and audit runs only from main" >&2
             exit 1
           fi
-          # Hasdeo pilot and audit runs from 2027 stop here, before any download, until a dry run of the shared layer
-          # has passed on the runner (dry runs use synthetic inputs and go on)
-          if [ "$AOI" = hasdeo_large ] && [ "$year" -ge 2027 ] && [ "$MODE" != dry ]; then
-            echo "stop: from 2027 the Hasdeo pilot and audit runs wait for a dry run of the shared layer" >&2
+          # Hasdeo pilot and audit runs from 2028 stop here, before any download, until the lines of the 2027 re-test
+          # are written (dry runs use synthetic inputs and go on; make_release.py stops every Hasdeo release from
+          # 2028 too)
+          if [ "$AOI" = hasdeo_large ] && [ "$year" -ge 2028 ] && [ "$MODE" != dry ]; then
+            echo "stop: from 2028 the Hasdeo pilot and audit runs wait for the 2027 re-test lines" >&2
             exit 1
           fi
           echo "YEAR=$year" >> "$GITHUB_ENV"

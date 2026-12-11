@@ -96,13 +96,22 @@ def settings(tmp_path, year, mode, schedule_year=None):
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
-@pytest.mark.parametrize("year, mode", [(2027, "pilot"), (2027, "audit"), (2028, "pilot"), (2028, "audit")])
-def test_hasdeo_from_2027_stops_before_any_download(tmp_path, year, mode):
-    # pilot and audit runs wait until a dry run of the shared layer has passed on the runner
+@pytest.mark.parametrize("year, mode", [(2028, "pilot"), (2028, "audit"), (2029, "audit")])
+def test_hasdeo_from_2028_stops_before_any_download(tmp_path, year, mode):
+    # pilot and audit runs wait until the lines of the 2027 re-test are written
     r = settings(tmp_path, year, mode)
     assert r.returncode == 1
-    assert "stop: from 2027 the Hasdeo pilot and audit runs wait for a dry run of the shared layer" in r.stderr
+    assert "stop: from 2028 the Hasdeo pilot and audit runs wait for the 2027 re-test lines" in r.stderr
     assert not (tmp_path / "env").exists()
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+@pytest.mark.parametrize("mode", ["pilot", "audit"])
+def test_a_hasdeo_run_of_2027_passes_the_settings(tmp_path, mode):
+    # the shared layer passed a dry run on the runner, so the 2027 runs are no longer refused
+    r = settings(tmp_path, 2027, mode)
+    assert r.returncode == 0, r.stderr
+    assert "YEAR=2027" in (tmp_path / "env").read_text().splitlines()
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
@@ -115,10 +124,17 @@ def test_a_hasdeo_dry_run_from_2027_passes_the_settings(tmp_path, year):
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
-def test_the_scheduled_hasdeo_run_of_2027_stops(tmp_path):
+def test_the_scheduled_hasdeo_run_of_2027_passes_the_settings(tmp_path):
     r = settings(tmp_path, None, "audit", schedule_year=2027)
+    assert r.returncode == 0, r.stderr
+    assert "YEAR=2027" in (tmp_path / "env").read_text().splitlines()
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash found")
+def test_the_scheduled_hasdeo_run_of_2028_stops(tmp_path):
+    r = settings(tmp_path, None, "audit", schedule_year=2028)
     assert r.returncode == 1
-    assert "stop: from 2027 the Hasdeo pilot and audit runs wait for a dry run" in r.stderr
+    assert "stop: from 2028 the Hasdeo pilot and audit runs wait for the 2027 re-test lines" in r.stderr
     assert not (tmp_path / "env").exists()
 
 
