@@ -67,11 +67,6 @@ jobs:
             echo "stop: pilot and audit runs only from main" >&2
             exit 1
           fi
-          # audit-2026-hasdeo is made only after the validation labels are committed (pre-registered)
-          if [ "$MODE" = audit ] && [ "$AOI" = hasdeo_large ] && [ "$year" = 2026 ]; then
-            echo "stop: audit-2026-hasdeo waits for the committed validation labels" >&2
-            exit 1
-          fi
           # every Hasdeo run from 2027 stops here, before any download (make_release.py checks PASS runs too)
           if [ "$AOI" = hasdeo_large ] && [ "$year" -ge 2027 ]; then
             echo "stop: from 2027 the Hasdeo statements need the validation line, which is not filled yet" >&2

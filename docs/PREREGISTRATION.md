@@ -353,3 +353,10 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
   The least-favourable test result is computed only when the test runs. Producer's accuracy is given only when no
   stratum has fewer than 2 decided points and at least one decided point is loss. Confidence intervals are the
   estimate +- 1.96 standard errors, not clipped; Wilson intervals without continuity correction.
+
+**2026-12-11 - Validation labels committed; the first yearly release is no longer refused**
+- The answers for the 80 validation points (one labeller) were committed before any scoring. The answers file has
+  sha256 48f1e7535e8f0a2c3a760e091c7e89a4d2df2efb01c1a1ea1ee099d79be182ad.
+- As fixed above, one commit lifts the workflow's refusal of `audit-2026-hasdeo`; it changes no map, rule or
+  statement. The pilot release `pilot-2026-hasdeo-48653860770` was published as a pre-release after the labels were
+  committed.

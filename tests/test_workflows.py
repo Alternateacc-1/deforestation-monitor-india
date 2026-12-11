@@ -100,8 +100,10 @@ def test_hasdeo_from_2027_stops_before_any_download(tmp_path, year, mode):
 
 
 @pytest.mark.skipif(BASH is None, reason="no bash found")
-def test_a_2026_dry_run_passes_the_settings(tmp_path):
-    r = settings(tmp_path, 2026, "dry")
+@pytest.mark.parametrize("mode", ["dry", "pilot", "audit"])
+def test_a_2026_run_passes_the_settings(tmp_path, mode):
+    # the validation labels are committed, so audit-2026-hasdeo is no longer refused
+    r = settings(tmp_path, 2026, mode)
     assert r.returncode == 0, r.stderr
     assert "YEAR=2026" in (tmp_path / "env").read_text().splitlines()
 
