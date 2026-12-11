@@ -1,0 +1,56 @@
+{
+ "draw": 1,
+ "release_tag": "pilot-2026-hasdeo-48653860770",
+ "run_id": "48653860770",
+ "pilot_commit": "e5bb96547ee5fc80d875cf4e7bf73069e544b259",
+ "sampler_commit": "2806e33cb15cf8c7798a06fc0f040d4a7def12e6",
+ "sampler_dirty": false,
+ "sha256": {
+  "hasdeo_large_t2_composite.tif": "0538d8a30a07c8d5fd46b69ee8d720c573f9cfeb84cb1778505975015d0d4a50",
+  "hasdeo_large_dj2025_dj2026_change.tif": "c56ff429fda487dacdd5acbca359b388d8fe8e63cf1c47baa7bbfa7e4f443a7b",
+  "hasdeo_large_dj2025_forest_prob.tif": "c783eec999b34f3c331dea06938eff0241a04fd2e4b0bf82b9d2282179f56496",
+  "hasdeo_large_dj2026_forest_prob.tif": "e2c3e9793fb6ae3698d2971c182d62d7bc6650ea4e624b4b04f5c1135d0dd8ae",
+  "hasdeo_large_dj2026_composite.tif": "14ab462880e7ffbfefcd46f2b50182b83094749991da368e74a6de0084e4c063",
+  "hasdeo_large_dj2025_dj2026_lgbm_change.tif": "ee892af78b59fa8dbbbd435f4aebb791d4f7f22c57f47be3f9077cb37fd56d08",
+  "lgbm_all_v2.txt": "59ffde3133e7d040da91488c9be189da0c36b5f72df4bfbcdd1cc94e4b00fb9f"
+ },
+ "lightgbm_version": "4.7.0",
+ "seed": 20261210,
+ "planned": {
+  "1a": 20,
+  "1b": 20,
+  "2": 15,
+  "3": 15,
+  "4": 10
+ },
+ "not_covered_px": 9928,
+ "n_h": {
+  "1a": 20,
+  "1b": 20,
+  "2": 15,
+  "3": 15,
+  "4": 10
+ },
+ "N_h": {
+  "1a": 15113,
+  "1b": 4142,
+  "2": 5129006,
+  "3": 41643,
+  "4": 2730024
+ },
+ "fallbacks": {},
+ "skipped_by_distance": {
+  "1a_100m": 2,
+  "1b_100m": 7,
+  "2": 0,
+  "3": 1,
+  "4": 0
+ },
+ "distance_m": {
+  "1a": 100,
+  "1b": 100,
+  "1a_1b": 30,
+  "other": 100
+ },
+ "pairs_1a_1b_under_100m": 2
+}
