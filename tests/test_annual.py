@@ -185,6 +185,22 @@ def test_a_pair_without_patches_says_so(work):
     assert (work / "release" / "chips.zip").is_file()
 
 
+# the shared U-Net + LightGBM layer is made from Dec 2026-Jan 2027 only (tests/test_shared_layer.py)
+def test_a_run_without_the_layer_writes_nothing(work, capsys):
+    write_probs(work)
+    stage = load_script("scripts/predict/make_shared_change.py")
+    stage.main(AOI, BEFORE, AFTER)
+    assert "shared layer: not made" in capsys.readouterr().out
+    assert not list(work.glob("*shared*")) and not list(work.glob("*lgbm*"))
+
+
+def test_a_run_without_the_layer_refuses_one(work):
+    write_probs(work)
+    (work / "shared_stage.json").write_text("{}")
+    with pytest.raises(SystemExit, match="does not get"):
+        run_stages(work)
+
+
 def grid_of(path):
     with rasterio.open(path) as src:
         return src.crs, src.transform, src.width, src.height

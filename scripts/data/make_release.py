@@ -4,7 +4,8 @@ Usage: python scripts/data/make_release.py <aoi> <before> <after>
 The quality gate's result (gate.json) decides what is released; any status other than PASS or INSUFFICIENT_DATA
 stops the stage.
 PASS: the rasters (all Cloud-Optimized GeoTIFFs: the new composite for next year's run, its valid-observation count,
-both forest probability maps, the 1 ha and 0.5 ha change maps), the patches GeoJSON, the chips (as chips.zip,
+both forest probability maps, the 1 ha and 0.5 ha change maps, and for Hasdeo from Dec 2026-Jan 2027 the shared
+U-Net + LightGBM map), the patches GeoJSON, the chips (as chips.zip,
 because release files cannot sit in folders), the gate and drift reports, a flat static STAC catalog,
 run_manifest.json, summary.md and SHA256SUMS. The STAC catalog is validated with the schema copies inside pystac
 (no download) and every .tif must have the COG layout, else the stage stops.
@@ -85,8 +86,8 @@ INSUFFICIENT = (
     " (gate.json lists the checks). The next yearly run uses the last published composite as its before"
     " composite, so its interval is longer than one year."
 )
-# The validation line is filled from the scorer's printed output (validation_line()). The shared-layer statement
-# comes with the shared layer; until then a Hasdeo run from 2027 on stops (see statements()).
+# The validation line and the shared-layer statement are filled from the scorer's printed output (validation_line(),
+# shared_line()). A Hasdeo run from 2028 on stops until the lines of the 2027 re-test are written (see statements()).
 VALIDATION_DONE = (
     "Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map (models-v2, 1-year interval, 80 stratified"
     " points, one labeller, blind to the map): user's accuracy {x}% (95% CI {a}-{b}); estimated loss {y} ha (95% CI"
@@ -106,6 +107,19 @@ SHARED_LAYER = (
     " ({x}%, 95% Wilson {a}-{b}), against {k'} of {n'} where only the U-Net does (Fisher one-sided p = {p}). Measured"
     " for that map only. The 53.8% above does not describe this layer."
 )
+SHARED_LABEL = "Shared layer (both models): "  # before the statement in the summary and the notes
+SHARED_ROW = "Change shown by both models (U-Net and LightGBM 1 ha maps)"  # summary table
+# the four lines the shared-layer statement takes its numbers from
+VERDICT_LINE = "   verdict: supported"
+BOTH_LINE = (
+    r"   1a: ([0-9]+) of ([0-9]+) decided points loss"
+    r" \(([0-9.]+)%, 95% Wilson ([0-9.]+)-([0-9.]+)\); undecided [0-9]+"
+)
+UNET_ONLY_LINE = (
+    r"   1b: ([0-9]+) of ([0-9]+) decided points loss"
+    r" \([0-9.]+%, 95% Wilson [0-9.]+-[0-9.]+\); undecided [0-9]+"
+)
+FISHER_LINE = r"   difference in loss share \(1a - 1b\): [0-9.]+ points; Fisher one-sided p = ([0-9.]+)"
 # training seasons belong to the models release (model card); a new release brings its own list and statements
 TRAINING_SEASONS = {"models-v2": ["dj2023", "dj2025"]}
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -174,6 +188,12 @@ def write_stac(release, aoi, before, after, files):
         "patches": (files["patches"], pystac.MediaType.GEOJSON, "change patches (EPSG:4326)"),
         "chips": (files["chips"], "application/zip", "before / after image chips per patch (PNG)"),
     }
+    if "shared" in files:
+        title = (
+            "canopy change where the U-Net and LightGBM 1 ha change maps both show change"
+            " (1 both, 0 not both, 255 no data)"
+        )
+        change_assets["shared_change"] = (files["shared"], cog, title)
     cat.add_item(stac_item(f"{aoi}_{before}_{after}_change", [before, after], change_assets, files["change"]))
     cat.normalize_hrefs(str(release), strategy=TemplateLayoutStrategy(item_template="${id}.json"))
     cat.save(catalog_type=pystac.CatalogType.SELF_CONTAINED)
@@ -308,7 +328,8 @@ def git_commit():
 
 def versions():
     out = {"python": sys.version.split()[0], "gdal": rasterio.__gdal_version__}
-    for name in ["numpy", "scipy", "torch", "rasterio", "pystac", "odc-stac", "segmentation-models-pytorch"]:
+    packages = ["numpy", "scipy", "torch", "lightgbm", "rasterio", "pystac", "odc-stac", "segmentation-models-pytorch"]
+    for name in packages:
         try:
             out[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
@@ -322,12 +343,37 @@ def season_label(season):
     return f"{MONTHS[start.month - 1]} {start.year}-{MONTHS[end.month - 1]} {end.year}"
 
 
-def validation_line():
-    """The pre-registered validation line, with the numbers exactly as the scorer printed them."""
+def score_lines():
+    """Lines of the scorer's printed output, after checking it is the scored file."""
     data = VALIDATION_SCORE.read_bytes()
     if hashlib.sha256(data).hexdigest() != VALIDATION_SCORE_SHA256:
         raise SystemExit(f"stop: {VALIDATION_SCORE.name} is not the scored file")
-    lines = data.decode("ascii").splitlines()
+    return data.decode("ascii").splitlines()
+
+
+def one_line(pattern, lines):
+    """The match of the one line that fully matches `pattern`; stops if there is none or more than one."""
+    found = [m for m in (re.fullmatch(pattern, line) for line in lines) if m]
+    if len(found) != 1:
+        raise SystemExit(f"stop: {VALIDATION_SCORE.name} does not have exactly one line like {pattern!r}")
+    return found[0]
+
+
+def shared_line():
+    """The pre-registered shared-layer statement, with the numbers exactly as the scorer printed them."""
+    lines = score_lines()
+    if lines.count(VERDICT_LINE) != 1:  # the layer is shown only after a "supported" result
+        raise SystemExit(f"stop: {VALIDATION_SCORE.name} does not say {VERDICT_LINE.strip()!r}")
+    k, n, x, a, b = one_line(BOTH_LINE, lines).groups()
+    k2, n2 = one_line(UNET_ONLY_LINE, lines).groups()
+    p = one_line(FISHER_LINE, lines)[1]
+    # "k'" and "n'" are field names of the pre-registered text, so the fields are given as a dict
+    return SHARED_LAYER.format_map({"k": k, "n": n, "x": x, "a": a, "b": b, "k'": k2, "n'": n2, "p": p})
+
+
+def validation_line():
+    """The pre-registered validation line, with the numbers exactly as the scorer printed them."""
+    lines = score_lines()
     ua = re.fullmatch(UA_LINE, lines[lines.index(UA_HEADER) + 1])  # the line under its header
     area = [re.fullmatch(AREA_LINE, line) for line in lines]
     area = [m for m in area if m]
@@ -366,8 +412,8 @@ def statements(aoi, before, after, skipped, models_release):
         }
         longer = [LONGER_INTERVAL.format(**fields)]
     if aoi == "hasdeo_large":
-        if seasons.year(after) >= 2027:
-            raise SystemExit("stop: from 2027 the Hasdeo runs wait for the shared layer, which is not built yet")
+        if seasons.year(after) >= 2028:
+            raise SystemExit("stop: from 2028 the Hasdeo runs wait for the 2027 re-test lines (not written yet)")
         trained = TRAINING_SEASONS[models_release]
         was = {s: "was" if s in trained else "was not" for s in [before, after]}
         training = HASDEO_TRAINING.format(
@@ -386,7 +432,8 @@ def notes_text(dry, lines):
     return (f"{DRY_LINE}\n\n" if dry else "") + "\n\n".join([FRAMING, *lines]) + "\n"
 
 
-def summary_text(aoi, before, after, interval, gate, numbers, said, dry):
+def summary_text(aoi, before, after, interval, gate, numbers, said, dry, shared=None):
+    """shared: None, or (area in ha, labelled statement) of the shared layer."""
     first, change_lines, forest_line = said
     rows = [
         ("Region", aoi),
@@ -402,8 +449,11 @@ def summary_text(aoi, before, after, interval, gate, numbers, said, dry):
         ),
         ("Sensitivity map, patches of at least 0.5 ha", f"{numbers['change_05ha']['ha']} ha"),
     ]
+    if shared:
+        rows.insert(5, (SHARED_ROW, f"{shared[0]} ha"))  # after the 1 ha row
     table = "\n".join(f"| {a} | {b} |" for a, b in rows)
     no_patches = f"{NO_PATCHES}\n\n" if numbers["change"]["patches"] == 0 else ""
+    shared_part = f"\n\n{shared[1]}" if shared else ""
     return (
         (f"{DRY_LINE}\n\n" if dry else "")
         + f"# Canopy change {aoi}, {before} to {after}\n\n{FRAMING} {first}\n\n| | |\n|---|---|\n{table}\n\n"
@@ -412,6 +462,7 @@ def summary_text(aoi, before, after, interval, gate, numbers, said, dry):
         + "## Accuracy\n\n"
         + "Change layer: "
         + " ".join(change_lines)
+        + shared_part
         + f"\n\nForest layer: {forest_line}\n"
     )
 
@@ -503,7 +554,10 @@ def main(aoi, before, after):
         print(f"release folder {release} (insufficient data): SHA256SUMS sha256 {sha256(sums)}")
         return
 
-    recorded = check_records(folder, PASS_RECORDS)
+    shared = annual.shared_layer(aoi, after)
+    if not shared and (folder / "shared_stage.json").is_file():
+        raise SystemExit(f"stop: {folder} has a shared layer, which this run does not get")
+    recorded = check_records(folder, PASS_RECORDS + (["shared_stage.json"] if shared else []))
     models = json.loads((folder / "models.json").read_text())
     if (folder / "predict_cuda.json").is_file():
         raise SystemExit(f"stop: {folder} has a GPU prediction; only CPU maps are released")
@@ -511,6 +565,7 @@ def main(aoi, before, after):
         raise SystemExit("stop: the forest maps were not made on the CPU with 4 threads")
     # the statements first, so a region or models release without written statements stops before any copying
     said = statements(aoi, before, after, read_json(folder / "before_choice.json")["skipped"], models["release"])
+    shared_said = SHARED_LABEL + shared_line() if shared else None
     dry = is_dry(folder)
 
     prefix = f"{aoi}_{before}_{after}"
@@ -526,6 +581,8 @@ def main(aoi, before, after):
         "drift": "drift.json",
         "drift_md": "drift.md",
     }
+    if shared:
+        names["shared"] = f"{prefix}_shared_change.tif"  # the LightGBM change map stays in the work folder
     files = {}
     for key, name in names.items():
         if name not in recorded:
@@ -543,11 +600,14 @@ def main(aoi, before, after):
     check_cogs(release)
 
     numbers = read_json(folder / "change.json")
+    shared_numbers = read_json(folder / "shared.json") if shared else None
     interval = seasons.year(after) - seasons.year(before)
+    in_summary = (shared_numbers["ha"], shared_said) if shared else None
     (release / "summary.md").write_text(
-        summary_text(aoi, before, after, interval, gate["status"], numbers, said, dry), encoding="utf-8"
+        summary_text(aoi, before, after, interval, gate["status"], numbers, said, dry, in_summary), encoding="utf-8"
     )
-    (folder / "notes.md").write_text(notes_text(dry, [*said[1], said[2]]), encoding="utf-8")
+    note_lines = [*said[1], shared_said, said[2]] if shared else [*said[1], said[2]]
+    (folder / "notes.md").write_text(notes_text(dry, note_lines), encoding="utf-8")
     data_files = sorted([*files.values(), *stac_files, release / "summary.md"])
     manifest = common_manifest(aoi, before, after, folder, gate, data_files)
     manifest["before"]["source"] = read_json(folder / "before.json")["params"]
@@ -562,6 +622,19 @@ def main(aoi, before, after):
     }
     manifest["change"] = numbers
     manifest["models"] = models
+    if shared:
+        rec = read_json(folder / "shared_stage.json")
+        lgbm_map = f"{prefix}_lgbm_change.tif"
+        manifest["shared_layer"] = {
+            "file": names["shared"],
+            "px": shared_numbers["px"],
+            "ha": shared_numbers["ha"],
+            "lgbm_model": {"lgbm_all_v2.txt": rec["inputs"]["lgbm_all_v2.txt"]},
+            "lightgbm": rec["params"]["lightgbm"],
+            "lgbm_change_map_not_released": {lgbm_map: rec["outputs"][lgbm_map]},
+            "lgbm_parity": shared_numbers["lgbm_parity"],
+            "parity_max_abs": shared_numbers["parity_max_abs"],
+        }
     (release / "run_manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     sums = write_sums(release)
     print(f"release folder {release}: STAC valid, all .tif COG, SHA256SUMS sha256 {sha256(sums)}")

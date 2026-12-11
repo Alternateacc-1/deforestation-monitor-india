@@ -20,6 +20,7 @@ from defmon.predict import sha256
 # the AOI settings and slugs come from the aois.yaml next to the code (DEFMON_ROOT may be a data folder with an
 # older copy)
 AOIS_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "aois.yaml"
+SHARED_FROM = 2027  # first after season (Dec 2026-Jan 2027) with the shared layer, docs/PREREGISTRATION.md 2026-12-12
 
 
 def work_dir(aoi: str, after: str) -> Path:
@@ -28,6 +29,14 @@ def work_dir(aoi: str, after: str) -> Path:
     folder = base / aoi / str(seasons.year(after))
     folder.mkdir(parents=True, exist_ok=True)
     return folder
+
+
+def shared_layer(aoi: str, after: str) -> bool:
+    """True for the runs that make the shared U-Net + LightGBM layer: Hasdeo, after season Dec 2026-Jan 2027 or later.
+
+    A re-run of Dec 2025-Jan 2026 and every Singrauli run never get it.
+    """
+    return aoi == "hasdeo_large" and seasons.year(after) >= SHARED_FROM
 
 
 def load_aoi(name: str) -> dict:

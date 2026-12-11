@@ -81,7 +81,7 @@ def run(tmp_path, items, gate="PASS", aoi="hasdeo_large", dry=None):
 
 START = ["estimate_download.py", "get_before_composite.py choose", "quality_gate.py items"]
 DOWNLOAD = ["get_before_composite.py", "fetch_composite.py", "quality_gate.py"]
-MAPS = ["predict_pair.py", "make_yearly_change.py", "make_patches.py"]
+MAPS = ["predict_pair.py", "make_yearly_change.py", "make_shared_change.py", "make_patches.py"]
 END = ["drift_report.py", "make_release.py"]
 
 pytestmark = pytest.mark.skipif(BASH is None, reason="no bash found")

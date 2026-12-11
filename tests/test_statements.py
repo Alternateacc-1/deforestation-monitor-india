@@ -90,7 +90,7 @@ def test_singrauli():
     [
         ("hasdeo", "dj2025", "dj2026", [], "models-v2", "no accuracy statements .* hasdeo"),
         ("hasdeo_large", "dj2025", "dj2026", [], "models-v3", "no accuracy statements .* models-v3"),
-        ("hasdeo_large", "dj2026", "dj2027", [], "models-v2", "wait for the shared layer"),
+        ("hasdeo_large", "dj2027", "dj2028", [], "models-v2", "wait for the 2027 re-test lines"),
         ("hasdeo_large", "dj2024", "dj2026", [], "models-v2", "seasons between"),
         ("singrauli", "dj2025", "dj2026", [{"season": "dj2024", "tag": "x"}], "models-v2", "seasons between"),
     ],
@@ -101,7 +101,7 @@ def test_no_statement_no_release(aoi, before, after, skipped, release, match):
 
 
 def test_frozen_texts_for_later():
-    # the wording is fixed (docs/PREREGISTRATION.md); the validation line is filled below, the shared layer comes later
+    # the wording is fixed (docs/PREREGISTRATION.md); the validation line and the shared layer are filled below
     assert mr.VALIDATION_NOT_DONE == "A planned validation of the Dec 2025-Jan 2026 map was not done: {reason}."
     assert mr.VALIDATION_DONE.startswith("Hasdeo validation of the Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 map")
     assert mr.VALIDATION_DONE.endswith("against {z} ha mapped. Measured for that map only.")
@@ -179,3 +179,70 @@ def test_2026_and_singrauli_do_not_read_the_score_file(tmp_path, monkeypatch):
     monkeypatch.setattr(mr, "VALIDATION_SCORE", tmp_path / "missing.txt")
     assert mr.statements("hasdeo_large", "dj2025", "dj2026", [], "models-v2")[1] == [PILOT_CHANGE, PILOT_TRAINING]
     assert mr.statements("singrauli", "dj2025", "dj2026", [], "models-v2")[1][0] == SINGRAULI_CHANGE
+
+
+# the shared-layer statement: its numbers come from the same score file, never typed here
+def test_the_shared_template_is_the_preregistered_one():
+    prereg = " ".join((REPO / "docs" / "PREREGISTRATION.md").read_text(encoding="utf-8").split())
+    start = prereg.index('"Shown because a test pre-registered on 2026-12-10')
+    quoted = prereg[start + 1 : prereg.index('"', start + 1)]
+    assert quoted == mr.SHARED_LAYER
+
+
+def test_the_shared_line_quotes_the_score_file():
+    lines = SCORE.read_bytes().decode("ascii").split("\r\n")
+    assert "   verdict: supported" in lines
+    both = next(line.strip() for line in lines if line.startswith("   1a: "))
+    unet_only = next(line.strip() for line in lines if line.startswith("   1b: "))
+    fisher = next(line.strip() for line in lines if line.startswith("   difference in loss share "))
+    # "1a: 19 of 19 decided points loss (100.0%, 95% Wilson 83.2-100.0); undecided 1" as printed, split by hand
+    k, n = both.split(": ")[1].split(" decided")[0].split(" of ")
+    x, wilson = both.split("(")[1].split(")")[0].split("%, 95% Wilson ")
+    a, b = wilson.split("-")
+    k2, n2 = unet_only.split(": ")[1].split(" decided")[0].split(" of ")
+    p = fisher.split("Fisher one-sided p = ")[1]
+    expected = (
+        "Shown because a test pre-registered on 2026-12-10 supported it: on the Hasdeo Dec 2024-Jan 2025 -> Dec"
+        f" 2025-Jan 2026 map of models-v2 (one labeller), {k} of {n} decided points where both models map change were"
+        f" loss ({x}%, 95% Wilson {a}-{b}), against {k2} of {n2} where only the U-Net does (Fisher one-sided p = {p})."
+        " Measured for that map only. The 53.8% above does not describe this layer."
+    )
+    assert mr.shared_line() == expected
+    assert "{" not in expected and "}" not in expected
+    assert (k, n, x, a, b, k2, n2, p) == ("19", "19", "100.0", "83.2", "100.0", "7", "10", "0.0328")
+
+
+@pytest.mark.parametrize(
+    "old, new, match",
+    [
+        (b"   verdict: supported", b"   verdict: does not support", "does not say"),
+        (b"   1b: 7 of 10", b"   1a: 7 of 10", "exactly one line"),  # two 1a lines, no 1b line
+        (b"Fisher one-sided p = 0.0328", b"Fisher one-sided p = n/a", "exactly one line"),
+    ],
+)
+def test_the_shared_line_needs_its_lines(tmp_path, monkeypatch, old, new, match):
+    data = SCORE.read_bytes()
+    assert data.count(old) == 1
+    copy = tmp_path / SCORE.name
+    copy.write_bytes(data.replace(old, new))
+    monkeypatch.setattr(mr, "VALIDATION_SCORE", copy)
+    monkeypatch.setattr(mr, "VALIDATION_SCORE_SHA256", mr.hashlib.sha256(copy.read_bytes()).hexdigest())
+    with pytest.raises(SystemExit, match=match):
+        mr.shared_line()
+
+
+def test_the_shared_line_checks_the_pin(tmp_path, monkeypatch):
+    copy = tmp_path / SCORE.name
+    copy.write_bytes(SCORE.read_bytes().replace(b"p = 0.0328", b"p = 0.0329"))
+    monkeypatch.setattr(mr, "VALIDATION_SCORE", copy)
+    with pytest.raises(SystemExit, match="is not the scored file"):
+        mr.shared_line()
+
+
+def test_2027_has_statements_and_2028_waits():
+    first, change, forest = mr.statements("hasdeo_large", "dj2026", "dj2027", [], "models-v2")
+    assert change[:2] == mr.hasdeo_change(1, "dj2027") and len(change) == 3
+    assert change[2] == (
+        "Training seasons: before (Dec 2025-Jan 2026) was not a training season; after (Dec 2026-Jan 2027) was not."
+    )
+    assert first == "1-year interval, accuracy not measured." and forest == HASDEO_FOREST

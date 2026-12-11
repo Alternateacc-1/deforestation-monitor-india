@@ -101,6 +101,9 @@ case "$STATUS" in
     echo "=== stage 4: change map"
     "$PY" scripts/predict/make_yearly_change.py "$AOI" "$BEFORE" "$AFTER"
 
+    echo "=== stage 4b: shared U-Net + LightGBM layer (Hasdeo from Dec 2026-Jan 2027, else nothing)"
+    "$PY" scripts/predict/make_shared_change.py "$AOI" "$BEFORE" "$AFTER"
+
     echo "=== stage 5: patch polygons and chips"
     "$PY" scripts/predict/make_patches.py "$AOI" "$BEFORE" "$AFTER"
     ;;
