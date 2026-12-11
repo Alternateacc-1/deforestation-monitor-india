@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+Shared U-Net + LightGBM layer for the Hasdeo runs from Dec 2026-Jan 2027.
+
+- New release file `<region>_<before>_<after>_shared_change.tif`: the pixels where the U-Net and LightGBM 1 ha
+  change maps both show change, with its statement in the summary and the notes. The statement's numbers come
+  from the scored validation file in `reference/`; LightGBM is checked against the parity fixtures in every run.
+- Dry runs can start before 1 February. Hasdeo pilot and audit runs from 2027 still wait for a dry run of the
+  shared layer on the runner.
+- Pre-registered re-test of the published Dec 2026-Jan 2027 map; Hasdeo runs from Dec 2027-Jan 2028 wait for its
+  lines.
+
 ## 2026-12-12
 
 First yearly release and the Hasdeo validation.

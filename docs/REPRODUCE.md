@@ -60,7 +60,7 @@ docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
 ```
 
 The release folder is `../work/hasdeo_large/<year>/release/`. The season of a year can only be run from 1 February of
-that year.
+that year; a dry run (`--env DRY_RUN=1`, synthetic inputs) can be run before.
 
 Limits:
 
@@ -68,7 +68,8 @@ Limits:
   release, the after composite can differ. The before composite is taken from the earlier release and checked by its
   sha256.
 - The files are not expected to be equal byte for byte: compare the maps within the CPU parity tolerances in
-  `docs/PREREGISTRATION.md`.
+  `docs/PREREGISTRATION.md`. The shared layer (Hasdeo from Dec 2026-Jan 2027) also depends on LightGBM, so its
+  map is compared within the LightGBM tolerance as well.
 
 ## Run a year on Windows without Docker
 

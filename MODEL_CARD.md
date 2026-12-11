@@ -41,7 +41,9 @@ recomputed), `train_stats_v2.json` by `scripts/train/make_train_stats.py` and th
 | NDVI threshold | forest where NDVI > 0.43; threshold picked from -0.2 to 1.0 in steps of 0.005 by mean IoU on the training pixels | `scripts/train/fit_deployed_baselines.py`, `model_stats_v2.json` |
 
 The U-Net is the main model. LightGBM and the NDVI threshold are baselines, kept so that every map can be compared
-with a simpler method.
+with a simpler method. In the yearly Hasdeo runs from Dec 2026-Jan 2027 on, LightGBM has one more use only: the
+shared layer, the pixels where the U-Net and the LightGBM 1 ha change maps both show change
+(`scripts/predict/make_shared_change.py`). The LightGBM change map and its scores are not released.
 
 ## Training data
 
@@ -120,6 +122,11 @@ is unknown until new points are labelled (one season pair so far, see Limits).
   map of Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 (the same file as in release `audit-2026-hasdeo`), on stratified
   reference points (`reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt`). One labeller, who knew the hypothesis
   being tested; the before season was a training season, so that map is in-sample. Other yearly maps: not measured.
+- The shared layer is shown because a pre-registered test on that same map supported it: 19 of 19 decided points
+  where both models map change were loss, against 7 of 10 where only the U-Net does (Fisher one-sided p = 0.0328).
+  10 of the 20 points where only the U-Net maps change were undecided; counting the undecided points against the
+  test, the one-sided p is 0.3025. A re-test on the published Dec 2026-Jan 2027 map is pre-registered
+  (`docs/PREREGISTRATION.md`).
 
 ## Licence
 
