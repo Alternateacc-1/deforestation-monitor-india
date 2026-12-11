@@ -75,14 +75,15 @@ For context, models trained with the same recipes but without the scored area (o
 | Hasdeo canopy change 2022-23 to 2024-25, U-Net 1 ha change map (rule in `docs/PREREGISTRATION.md`) | forest-loss area 127.3 ha (95% CI 81.1-173.5) vs 236.5 ha mapped; user's accuracy of mapped change 53.8% (14 / 26, 95% CI 34.3-73.4) | `scripts/evaluate/score_change_points.py` | `hasdeo_large_change_refpoints_key.csv`, `hasdeo_large_change_refpoints_strata.json`, `hasdeo_large_change_refpoints_to_label_labelled.csv` |
 
 The gap between the first two U-Net rows is the main caveat: high agreement with the automatic labels does not
-carry over to human reference points. The change row is the only measured accuracy of the change rule the yearly
-layer uses, and it was measured with out-of-fold models, not these files: only about half of the decided points in
-mapped change were forest loss, and the mapped area was larger than the estimated loss area.
+carry over to human reference points. The change row is the Phase 1 accuracy of the change rule the yearly layer
+uses, measured with out-of-fold models, not these files (one yearly map made with these files has been measured
+since, see Limits): only about half of the decided points in mapped change were forest loss, and the mapped area
+was larger than the estimated loss area.
 
 **Hasdeo is in-sample.** The released models were trained on automatic labels covering all of Hasdeo, including
-the places of every Hasdeo reference point. So no Hasdeo accuracy of these files is reported: one measured on the
-Phase 1 Hasdeo points would be in-sample. Hasdeo maps from new seasons are out-of-sample in time only, and their
-accuracy is unknown until new points are labelled.
+the places of every Hasdeo reference point. So no accuracy of these files on the Phase 1 Hasdeo points is
+reported: it would be in-sample. Hasdeo maps from new seasons are out-of-sample in time only, and their accuracy
+is unknown until new points are labelled (one season pair so far, see Limits).
 
 ## Software
 
@@ -115,7 +116,10 @@ accuracy is unknown until new points are labelled.
 - The automatic labels skip every pixel where the two label sources are not confident, so mixed and edge pixels
   were never seen in training.
 - Singrauli accuracy is measured for one season (2024-25) only.
-- The accuracy of yearly change maps made with these files is not measured yet.
+- The accuracy of yearly change maps made with these files is measured for one map only: the Hasdeo U-Net 1 ha change
+  map of Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 (the same file as in release `audit-2026-hasdeo`), on stratified
+  reference points (`reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt`). One labeller, who knew the hypothesis
+  being tested; the before season was a training season, so that map is in-sample. Other yearly maps: not measured.
 
 ## Licence
 

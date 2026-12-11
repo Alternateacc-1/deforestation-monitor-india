@@ -10,6 +10,8 @@ First yearly release and the Hasdeo validation.
   (Dec 2024-Jan 2025 -> Dec 2025-Jan 2026) with its audit issue.
 - Hasdeo validation of that change map (80 points, one labeller, pre-registered, scored once): files in `reference/`,
   result in issue #1.
+- The yearly Hasdeo statements get the validation line from the first run of Dec 2026-Jan 2027 on (those runs wait for
+  the shared layer); the model card names the one measured map.
 
 ## 0.1.0 - 2026-12-09
 
