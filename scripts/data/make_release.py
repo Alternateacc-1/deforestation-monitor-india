@@ -412,8 +412,7 @@ def statements(aoi, before, after, skipped, models_release):
         }
         longer = [LONGER_INTERVAL.format(**fields)]
     if aoi == "hasdeo_large":
-        if seasons.year(after) >= 2028:
-            raise SystemExit("stop: from 2028 the Hasdeo runs wait for the 2027 re-test lines (not written yet)")
+        check_not_waiting(aoi, after)
         trained = TRAINING_SEASONS[models_release]
         was = {s: "was" if s in trained else "was not" for s in [before, after]}
         training = HASDEO_TRAINING.format(
@@ -425,6 +424,12 @@ def statements(aoi, before, after, skipped, models_release):
         first = f"{interval}-year interval, not validated."
         return first, [SINGRAULI_CHANGE, SINGRAULI_TRAINING, *longer], SINGRAULI_FOREST
     raise SystemExit(f"stop: no accuracy statements are written down for {aoi}")
+
+
+def check_not_waiting(aoi, after):
+    """Stop a Hasdeo run from Dec 2027-Jan 2028 on, with or without maps: the 2027 re-test lines are not written yet."""
+    if aoi == "hasdeo_large" and seasons.year(after) >= 2028:
+        raise SystemExit("stop: from 2028 the Hasdeo runs wait for the 2027 re-test lines (not written yet)")
 
 
 def notes_text(dry, lines):
@@ -544,6 +549,10 @@ def release_insufficient(aoi, before, after, folder, release, gate):
 def main(aoi, before, after):
     folder = annual.work_dir(aoi, after)
     annual.check_pair(folder, aoi, before, after)
+    check_not_waiting(aoi, after)  # before the gate, so an INSUFFICIENT_DATA run stops too
+    shared = annual.shared_layer(aoi, after)
+    if not shared and (folder / "shared_stage.json").is_file():
+        raise SystemExit(f"stop: {folder} has a shared layer, which this run does not get")
     gate = read_gate(folder, aoi, before, after)
     release = folder / "release"
     if release.exists():  # always rebuilt from the work folder, so nothing old is left in it
@@ -554,9 +563,6 @@ def main(aoi, before, after):
         print(f"release folder {release} (insufficient data): SHA256SUMS sha256 {sha256(sums)}")
         return
 
-    shared = annual.shared_layer(aoi, after)
-    if not shared and (folder / "shared_stage.json").is_file():
-        raise SystemExit(f"stop: {folder} has a shared layer, which this run does not get")
     recorded = check_records(folder, PASS_RECORDS + (["shared_stage.json"] if shared else []))
     models = json.loads((folder / "models.json").read_text())
     if (folder / "predict_cuda.json").is_file():

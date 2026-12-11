@@ -246,3 +246,10 @@ def test_2027_has_statements_and_2028_waits():
         "Training seasons: before (Dec 2025-Jan 2026) was not a training season; after (Dec 2026-Jan 2027) was not."
     )
     assert first == "1-year interval, accuracy not measured." and forest == HASDEO_FOREST
+
+
+def test_a_2028_hasdeo_release_stops_before_the_gate(tmp_path, monkeypatch):
+    # an empty work folder: the stop comes before gate.json is read, so an INSUFFICIENT_DATA run stops too
+    monkeypatch.setenv("WORK_DIR", str(tmp_path))
+    with pytest.raises(SystemExit, match="wait for the 2027 re-test lines"):
+        mr.main("hasdeo_large", "dj2027", "dj2028")
