@@ -360,3 +360,16 @@ Hasdeo validation of the first yearly map (Dec 2024 - Jan 2025 -> Dec 2025 - Jan
 - As fixed above, one commit lifts the workflow's refusal of `audit-2026-hasdeo`; it changes no map, rule or
   statement. The pilot release `pilot-2026-hasdeo-48653860770` was published as a pre-release after the labels were
   committed.
+
+**2026-12-12 - Use of the validation line (written after the validation was scored)**
+- This block was written after the Hasdeo validation was scored (result: issue #1). It fixes only where the
+  validation line goes and which runs get it; the wording and the numbers are as fixed above and as scored.
+- The line is filled by the release code from `reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt`, the
+  scorer's printed output, kept byte-exact; the code checks the file's sha256, so a changed file stops the run.
+- It goes into the Hasdeo change-layer statements right after the Phase-1 check, before the training-season line, in
+  every Hasdeo run whose after season is Dec 2026-Jan 2027 or later. A re-run of Dec 2025-Jan 2026
+  (`audit-2026-hasdeo-r2`, ...) keeps the statements of `audit-2026-hasdeo`: its after season is Dec 2025-Jan 2026,
+  and its map may not be the measured file. Never for Singrauli.
+- Restated, not new: the result was "supported", so a Hasdeo run for 2027 or later stops until the shared layer is
+  built. If it is not ready by the 10 February run, that run stops with a failure issue, and the 2027 run is started
+  by hand once the layer is in.
