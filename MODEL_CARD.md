@@ -23,7 +23,7 @@ or a lock file. `scripts/predict/predict_map.py` checks the model files and `mod
 The two environment files are records of where the models were trained and where the fixtures were made, not
 install instructions. `requirements-laptop-phase2.lock.txt` differs from the training environment only in torch /
 torchvision and the tooling packages filelock and setuptools, which do not affect model outputs. Linux installs use
-`requirements-linux.lock.txt` (see `setup.sh` and the Docker image).
+`requirements-linux.lock.txt` (see `scripts/setup.sh` and the Docker image).
 
 `model_stats_v2.json` is made by `scripts/train/make_model_stats.py` (numbers copied from the training runs, not
 recomputed), `train_stats_v2.json` by `scripts/train/make_train_stats.py` and the fixtures by

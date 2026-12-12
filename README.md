@@ -151,7 +151,7 @@ points. The implementation was AI-assisted; I reviewed and tested each change.
   against the Phase 1 ones.
 - `configs/` regions and gate thresholds; `reference/` hand labels and score output (`reference/README.md`);
   `models/` sha256 lists of the releases `models-v2` and `composites-v1`.
-- `docker/` the image (`IMAGE` is the digest the runs use); `setup.sh`, `requirements-cpu.txt` and
+- `docker/` the image (`IMAGE` is the digest the runs use); `scripts/setup.sh`, `requirements-cpu.txt` and
   `requirements-linux.lock.txt` the same pins for a Linux virtual environment; `site/` the site page;
   `.github/workflows/` the `annual`, `tests`, `image`, `pages` and `release-check` workflows.
 - `docs/` - `RESULTS.md`, `PREREGISTRATION.md`, `REPRODUCE.md`, `DATASHEET.md` (release `composites-v1`),

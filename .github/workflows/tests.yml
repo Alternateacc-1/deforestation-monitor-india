@@ -54,7 +54,7 @@ jobs:
             "ruff check --no-cache . && ruff format --check --no-cache . && python scripts/check_locks.py"
 
   setup:
-    name: setup.sh on Ubuntu
+    name: scripts/setup.sh on Ubuntu
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -67,8 +67,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run setup.sh
-        run: bash setup.sh
+      - name: Run scripts/setup.sh
+        run: bash scripts/setup.sh
 
       - name: Tests
         run: .venv/bin/python -m pytest -q -p no:cacheprovider

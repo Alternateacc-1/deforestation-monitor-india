@@ -2,8 +2,9 @@
 # Linux virtual environment (.venv) with the same pins as the Docker image: CPU torch plus requirements-cpu.txt
 # (or the Linux lock, once it exists). Same pins, not bit-for-bit the same environment: Python itself and the system
 # libraries come from this machine. Needs Python 3.12 as `python`, libgomp1 (OpenMP, for LightGBM) and libexpat1.
-# Run from the repository root: bash setup.sh
+# Usage: bash scripts/setup.sh (it works from the repository root whatever the current folder)
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
 python -c 'import sys; assert sys.version_info[:2] == (3, 12), "needs Python 3.12, found " + sys.version'
 python -m venv .venv
