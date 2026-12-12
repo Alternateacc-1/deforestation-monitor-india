@@ -6,7 +6,8 @@ Shared U-Net + LightGBM layer for the Hasdeo runs from Dec 2026-Jan 2027.
 
 - New release file `<region>_<before>_<after>_shared_change.tif`: the pixels where the U-Net and LightGBM 1 ha
   change maps both show change, with its statement in the summary and the notes. The statement's numbers come
-  from the scored validation file in `reference/`; LightGBM is checked against the parity fixtures in every run.
+  from the scored validation file in `reference/`; LightGBM is checked against the parity fixtures in every run
+  that makes the layer.
 - Dry runs can start before 1 February. The Hasdeo pilot and audit runs of 2027 are no longer refused, after a dry
   run of the shared layer passed on the runner.
 - Pre-registered re-test of the published Dec 2026-Jan 2027 map; Hasdeo runs from Dec 2027-Jan 2028 wait for its
@@ -21,7 +22,7 @@ First yearly release and the Hasdeo validation.
 - Pilot run `pilot-2026-hasdeo-48653860770` published as a pre-release; first yearly release `audit-2026-hasdeo`
   (Dec 2024-Jan 2025 -> Dec 2025-Jan 2026) with its audit issue.
 - Hasdeo validation of that change map (80 points, one labeller, pre-registered, scored once): files in `reference/`,
-  result in issue #1.
+  result in [issue #1](https://github.com/Alternateacc-1/deforestation-monitor-india/issues/1).
 - The yearly Hasdeo statements get the validation line from the first run of Dec 2026-Jan 2027 on (those runs wait for
   the shared layer); the model card names the one measured map.
 
