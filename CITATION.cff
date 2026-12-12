@@ -10,7 +10,8 @@ license: MIT
 repository-code: "https://github.com/Alternateacc-1/deforestation-monitor-india"
 abstract: >-
   Forest / non-forest maps and canopy-change detection from Sentinel-2 for two coal-belt forests in central India,
-  with stratified reference samples and pre-registered evaluation rules.
+  with stratified reference samples and pre-registered evaluation rules. A yearly run publishes the Hasdeo Arand change
+  map of each Dec-Jan season as a GitHub release, stating which accuracy has been measured.
 keywords:
   - remote sensing
   - Sentinel-2

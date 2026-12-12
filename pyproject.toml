@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "deforestation-monitor-india"
 version = "0.1.0"
-description = "Forest / non-forest maps and canopy-change detection from Sentinel-2 for two coal-belt forests in central India"
+description = "Forest / non-forest maps from Sentinel-2 for two coal-belt forests in central India and yearly canopy-change detection for one of them"
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Tejas Mogare" }]

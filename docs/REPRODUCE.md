@@ -1,4 +1,6 @@
-# Reproducing a yearly release
+# Reproducing the results
+
+The yearly releases first, then Phase 1 (models, maps and scores).
 
 ## Check a release
 
@@ -118,3 +120,63 @@ except the models.
 The `annual` workflow has a mode `dry` for the same run on GitHub. It is built to make a release `dryrun-<run id>`,
 upload every file and the run log, publish it and then delete it with its tag. The site builder skips dry-run and
 pilot releases.
+
+## Phase 1
+
+Imagery comes from the AWS Earth Search STAC API (`sentinel-2-c1-l2a`, no account needed). The Dynamic World export
+needs Google Earth Engine (`earthengine authenticate` and `EE_PROJECT` set to your cloud project id). The Phase 1
+composites are published in the release `composites-v1` (sha256 in `models/composites-v1.sha256`); download them into
+`data/`. To rebuild one instead, run `estimate_download.py` first (metadata only; one hasdeo_large season is about
+0.8-1 GB): `fetch_composite.py` refuses to start without its estimate and stops at 125% of it + 20 MB. Both use
+season keys (`dj2023` = Dec 2022 - Jan 2023 = `t1`, `dj2025` = `t2`) and write into `work/<aoi>/<year>/`; copy the
+result to the Phase 1 name, e.g. `data/hasdeo_large_t1_composite.tif`. Earth Engine and Hansen downloads come
+without published checksums; the md5 of every data file is in `docs/manifest_*.json`, so compare against those.
+
+The exact versions behind the reported numbers (Windows, CUDA 12.8) are the file `phase1-windows-environment.txt` in
+the release `models-v2`, kept unchanged as the Phase 1 record (sha256 in `models/models-v2.sha256`); Linux uses the
+same pins in `requirements-cpu.txt`, except torch 2.15.0 and a few security fixes (listed in `scripts/check_locks.py`,
+which downloads that file and compares). Scripts find the repository root from the current folder (the nearest
+`pyproject.toml`), so run them from inside the repository, or set `DEFMON_ROOT`.
+
+```sh
+# data, per AOI: hasdeo_large (training), singrauli (test) and hasdeo (the 10 km box of the label checks);
+# composites and Dynamic World for both seasons, t1 and t2
+python scripts/data/estimate_download.py hasdeo_large dj2023
+python scripts/data/fetch_composite.py hasdeo_large dj2023   # then copy to data/hasdeo_large_t1_composite.tif
+python scripts/data/fetch_reference.py hasdeo_large
+python scripts/data/export_dynamic_world.py t1 hasdeo_large
+python scripts/data/build_labels.py hasdeo_large
+python scripts/data/build_labels.py hasdeo_large --rule v1   # first-rule labels: hasdeo_large and hasdeo only
+
+# splits, models, baselines (Hasdeo)
+python scripts/train/make_splits.py
+python scripts/train/make_cv_folds.py
+sh scripts/train/train_strip_unets.sh
+python scripts/train/train_unet.py cv0 0        # cv0 .. cv3
+python scripts/train/train_unet.py all 0        # deployed model, seeds 0 1 2
+python scripts/train/fit_ndvi_threshold.py
+python scripts/train/train_lightgbm.py
+python scripts/train/fit_deployed_baselines.py
+python scripts/evaluate/report_strip_cv.py
+python scripts/data/make_manifest.py hasdeo_large   # after training: it also hashes splits and models
+
+# maps
+bash scripts/predict/predict_singrauli_maps.sh
+python scripts/predict/make_change_map.py
+
+# scores (keys and answers from reference/)
+python scripts/evaluate/score_label_check.py            # hand check of the labels, self-agreement
+python scripts/evaluate/score_label_rule_check.py       # check of the stricter label rule
+python scripts/evaluate/score_oof_maps.py
+python scripts/evaluate/score_forest_points.py singrauli reference/singrauli_t2_refpoints_merged.csv
+python scripts/evaluate/score_change_points.py reference/hasdeo_large_change_refpoints_to_label_labelled.csv
+python scripts/evaluate/compare_hansen.py hasdeo_large
+```
+
+The `sample_*.py` scripts draw the reference points and `make_labelling_page.py` builds the labelling page. The
+`docs/manifest_*.json` files record the development commit the data were made at (from the private development
+history, not this repository's); the file hashes in them are what verify the data. Imagery, labels, composites and
+model weights are not in git. The deployed models are the release `models-v2` (`MODEL_CARD.md`) and the Phase 1
+composites the release `composites-v1` (`docs/DATASHEET.md`); their sha256 are in `models/`. `predict_map.py` uses
+the released models from `MODEL_DIR` (default `outputs/models`) and stops if a hash does not match;
+`predict_singrauli_maps.sh` passes `--phase1` to use the models trained by the commands above instead.
