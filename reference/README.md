@@ -1,7 +1,7 @@
 # Reference points (hand labels)
 
 All answers were given by one labeller (the author). For each point the labeller saw Sentinel-2 chips of the season
-and an undated Esri World Imagery view (viewed only, never stored); answers are forest / non-forest / unsure.
+and an undated Esri World Imagery view (viewed only, not redistributed); answers are forest / non-forest / unsure.
 "Unsure" is an answer, not a missing value: estimates use decided points, with bounds that count undecided points
 as all right / all wrong (forest points) or as all loss / all not loss (change points).
 

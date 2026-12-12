@@ -12,11 +12,7 @@ made by this project CC BY 4.0, with the credit lines below.
 | Hansen / UMD Global Forest Change, GFC-2025-v1.13 | comparison layer (loss year, tree cover 2000) | CC BY 4.0 | "Source: Hansen/UMD/Google/USGS/NASA"; cite Hansen et al. 2013, "High-Resolution Global Maps of 21st-Century Forest Cover Change", Science 342: 850-53, data at https://glad.earthengine.app/view/global-forest-change |
 | Global Energy Monitor, Global Coal Mine Tracker | mine coordinates used as place markers in `configs/aois.yaml` | CC BY 4.0 (the tracker data; the GEM wiki has a different, non-commercial licence) | "Global Energy Monitor, Global Coal Mine Tracker" + release used |
 
-Not redistributed:
-- Esri World Imagery tiles were only viewed during labelling (live in the labelling page; a few local review sheets
-  made during development, never committed or shared). They must not appear in the report, the public site or this
-  repo.
-- Google Earth Pro was not used.
+**Viewed only, not redistributed:** Esri World Imagery was viewed in the labelling page to help label reference points. No Esri imagery is included in this repository, its releases or the site.
 
 Credit lines above are copied from the source pages (checked 2026-12-09).
 
