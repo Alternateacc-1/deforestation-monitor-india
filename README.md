@@ -117,6 +117,9 @@ PyTorch (`--index-url https://download.pytorch.org/whl/cu128`); exact versions: 
    `.github/workflows/annual.yml`).
 5. [`reference/`](reference/README.md) - the hand labels and the scored output behind every accuracy.
 
+The public history of this repository starts on 9 Dec 2026. Earlier work is recorded in a private development log;
+the dated rules from it are in `docs/PREREGISTRATION.md`.
+
 ## How I worked
 
 The questions, data choices, evaluation design and every pre-registered rule are mine, and I labelled all reference
