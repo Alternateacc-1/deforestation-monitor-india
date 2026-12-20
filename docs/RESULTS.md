@@ -7,7 +7,7 @@ result: `docs/PREREGISTRATION.md`. Change is reported as "detected canopy change
 
 | what was measured | result | source |
 |---|---|---|
-| U-Net mIoU on held-out automatic labels (block CV, out-of-fold) | 0.9989 | `scripts/evaluate/report_strip_cv.py` (printed; no output file is committed) |
+| U-Net mIoU on held-out automatic labels (block CV, out-of-fold) | 0.9989 | `scripts/evaluate/report_strip_cv.py`; its output [`metrics_strip_cv_v2.csv`](metrics_strip_cv_v2.csv), row unet / cv_all / pooled / all, column `miou` |
 | Overall accuracy vs hand-labelled points, U-Net / LightGBM / NDVI threshold: Hasdeo 2024-25 (out-of-fold), Singrauli 2024-25 (held out) | Hasdeo 77.0 / 79.7 / 79.7% (SE 4.8 each); Singrauli 86.2 / 87.1 / 83.0% (SE 4.1 / 4.0 / 4.7) | `MODEL_CARD.md` |
 | Phase 1 change map, Hasdeo Dec 2022-Jan 2023 -> Dec 2024-Jan 2025 (2-year interval, out-of-fold models) | user's accuracy 53.8% (14 / 26, 95% CI 34.3-73.4); forest-loss area 127.3 ha (95% CI 81.1-173.5) vs 236.5 ha mapped | `MODEL_CARD.md` |
 | First yearly map, Hasdeo Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 (1-year interval, released models) | user's accuracy 93.5% (95% CI 87.1-100.0; undecided = loss 96.8%, = not loss 82.1%); estimated loss 180.1 ha (95% CI 167.7-192.5) against 192.6 ha mapped | [score file](../reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt) |
@@ -47,8 +47,8 @@ reported separately), with standard errors.
 
 | result | number | script | reference file(s) |
 |---|---|---|---|
-| U-Net mIoU, honest strip test, labelled pixels (3 seeds) | 0.9992 +- 0.0002 | `scripts/evaluate/report_strip_cv.py` | none (automatic labels) |
-| U-Net mIoU, block-CV out-of-fold, labelled pixels | 0.9989 | `scripts/evaluate/report_strip_cv.py` | none (automatic labels) |
+| U-Net mIoU, honest strip test, labelled pixels (3 seeds) | 0.9992 +- 0.0002 | `scripts/evaluate/report_strip_cv.py` (printed; mean of 3 seeds, not in the CSV) | none (automatic labels) |
+| U-Net mIoU, block-CV out-of-fold, labelled pixels | 0.9989 | `scripts/evaluate/report_strip_cv.py`; output [`metrics_strip_cv_v2.csv`](metrics_strip_cv_v2.csv), row unet / cv_all / pooled / all, column `miou` (made 8 Dec 2026 by an earlier version of the script under an earlier file name; bytes unchanged) | none (automatic labels) |
 | Hasdeo overall accuracy vs hand check, U-Net / LightGBM / NDVI | 77.0 / 79.7 / 79.7% (SE 4.8 each) | `scripts/evaluate/score_oof_maps.py` | `hasdeo_t2_checkpoints_key.csv`, `hasdeo_t2_checkpoints_labelled.csv` |
 | Singrauli overall accuracy, U-Net / LightGBM / NDVI | 86.2 / 87.1 / 83.0% (SE 4.1 / 4.0 / 4.7) | `scripts/evaluate/score_forest_points.py` | `singrauli_t2_refpoints_key.csv`, `singrauli_t2_refpoints_strata.json`, `singrauli_t2_refpoints_merged.csv` |
 | Hasdeo forest-loss area, Dec 2022-Jan 2023 to Dec 2024-Jan 2025 | 127.3 ha (95% CI 81.1-173.5); the map shows 236.5 ha | `scripts/evaluate/score_change_points.py` | `hasdeo_large_change_refpoints_key.csv`, `hasdeo_large_change_refpoints_strata.json`, `hasdeo_large_change_refpoints_to_label_labelled.csv` |

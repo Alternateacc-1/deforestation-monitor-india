@@ -5,3 +5,5 @@
 reference/** -text
 # release hash lists: keep exact LF bytes so sha256sum -c works on every OS
 models/*.sha256 -text
+# block-CV metrics copied byte for byte from the original output: keep exact bytes
+docs/metrics_strip_cv_v2.csv -text

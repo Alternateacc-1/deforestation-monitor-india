@@ -158,7 +158,8 @@ points. The implementation was AI-assisted; I reviewed and tested each change.
   `requirements-linux.lock.txt` the same pins for a Linux virtual environment; `site/` the site page;
   `.github/workflows/` the `annual`, `tests`, `image`, `pages` and `release-check` workflows.
 - `docs/` - `RESULTS.md`, `PREREGISTRATION.md`, `REPRODUCE.md`, `DATASHEET.md` (release `composites-v1`),
-  `manifest_*.json` (hashes of the Phase 1 data files), `img/` (the figures). Root: `MODEL_CARD.md`,
+  `manifest_*.json` (hashes of the Phase 1 data files), `metrics_strip_cv_v2.csv` (strip and block-CV scores on
+  automatic labels), `img/` (the figures). Root: `MODEL_CARD.md`,
   `CHANGELOG.md`, `CITATION.cff`, `DATA_ATTRIBUTION.md`, `LICENSE`, `LICENSE-outputs.md`.
 
 </details>
