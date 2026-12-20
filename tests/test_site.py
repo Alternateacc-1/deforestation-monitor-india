@@ -243,9 +243,10 @@ def page_text():
     return re.sub(r"<[^>]+>", " ", (SITE / "index.html").read_text(encoding="utf-8"))
 
 
-def test_every_number_on_the_page_is_in_the_results_model_card_or_rules():
+def test_every_number_on_the_page_is_in_the_docs():
     sources = " ".join(
-        (REPO / p).read_text(encoding="utf-8") for p in ["docs/RESULTS.md", "MODEL_CARD.md", "docs/PREREGISTRATION.md"]
+        (REPO / p).read_text(encoding="utf-8")
+        for p in ["docs/RESULTS.md", "MODEL_CARD.md", "docs/PREREGISTRATION.md", "DATA_ATTRIBUTION.md"]
     )
     missing = {n for n in NUMBER.findall(page_text()) if n.rstrip("%") not in sources}
     assert not missing

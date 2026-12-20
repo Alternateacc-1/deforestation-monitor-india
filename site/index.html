@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hasdeo Arand: detected canopy change, checked by hand</title>
+<meta name="theme-color" content="#f3f5f1">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <meta name="description" content="A yearly canopy-change map of Hasdeo Arand from free Sentinel-2 imagery, and 80 places a person checked by hand.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%278%27 height=%2716%27 fill=%27%23b07a12%27/%3E%3Crect x=%278%27 width=%278%27 height=%2716%27 fill=%27%232e5e48%27/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/atkinson-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -74,8 +77,8 @@
         <summary>Where the map's side comes from</summary>
         <p>The groups come from the run the 80 places were drawn from, which made the same change map as the
           release audit-2026-hasdeo. Forest means a forest score above 0.5. Mapped change needs a score of at least
-          0.75 in the first winter, 0.25 or less in the second, and a patch of at least 1 ha. For the "everything
-          else" group the map's answer is "not forest" in the first winter; the second winter is not part of the
+          0.75 in the first winter, 0.25 or less in the second, and a patch of at least 1 ha. For the “everything
+          else” group the map's answer is “not forest” in the first winter; the second winter is not part of the
           group's definition. No model score at a single place is shown on this page.</p>
         <p>Group rules: <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/PREREGISTRATION.md">docs/PREREGISTRATION.md</a>
           (2026-12-11). Places and answers: <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/reference">reference/</a>.</p>
@@ -105,8 +108,8 @@
     <p class="game-progress" id="game-progress"></p>
     <div class="game-body">
       <div class="wipe" id="wipe">
-        <img id="chip-after" alt="" width="64" height="64">
-        <img id="chip-before" alt="" width="64" height="64">
+        <img id="chip-after" alt="" width="64" height="64" loading="lazy">
+        <img id="chip-before" alt="" width="64" height="64" loading="lazy">
         <span class="centre" aria-hidden="true"></span>
         <label class="wipe-control">
           <span>Winter 2024-25 to 2025-26</span>
@@ -206,15 +209,19 @@
 <footer class="footer">
   <div>
     <h2>Yearly releases</h2>
-    <ul id="layers"><li>Loading the list of releases.</li></ul>
+    <ul id="layers"><li>Loading the list of releases…</li></ul>
   </div>
   <div>
     <h2>Credits</h2>
-    <p>Contains modified Copernicus Sentinel data 2022-2026. Dynamic World: "This dataset is produced for the
-      Dynamic World Project by Google in partnership with National Geographic Society and the World Resources
-      Institute." ESA WorldCover: "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)
-      processed by ESA WorldCover consortium". Hansen/UMD Global Forest Change: "Source: Hansen/UMD/Google/USGS/NASA".
-      Global Energy Monitor, Global Coal Mine Tracker. Full list:
+    <p>Contains modified Copernicus Sentinel data 2022-2026.</p>
+    <p>Dynamic World: This dataset is produced for the Dynamic World Project by Google in partnership with National
+      Geographic Society and the World Resources Institute. Contains modified Copernicus Sentinel data [2015-present].
+      Brown et al. 2022, Sci Data 9, 251, doi:10.1038/s41597-022-01307-4.</p>
+    <p>ESA WorldCover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by
+      ESA WorldCover consortium. Zanaga et al. 2022, ESA WorldCover 10 m 2021 v200, doi:10.5281/zenodo.7254221.</p>
+    <p>Hansen/UMD Global Forest Change: Source: Hansen/UMD/Google/USGS/NASA. Hansen et al. 2013, “High-Resolution
+      Global Maps of 21st-Century Forest Cover Change”, Science 342: 850-53.</p>
+    <p>Mine locations: Global Energy Monitor, Global Coal Mine Tracker. Licences and sources:
       <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/DATA_ATTRIBUTION.md">DATA_ATTRIBUTION.md</a>.</p>
     <p>Code MIT; maps, patches and chips CC BY 4.0. Fonts: Source Serif 4 and Atkinson Hyperlegible (SIL Open Font
       License). Map library: MapLibre GL JS (BSD-3-Clause).</p>

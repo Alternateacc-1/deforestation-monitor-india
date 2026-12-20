@@ -209,8 +209,9 @@ function fly() {
   };
   if (reduceMotion.matches) return finish();
   for (const p of state.story.points) state.plateMarks[p.id].hidden = true;
+  const starts = state.story.points.map((p) => state.tallyMarks[p.id].getBoundingClientRect()); // reads, then writes
   const runs = state.story.points.map((p, i) => {
-    const t = state.tallyMarks[p.id].getBoundingClientRect();
+    const t = starts[i];
     const [x, y] = state.project([p.lon, p.lat]);
     const a = [t.left + t.width / 2, t.top + t.height / 2];
     const b = [frame.left + x, frame.top + y];
@@ -286,8 +287,10 @@ async function loadMap() {
     };
     map.on("move", placeMarks);
     placeMarks();
-    $("map").classList.add("ready");
-    $("sketch").classList.add("gone");
+    state.opening.then(() => {
+      $("map").classList.add("ready");
+      $("sketch").classList.add("gone");
+    });
   });
 }
 
@@ -295,11 +298,11 @@ function showPatch(props) {
   const panel = $("patch");
   const n = Number(props.id.split("-").pop());
   panel.hidden = false;
-  panel.innerHTML = `<button class="close" type="button" aria-label="Close">×</button>
+  panel.innerHTML = `<button class="close" type="button" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6"/></svg></button>
     <h3>Patch ${n}: ${props.area_ha} ha</h3>
     <div class="wipe" style="width:100%">
-      <img src="data/story/chips/${props.chip_after}" alt="The patch in Dec 2025-Jan 2026, outlined in yellow">
-      <img id="patch-before" src="data/story/chips/${props.chip_before}" alt="The patch in Dec 2024-Jan 2025, outlined in yellow" style="clip-path: inset(0 calc(100% - var(--cut, 50%)) 0 0)">
+      <img width="64" height="64" src="data/story/chips/${props.chip_after}" alt="The patch in Dec 2025-Jan 2026, outlined in yellow">
+      <img id="patch-before" width="64" height="64" src="data/story/chips/${props.chip_before}" alt="The patch in Dec 2024-Jan 2025, outlined in yellow" style="clip-path: inset(0 calc(100% - var(--cut, 50%)) 0 0)">
       <span class="tag before">2024-25</span><span class="tag after">2025-26</span>
     </div>
     <label class="sr-only" for="patch-range">Show more of the first or second winter</label>
@@ -462,6 +465,10 @@ async function main() {
   state.story = await (await fetch("data/story.json")).json();
   fillText();
   drawSketch();
+  const drawn = document.querySelector("#sketch .patch.draw");
+  state.opening = drawn
+    ? Promise.race([new Promise((ok) => drawn.addEventListener("animationend", ok, { once: true })), new Promise((ok) => setTimeout(ok, 2500))])
+    : Promise.resolve();
   buildTally();
   $("fly").addEventListener("click", fly);
   buildGame();
