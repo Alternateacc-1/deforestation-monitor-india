@@ -233,3 +233,37 @@ def test_the_story_stops_without_its_published_release(answers, tmp_path, kw):
         bs.build_story(tmp_path, [published("audit-2027-hasdeo")])
     with pytest.raises(SystemExit, match="not a published release"):
         bs.build_story(tmp_path, [published("audit-2026-hasdeo", **kw)])
+
+
+SITE = REPO / "site"
+NUMBER = re.compile(r"(?<![\w.-])\d+\.\d+(?![\w.])|\d+(?:\.\d+)?%")
+
+
+def page_text():
+    return re.sub(r"<[^>]+>", " ", (SITE / "index.html").read_text(encoding="utf-8"))
+
+
+def test_every_number_on_the_page_is_in_the_results_model_card_or_rules():
+    sources = " ".join(
+        (REPO / p).read_text(encoding="utf-8") for p in ["docs/RESULTS.md", "MODEL_CARD.md", "docs/PREREGISTRATION.md"]
+    )
+    missing = {n for n in NUMBER.findall(page_text()) if n.rstrip("%") not in sources}
+    assert not missing
+
+
+def test_the_accuracy_dots_are_those_of_the_results():
+    script = (SITE / "app.js").read_text(encoding="utf-8")
+    block = script[script.index("const ACCURACY") : script.index("];", script.index("const ACCURACY"))]
+    rows = re.findall(r'\["([^"]+)", "\w+", ([\d.]+), ([\d.]+)\]', block)
+    assert len(rows) == 6
+    results = (REPO / "docs" / "RESULTS.md").read_text(encoding="utf-8")
+    for _, value, se in rows:
+        assert f"{float(value):.1f}" in results and f"{float(se):.1f}" in results
+
+
+def test_the_site_holds_no_raster_and_no_banned_words():
+    assert not [p for p in SITE.rglob("*") if p.suffix.lower() in {".tif", ".tiff", ".vrt", ".jp2"}]
+    words = ["deployed", "validated", "ground truth", "real-time", "monitoring system", "outperforms ndvi"]
+    for name in ["index.html", "app.js", "style.css"]:
+        text = (SITE / name).read_text(encoding="utf-8").lower()
+        assert not [w for w in words if w in text], name
