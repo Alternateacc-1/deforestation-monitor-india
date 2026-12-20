@@ -9,8 +9,15 @@ plain URL: a PASS run that is not a dry run gives a layer (the patches GeoJSON a
 against the manifest's sha256), an INSUFFICIENT_DATA year is listed with no maps, anything else is left out.
 No raster is ever copied. layers.json lists what was used; the build stops if the folder holds a .tif or is larger
 than 200 MB.
+
+The story sections of the page use one release only, named by its tag (STORY_TAG, never "the latest"):
+data/story.json holds its patches, the mapped area (its STAC item geometry), its change-layer statement (from its
+summary.md), the dates of the releases in STORY_DATES, and the 80 Hasdeo validation points of that map with their
+stratum and answers (reference/, committed files), plus per-stratum counts computed from them; its patch chips go to
+data/story/chips/. Later releases change only layers.json.
 """
 
+import csv
 import hashlib
 import io
 import json
@@ -30,6 +37,10 @@ TAG = re.compile(r"audit-(\d{4})-([a-z][a-z0-9]*)(?:-r([2-9]|[1-9]\d+))?")
 CHIP = re.compile(r"[A-Za-z0-9_.-]+\.png")  # a plain file name, no folder
 MAX_MB = 200
 SITE = Path(__file__).resolve().parents[2] / "site"
+STORY_TAG = "audit-2026-hasdeo"
+STORY_DATES = ["models-v2", "composites-v1", STORY_TAG]  # releases named in the page's yearly-run timeline
+REF = Path(__file__).resolve().parents[2] / "reference" / "hasdeo_large_dj2025_dj2026_9b_draw1"
+ANSWERS = {"forest", "non-forest", "unsure"}
 
 
 def get(url):
@@ -94,6 +105,95 @@ def add_layer(out, year, region, tag):
     return {**entry, "maps": True, "patches": f"data/{tag}/{patches}", "chips": f"data/{tag}/chips/"}
 
 
+def read_csv(path):
+    with open(path, newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def story_points():
+    """The 80 validation points of the story map: position from the key, stratum and answers from the scored file."""
+    key = {r["point_id"]: r for r in read_csv(f"{REF}_key.csv")}
+    points = []
+    for r in read_csv(f"{REF}_scored.csv"):
+        k = key.pop(r["point_id"])
+        if k["stratum"] != r["stratum"] or {r["my_label_t1"], r["my_label_t2"]} - ANSWERS:
+            raise SystemExit(f"stop: point {r['point_id']} differs between the key and the scored file")
+        result = {"1.0": "loss", "0.0": "not loss", "": "undecided"}[r["ref"]]
+        points.append(
+            {
+                "id": int(r["point_id"]),
+                "lat": float(k["lat"]),
+                "lon": float(k["lon"]),
+                "stratum": r["stratum"],
+                "person": [r["my_label_t1"], r["my_label_t2"]],
+                "result": result,
+            }
+        )
+    if key:
+        raise SystemExit("stop: the key has points that are not in the scored file")
+    return points
+
+
+def stratum_counts(points):
+    """Points, decided points, loss and undecided per stratum (decided = loss or not loss)."""
+    counts = {}
+    for p in points:
+        c = counts.setdefault(p["stratum"], {"points": 0, "decided": 0, "loss": 0, "undecided": 0})
+        c["points"] += 1
+        c["decided"] += p["result"] != "undecided"
+        c["loss"] += p["result"] == "loss"
+        c["undecided"] += p["result"] == "undecided"
+    return dict(sorted(counts.items()))
+
+
+def change_statement(summary):
+    """The change-layer statement of a release summary.md (the paragraph that starts "Change layer: ")."""
+    [line] = [x for x in summary.splitlines() if x.startswith("Change layer: ")]
+    return line.removeprefix("Change layer: ")
+
+
+def build_story(out, releases):
+    """data/story.json and data/story/chips/ from the release STORY_TAG and the committed reference files."""
+    by_tag = {r["tag_name"]: r for r in releases}
+    story = by_tag.get(STORY_TAG)
+    if story is None or story["draft"] or story["prerelease"]:
+        raise SystemExit(f"stop: {STORY_TAG} is not a published release")
+    manifest = json.loads(get(f"{DOWNLOAD}/{STORY_TAG}/run_manifest.json"))
+    if manifest.get("dry_run") is not False or manifest.get("gate") != "PASS":
+        raise SystemExit(f"stop: {STORY_TAG} is not a real PASS run")
+    names = manifest["files"]
+    [patches_name] = [n for n in names if n.endswith("_patches.geojson")]
+    seasons = [manifest["before"]["season"], manifest["after"]["season"]]
+    area_name = f"{manifest['aoi']}_{seasons[1]}.json"  # STAC item of the new season: the grid outline
+    patches = json.loads(fetch_checked(STORY_TAG, patches_name, manifest))
+    area = json.loads(fetch_checked(STORY_TAG, area_name, manifest))
+    summary = fetch_checked(STORY_TAG, "summary.md", manifest).decode()
+    chips = out / "data" / "story" / "chips"
+    chips.mkdir(parents=True)
+    with zipfile.ZipFile(io.BytesIO(fetch_checked(STORY_TAG, "chips.zip", manifest))) as z:
+        for name in z.namelist():
+            if not CHIP.fullmatch(name):
+                raise SystemExit(f"stop: {name} in chips.zip of {STORY_TAG} is not a plain PNG name")
+            (chips / name).write_bytes(z.read(name))
+    keep = ("id", "area_ha", "chip_before", "chip_after")
+    points = story_points()
+    data = {
+        "tag": STORY_TAG,
+        "seasons": seasons,
+        "area": area["geometry"],
+        "patches": [
+            {"type": "Feature", "properties": {k: f["properties"][k] for k in keep}, "geometry": f["geometry"]}
+            for f in patches["features"]
+        ],
+        "statement": change_statement(summary),
+        "dates": [{"tag": t, "published": by_tag[t]["published_at"][:10]} for t in STORY_DATES],
+        "strata_pixels": json.loads(Path(f"{REF}_strata.json").read_text())["N_h"],
+        "counts": stratum_counts(points),
+        "points": points,
+    }
+    (out / "data" / "story.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
+
+
 def check_site(out):
     files = [p for p in out.rglob("*") if p.is_file()]
     if any(p.suffix.lower() in (".tif", ".tiff") for p in files):
@@ -105,10 +205,11 @@ def check_site(out):
 def build(out):
     if out.exists():
         shutil.rmtree(out)
-    out.mkdir(parents=True)
-    shutil.copyfile(SITE / "index.html", out / "index.html")
+    shutil.copytree(SITE, out)
+    releases = list_releases()
+    build_story(out, releases)
     layers = []
-    for year, region, tag in select(list_releases()):
+    for year, region, tag in select(releases):
         entry = add_layer(out, year, region, tag)
         if entry:
             layers.append(entry)

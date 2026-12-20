@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -68,6 +69,12 @@ def answers(monkeypatch):
     return urls
 
 
+@pytest.fixture
+def no_story(monkeypatch):
+    """Layer tests: the story release is tested on its own below."""
+    monkeypatch.setattr(bs, "build_story", lambda out, releases: None)
+
+
 def add_release(urls, tag, files, **kw):
     urls[f"{bs.DOWNLOAD}/{tag}/run_manifest.json"] = json.dumps(manifest(files, **kw)).encode()
     for name, data in files:
@@ -82,7 +89,7 @@ def chips_zip(names):
     return buf.getvalue()
 
 
-def test_build_takes_patches_and_chips_only(answers, tmp_path):
+def test_build_takes_patches_and_chips_only(answers, no_story, tmp_path):
     answers[bs.API + "1"] = json.dumps([release("audit-2026-hasdeo"), release("audit-2027-hasdeo")]).encode()
     answers[bs.API + "2"] = b"[]"
     files = [("x_patches.geojson", b"{}"), ("chips.zip", chips_zip(["a_dj2025.png"])), ("x_change.tif", b"tif")]
@@ -97,7 +104,7 @@ def test_build_takes_patches_and_chips_only(answers, tmp_path):
 
 
 @pytest.mark.parametrize("kw", [{"dry_run": True}, {"dry_run": None}, {"gate": "ERROR"}])
-def test_a_release_not_marked_as_a_real_pass_is_left_out(answers, tmp_path, kw):
+def test_a_release_not_marked_as_a_real_pass_is_left_out(answers, no_story, tmp_path, kw):
     answers[bs.API + "1"] = json.dumps([release("audit-2026-hasdeo")]).encode()
     answers[bs.API + "2"] = b"[]"
     add_release(answers, "audit-2026-hasdeo", [("x_patches.geojson", b"{}")], **kw)
@@ -105,7 +112,7 @@ def test_a_release_not_marked_as_a_real_pass_is_left_out(answers, tmp_path, kw):
     assert json.loads((tmp_path / "site" / "layers.json").read_text()) == []
 
 
-def test_a_changed_file_or_a_folder_in_the_zip_stops(answers, tmp_path):
+def test_a_changed_file_or_a_folder_in_the_zip_stops(answers, no_story, tmp_path):
     answers[bs.API + "1"] = json.dumps([release("audit-2026-hasdeo")]).encode()
     answers[bs.API + "2"] = b"[]"
     add_release(answers, "audit-2026-hasdeo", [("x_patches.geojson", b"{}"), ("chips.zip", chips_zip(["../a.png"]))])
@@ -125,3 +132,104 @@ def test_site_checks(tmp_path, monkeypatch):
     monkeypatch.setattr(bs, "MAX_MB", 0.001)
     with pytest.raises(SystemExit, match="larger than"):
         bs.check_site(tmp_path)
+
+
+# The story sections: one release by tag, and the 80 validation points of its map.
+
+SCORE = REPO / "reference" / "hasdeo_large_dj2025_dj2026_9b_draw1_score.txt"
+
+
+def published(tag, date="2026-12-11T18:23:37Z", **kw):
+    return {**release(tag, **kw), "published_at": date}
+
+
+def story_files():
+    summary = b"# x\n\nChange layer: The statement. Mapped areas are not loss estimates.\n\nForest layer: other.\n"
+    patch = {"id": "p1", "area_ha": 1.5, "chip_before": "p1_dj2025.png", "chip_after": "p1_dj2026.png", "x": 9}
+    geom = {"type": "Polygon", "coordinates": [[[82.8, 22.8], [82.81, 22.8], [82.81, 22.81], [82.8, 22.8]]]}
+    patches = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": patch, "geometry": geom}]}
+    return [
+        ("hasdeo_large_dj2025_dj2026_patches.geojson", json.dumps(patches).encode()),
+        ("hasdeo_large_dj2026.json", json.dumps({"geometry": geom}).encode()),
+        ("summary.md", summary),
+        ("chips.zip", chips_zip(["p1_dj2025.png", "p1_dj2026.png"])),
+    ]
+
+
+def add_story(urls, tag="audit-2026-hasdeo", files=None, **kw):
+    urls[f"{bs.DOWNLOAD}/{tag}/run_manifest.json"] = json.dumps(
+        {
+            **manifest(files or story_files(), **kw),
+            "aoi": "hasdeo_large",
+            "before": {"season": "dj2025"},
+            "after": {"season": "dj2026"},
+        }
+    ).encode()
+    for name, data in files or story_files():
+        urls[f"{bs.DOWNLOAD}/{tag}/{name}"] = data
+
+
+def score_file_counts():
+    pattern = r"^\s+(1a|1b|2|3|4)\s+[\d,]+ px\s+n\s+(\d+)\s+decided\s+(\d+)\s+loss\s+(\d+)\s+undecided\s+(\d+)"
+    rows = re.findall(pattern, SCORE.read_text(), flags=re.M)
+    keys = ("points", "decided", "loss", "undecided")
+    return {s: dict(zip(keys, map(int, v))) for s, *v in rows}
+
+
+def test_story_counts_are_those_of_the_score_file():
+    counts = bs.stratum_counts(bs.story_points())
+    assert counts == score_file_counts()
+    assert set(counts) == {"1a", "1b", "2", "3", "4"}
+    # the two counts the page leads with, as the score file prints them
+    text = SCORE.read_text()
+    assert "1a: 19 of 19 decided points loss" in text and "1b: 7 of 10 decided points loss" in text
+    assert (counts["1a"]["loss"], counts["1a"]["decided"], counts["1b"]["loss"], counts["1b"]["decided"]) == (
+        19,
+        19,
+        7,
+        10,
+    )
+
+
+def test_story_points_are_the_80_points_of_the_key():
+    points = bs.story_points()
+    assert sorted(p["id"] for p in points) == list(range(1, 81))
+    assert all(22.6 < p["lat"] < 23.0 and 82.6 < p["lon"] < 83.0 for p in points)
+
+
+def test_the_story_uses_its_release_by_tag_and_a_later_release_changes_nothing(answers, tmp_path):
+    base = [published("models-v2", "2026-12-09T14:34:23Z"), published("composites-v1", "2026-12-09T14:36:06Z")]
+    base.append(published("audit-2026-hasdeo"))
+    add_story(answers)
+    later = [
+        published("audit-2027-hasdeo", "2027-02-10T05:00:00Z"),
+        published("audit-2027-hasdeo-r2", "2027-03-01T00:00:00Z"),
+    ]
+    add_story(answers, "audit-2027-hasdeo")
+    add_story(answers, "audit-2027-hasdeo-r2")
+    out = []
+    for i, releases in enumerate([base, later + base]):
+        (tmp_path / str(i)).mkdir()
+        bs.build_story(tmp_path / str(i), releases)
+        out.append((tmp_path / str(i) / "data" / "story.json").read_bytes())
+    assert out[0] == out[1]
+    story = json.loads(out[0])
+    assert "2027" not in out[0].decode()
+    assert story["tag"] == "audit-2026-hasdeo"
+    assert story["statement"] == "The statement. Mapped areas are not loss estimates."
+    assert story["patches"][0]["properties"] == {
+        "id": "p1",
+        "area_ha": 1.5,
+        "chip_before": "p1_dj2025.png",
+        "chip_after": "p1_dj2026.png",
+    }
+    assert [d["tag"] for d in story["dates"]] == ["models-v2", "composites-v1", "audit-2026-hasdeo"]
+    assert (tmp_path / "0" / "data" / "story" / "chips" / "p1_dj2026.png").is_file()
+
+
+@pytest.mark.parametrize("kw", [{"prerelease": True}, {"draft": True}])
+def test_the_story_stops_without_its_published_release(answers, tmp_path, kw):
+    with pytest.raises(SystemExit, match="not a published release"):
+        bs.build_story(tmp_path, [published("audit-2027-hasdeo")])
+    with pytest.raises(SystemExit, match="not a published release"):
+        bs.build_story(tmp_path, [published("audit-2026-hasdeo", **kw)])
