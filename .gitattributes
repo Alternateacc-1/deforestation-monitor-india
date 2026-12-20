@@ -9,3 +9,6 @@ models/*.sha256 -text
 docs/metrics_strip_cv_v2.csv -text
 # point chips and their sums: exact bytes, so SHA256SUMS stays valid
 site/chips/** -text
+# vendored library files and fonts: exact bytes, so their SHA256SUMS stays valid
+site/vendor/** -text
+site/fonts/** -text
