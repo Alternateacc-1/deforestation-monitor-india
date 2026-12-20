@@ -7,3 +7,5 @@ reference/** -text
 models/*.sha256 -text
 # block-CV metrics copied byte for byte from the original output: keep exact bytes
 docs/metrics_strip_cv_v2.csv -text
+# point chips and their sums: exact bytes, so SHA256SUMS stays valid
+site/chips/** -text
