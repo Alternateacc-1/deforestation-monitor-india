@@ -47,9 +47,9 @@ shared layer, the pixels where the U-Net and the LightGBM 1 ha change maps both 
 
 ## Training data
 
-- Input: dry-season (1 Dec - 31 Jan) median composites of Sentinel-2 L2A for the 28.16 x 28.16 km `hasdeo_large`
-  grid, seasons 2022-23 (`t1`) and 2024-25 (`t2`); `configs/aois.yaml`, `scripts/data/fetch_composite.py`,
-  `docs/DATASHEET.md`. Both composites are in the release `composites-v1`.
+- Input: dry-season (1 Dec - 31 Jan) median composites of Sentinel-2 L2A for the 28.16 x 28.16 km Hasdeo Arand
+  grid (`hasdeo_large` in `configs/aois.yaml`), seasons Dec 2022-Jan 2023 and Dec 2024-Jan 2025 (`t1` and `t2` in
+  the Phase 1 file names); `scripts/data/fetch_composite.py`, `docs/DATASHEET.md`. Both composites are in the release `composites-v1`.
 - Labels: automatic, not hand-drawn. Forest = Dynamic World tree probability (dry-season mean) > 0.6 and ESA
   WorldCover 2021 tree cover; non-forest = Dynamic World < 0.2 outside WorldCover tree cover, < 0.1 inside it; all
   other pixels are ignored. `scripts/data/build_labels.py`.
