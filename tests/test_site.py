@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import zipfile
 from datetime import datetime, timezone
@@ -566,6 +567,7 @@ def test_the_game_never_calls_an_answer_right_or_wrong():
     assert not re.search(r"\b(correct|incorrect|wrong|score|you win)\b", game)
 
 
+@pytest.mark.skipif(not shutil.which("git"), reason="git is not on this machine")
 def test_the_sealed_commits_are_those_of_the_history():
     git = ["git", "-C", str(REPO)]
     html = (SITE / "index.html").read_text(encoding="utf-8")
