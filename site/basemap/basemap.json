@@ -1,0 +1,113 @@
+{
+ "bounds": {
+  "hasdeo": [
+   82.675336,
+   22.709252,
+   82.953026,
+   22.966636
+  ],
+  "singrauli": [
+   82.297289,
+   23.954478,
+   82.577078,
+   24.211347
+  ]
+ },
+ "zooms": {
+  "hasdeo": [
+   5,
+   13
+  ],
+  "singrauli": [
+   5,
+   11
+  ]
+ },
+ "relief_zooms": [
+  7,
+  11
+ ],
+ "sheet": {
+  "size_px": 320,
+  "centre": [
+   82.822821,
+   22.819608
+  ],
+  "centre_pixel": [
+   160,
+   160
+  ]
+ },
+ "tone": {
+  "hasdeo natural": {
+   "black": [
+    0.025,
+    0.0285,
+    0.0205
+   ],
+   "white": [
+    0.27,
+    0.21,
+    0.185
+   ],
+   "curve": [
+    2.2,
+    0.62,
+    0.95
+   ]
+  },
+  "singrauli natural": {
+   "black": [
+    0.025,
+    0.0285,
+    0.0205
+   ],
+   "white": [
+    0.27,
+    0.21,
+    0.185
+   ],
+   "curve": [
+    2.2,
+    0.62,
+    0.95
+   ]
+  },
+  "hasdeo nir": {
+   "black": [
+    0.02,
+    0.06,
+    0.029
+   ],
+   "white": [
+    0.3,
+    0.46,
+    0.24
+   ],
+   "curve": [
+    1.4,
+    0.8,
+    0.85
+   ]
+  }
+ },
+ "sources": {
+  "hasdeo_dj2025": {
+   "file": "hasdeo_large_t2_composite.tif",
+   "sha256": "0538d8a30a07c8d5fd46b69ee8d720c573f9cfeb84cb1778505975015d0d4a50"
+  },
+  "hasdeo_dj2026": {
+   "file": "hasdeo_large_dj2026_composite.tif",
+   "sha256": "14ab462880e7ffbfefcd46f2b50182b83094749991da368e74a6de0084e4c063"
+  },
+  "singrauli_dj2025": {
+   "file": "singrauli_t2_composite.tif",
+   "sha256": "472a0ddb613bb24cb08f1762320bc0dfceed7ee1eefeaf87ae84e5c0a58e3271"
+  }
+ },
+ "elevation": {
+  "file": "Copernicus_DSM_COG_10_N22_00_E082_00_DEM.tif",
+  "sha256": "4b5cd77e76e3248ad948fa4a6a2d0e5fa379573af7ca22cf79dbecac22c50694",
+  "base_m": 430
+ }
+}

@@ -12,3 +12,5 @@ site/chips/** -text
 # vendored library files and fonts: exact bytes, so their SHA256SUMS stays valid
 site/vendor/** -text
 site/fonts/** -text
+# pictures of the ground, their relief and sums: exact bytes
+site/basemap/** -text
