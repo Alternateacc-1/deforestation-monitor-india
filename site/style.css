@@ -177,7 +177,9 @@ html:not([data-now="check"]) .scale { display: none; }
 .lens:focus-visible { border-radius: 50%; }
 .lens > * { pointer-events: none; width: 100%; height: 100%; }
 .lens .lens-name { position: absolute; left: 0; right: 0; bottom: 1.2rem; width: max-content; height: auto; margin: auto; padding: 0.15rem 0.5rem; border-radius: 0.3rem; background: rgba(22, 24, 28, 0.8); color: #fff; font-size: 0.85rem; font-weight: 400; }
-.exploring .lens { visibility: visible; }
+.exploring :is(.lens, .lens-off) { visibility: visible; }
+.lens-off { position: fixed; z-index: 15; left: var(--edge); top: calc(var(--bar) + 0.8rem); min-height: 2rem; padding: 0.35rem 0.8rem; border: 0; border-radius: 1rem; background: var(--ink); color: #fff; font-size: 0.93rem; }
+.lens-off:hover { background: var(--teal); }
 
 .wrap { max-width: 72rem; margin: 0 auto; padding: clamp(3.5rem, 11vh, 7rem) var(--edge); }
 .notes .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding-top: 3.5rem; padding-bottom: 4rem; }

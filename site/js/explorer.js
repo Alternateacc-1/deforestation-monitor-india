@@ -101,9 +101,8 @@ export function createExplorer(stage, story, say, $) {
   // the lens: a round window with the other winter; the view is flat while it is on
   function showLens(on) {
     if (on === lensOn()) return;
-    lens.hidden = !on;
+    lens.hidden = $("lens-off").hidden = !on;
     $("lens-on").setAttribute("aria-pressed", String(on));
-    if (!stage.live) return;
     stage.tilt(!on && root.classList.contains("exploring"));
     if (!on) return;
     lens.style.left = `${innerWidth / 2 - lens.offsetWidth / 2}px`;
@@ -113,7 +112,14 @@ export function createExplorer(stage, story, say, $) {
     stage.go({ ...c, pitch: 0, bearing: 0 }, 700).then(follow);
     look();
   }
+  const closeLens = () => {
+    showLens(false);
+    setTimeout(() => document.activeElement === document.body && $("lens-on").focus({ preventScroll: true }), 80); // a screen reader must see the new state first
+  };
+  $("lens-off").addEventListener("click", closeLens);
   $("lens-on").addEventListener("click", () => {
+    if (!stage.live) return;
+    explore(true); // the lens belongs to flying around: leaving that puts it away
     showLens(!lensOn());
     if (lensOn()) lens.focus({ preventScroll: true });
   });
@@ -146,7 +152,6 @@ export function createExplorer(stage, story, say, $) {
     $("explore").hidden = on;
     stage.explore(on);
     if (on) {
-      if (lensOn()) stage.tilt(false);
       told.textContent = "Drag to move, scroll or pinch to come closer, right-drag or two fingers to tilt. Click a yellow patch.";
       $("leave-map").focus({ preventScroll: true });
     } else {
@@ -158,13 +163,16 @@ export function createExplorer(stage, story, say, $) {
   $("explore").addEventListener("click", () => explore(true));
   $("leave-map").addEventListener("click", () => explore(false));
   addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !document.querySelector(":popover-open")) lensOn() ? (showLens(false), setTimeout(() => document.activeElement === document.body && $("lens-on").focus({ preventScroll: true }), 80)) : explore(false); // a screen reader must see the new state first
+    if (e.key === "Escape" && !document.querySelector(":popover-open")) lensOn() ? closeLens() : explore(false);
   });
+
+  // every other way out: a link to another part of the page, or the page scrolled past the map
+  document.addEventListener("click", (e) => e.target.closest('a[href^="#"], #reviewer') && explore(false), true);
+  new IntersectionObserver(([e]) => e.isIntersecting || explore(false)).observe($("map"));
 
   return {
     view,
     close() {
-      showLens(false);
       explore(false);
       $("labels").innerHTML = "";
     },
