@@ -10,6 +10,7 @@ export function createExplorer(stage, story, say, $) {
   const { cameras } = stage;
   const root = document.documentElement;
   const told = $("told-here");
+  const hint = told.textContent;
   const lens = $("lens");
   const patches = [...story.patches].sort((a, b) => b.properties.area_ha - a.properties.area_ha);
   const centre = (f) => {
@@ -156,6 +157,7 @@ export function createExplorer(stage, story, say, $) {
       $("leave-map").focus({ preventScroll: true });
     } else {
       showLens(false);
+      told.textContent = hint; // the wheel scrolls the page again
       if (root.dataset.now !== "map") return; // another act has the land now
       view(900);
       $("explore").focus({ preventScroll: true });
