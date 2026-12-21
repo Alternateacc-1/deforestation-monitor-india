@@ -47,7 +47,7 @@ code { font: 0.92em/1.4 ui-monospace, Consolas, monospace; }
 .nb { white-space: nowrap; }
 
 section[id] { scroll-margin-top: 0; }
-#how { scroll-margin-top: var(--bar); }
+#how, #answers { scroll-margin-top: var(--bar); }
 #score-title { margin-bottom: 1.4rem; }
 #appendix { scroll-margin-top: calc(var(--bar) - 2px); }
 :is(a, button, input, summary) { -webkit-tap-highlight-color: rgba(255, 212, 0, 0.3); }

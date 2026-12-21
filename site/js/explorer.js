@@ -85,7 +85,7 @@ export function createExplorer(stage, story, say, $) {
     label();
   }
   $("my-marks").addEventListener("click", () => showMarks(!marks));
-  document.addEventListener("click", (e) => e.target.closest('a[href="#answers"]') && ($("answers").open = true));
+  document.addEventListener("click", (e) => !e.defaultPrevented && e.target.closest('a[href="#answers"]') && ($("answers").open = true));
   // from the last step of "How it works": all of them at once, and back to the step afterwards
   $("all-checks").addEventListener("click", (e) => {
     if (!stage.live) return; // the link goes to the list
