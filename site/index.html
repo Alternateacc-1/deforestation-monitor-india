@@ -55,7 +55,7 @@
    <div class="first">
     <div class="slab">
       <h1 id="title">A near-perfect score for mapping this forest. Then I checked it by eye.</h1>
-      <p class="finding-line">By eye, it was right an estimated <span class="nb">77-86%</span> of the time (two regions, winter <span class="nb">2024-25</span>), with no detectable difference from a simple greenness rule.</p>
+      <p class="finding-line">The map was right an estimated <span class="nb">77-86%</span> of the time (two regions, winter <span class="nb">2024-25</span>), with no detectable difference from a simple greenness rule.</p>
       <p>I trained a model to map the forest of Hasdeo Arand, in central India.</p>
       <div class="row"><a class="button main" href="#check">Spot the change</a><a class="button" href="#map">Explore the map</a></div>
     </div>
@@ -157,7 +157,7 @@
       <div class="row"><button type="button" class="main" id="guess-done">That is my guess</button><button type="button" id="guess-skip">Just show me</button></div>
     </div>
     <div class="answer" id="answer" tabindex="-1">
-      <p class="landed" id="landed">It was right at 77.0% of them.</p>
+      <p class="landed" id="landed">It was right at 77.0% of the places I labelled at Hasdeo.</p>
       <p>A different measure from the score on paper, so the two cannot be subtracted.</p>
       <h3 class="claim">A neural network, a tree model and a greenness threshold. This check could not tell them apart.</h3>
       <div class="ruler" id="ruler">
@@ -211,7 +211,7 @@
           <aside class="rev memo" id="t5" tabindex="-1" aria-label="Technical note 5"><h3><b>T5</b> The gate in code</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/quality_gate.py">Quality gate</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/drift_report.py">drift report</a>, run by <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/.github/workflows/annual.yml">the yearly job</a> through <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/annual_run.sh">its steps</a>.</p></aside></li>
         <li data-step="3"><h3>The model, then the 1 ha rule</h3>
           <p>In near-infrared, leaves shine. It is one of the six bands the model uses. Three copies each give a score. We average them. Here near-infrared is shown as red, so forest looks red.</p>
-          <p>Change means: forest one winter, not the next, in a patch of at least 1 ha. The small white square is 1 ha.</p>
+          <p>Change means: forest one winter, not the next, in a patch of at least 1 ha. The small white square in the front corner of the top picture is 1 ha.</p>
           <aside class="rev memo" id="t6" tabindex="-1" aria-label="Technical note 6"><h3><b>T6</b> How it was trained</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/make_cv_folds.py">Spatial cross-validation</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/train_unet.py">U-Net training</a>. The map uses the released models: their hashes are in <a href="#appendix">the appendix</a>.</p></aside></li>
         <li data-step="4"><h3>Published with a fingerprint</h3>
           <p>A scheduled job runs each 10 February and publishes every file with its SHA-256. Check this one yourself: your browser reads the patch file and works out its fingerprint.</p>

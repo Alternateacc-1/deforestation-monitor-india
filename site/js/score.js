@@ -20,7 +20,7 @@ export function createScore($) {
   function land(guess) {
     const [value] = ACCURACY.Hasdeo["U-Net"];
     root.classList.remove("guessing");
-    $("landed").textContent = `${guess === null ? "" : `You said ${guess}%. `}It was right at ${value.toFixed(1)}% of them.`;
+    $("landed").textContent = `${guess === null ? "" : `You said ${guess}%. `}It was right at ${value.toFixed(1)}% of the places I labelled at Hasdeo.`;
     if (guess !== null) {
       $("ruler").style.setProperty("--guess", `${x(guess)}%`);
       $("ruler").classList.add("guessed");
