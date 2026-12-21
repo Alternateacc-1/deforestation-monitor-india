@@ -148,9 +148,23 @@ def test_the_page_never_flies_closer_than_the_pictures_are_sharp():
     assert "zoom: SHARP" in SCRIPT["stage.js"]  # the places of the game
 
 
+def test_the_names_are_the_plain_ones():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    nav = html[html.index('<nav aria-label="Sections">') : html.index("</header>")]
+    names = ["Spot the change", "Explore the map", "How accurate is it?", "How it works", "Technical details"]
+    assert re.findall(r">([^<>\n]+)</(?:a|button)>", nav) == names
+    assert "How a map is made, step by step</h2>" in html and "Satellite pictures (not model output)" in html
+    game = SCRIPT["game.js"]
+    assert all(f'"{a}"' in game for a in ("Forest lost", "Still forest", "Can't tell"))
+    assert all(f"<dt>{a}</dt>" in game for a in ("You", "My check", "The model's map"))
+    everything = html + "".join(SCRIPT.values())
+    for old in ("Fly around", "For reviewers", "It went", "taken apart", "reviewer notes", "Reviewer's"):
+        assert old not in everything, old
+
+
 def test_every_reviewer_note_is_numbered_in_order():
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    notes = re.findall(r'<aside class="rev memo" id="r(\d+)".*?<h3><b>R(\d+)</b>', html, flags=re.S)
+    notes = re.findall(r'<aside class="rev memo" id="t(\d+)".*?<h3><b>T(\d+)</b>', html, flags=re.S)
     assert notes == [(str(i), str(i)) for i in range(1, len(notes) + 1)] and len(notes) == html.count("rev memo")
 
 
@@ -483,7 +497,7 @@ def test_every_picture_is_named_with_its_winter_and_colours():
         "false colour (near-infrared, red, green)",
     ]:
         assert name in text
-    assert "Pictures, not model output" in text and "Drawn twice as high as it is" in text
+    assert "Satellite pictures (not model output)" in text and "Drawn twice as high as it is" in text
     credit = "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018"
     assert credit in text and "do not incur any liability" in text
     assert text.count("not who caused it or whether it was legal") == 2

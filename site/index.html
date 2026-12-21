@@ -9,7 +9,7 @@
 <link rel="canonical" href="https://alternateacc-1.github.io/deforestation-monitor-india/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="A near-perfect score for mapping this forest. Then I checked it by eye.">
-<meta property="og:description" content="Did the forest go? Look at the same places in Hasdeo Arand, India, and compare your answer with mine.">
+<meta property="og:description" content="Spot the change: look at the same places in Hasdeo Arand, India, in two winters, and compare your answer with my check.">
 <meta property="og:url" content="https://alternateacc-1.github.io/deforestation-monitor-india/">
 <meta property="og:image" content="https://alternateacc-1.github.io/deforestation-monitor-india/img/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -28,14 +28,14 @@
 <header class="masthead">
   <a class="brand" href="#main" translate="no">Deforestation Monitor India</a>
   <nav aria-label="Sections">
-    <a href="#check">Can you see it?</a>
-    <a href="#map">Fly around</a>
-    <a href="#score">The score</a>
+    <a href="#check">Spot the change</a>
+    <a href="#map">Explore the map</a>
+    <a href="#score">How accurate is it?</a>
     <a href="#how">How it works</a>
   </nav>
-  <button class="switch" id="reviewer" type="button" role="switch" aria-checked="false">For reviewers</button>
+  <button class="switch" id="reviewer" type="button" role="switch" aria-checked="false">Technical details</button>
 </header>
-<nav class="rev bar" id="bar" aria-label="Reviewer notes"></nav>
+<nav class="rev bar" id="bar" aria-label="Technical notes"></nav>
 
 <main id="main" tabindex="-1">
 <div class="flight">
@@ -56,7 +56,7 @@
     <div class="slab">
       <h1 id="title">A near-perfect score for mapping this forest. Then I checked it by eye.</h1>
       <p>I trained a model to map the forest of Hasdeo Arand, in central India. See what changed there in one year. Then guess how its forest map did when I checked.</p>
-      <div class="row"><a class="button main" href="#check">Can you see it?</a><a class="button" href="#map">Fly around</a></div>
+      <div class="row"><a class="button main" href="#check">Spot the change</a><a class="button" href="#map">Explore the map</a></div>
     </div>
     <div class="beat" data-beat="3">
       <p><strong>One year apart.</strong> 12 patches of detected canopy change, 192.6 ha.</p>
@@ -67,14 +67,14 @@
    </div>
   </section>
 
-  <section class="act play" id="check" data-act="check" aria-label="Can you see it?">
+  <section class="act play" id="check" data-act="check" aria-label="Spot the change">
     <div class="scale" id="scale" aria-hidden="true" hidden><span class="hectare"></span><span>1 ha<br>1 pixel = 10 m</span></div>
     <div class="panel" id="game-card">
       <div class="rules">
         <h2>Can you see it?</h2>
         <p>Same place, two winters. Five places, picked at random from the 80 I checked by eye. Did forest go there? You see my answer and the map's only after yours.</p>
-        <p class="small">It went means: forest became open ground, in a cleared patch of about 1 ha or more. I also used the single pictures of each winter and an undated high-resolution view, which are not shown here.</p>
-        <div class="row"><button type="button" class="main" data-start>Start with this place</button></div>
+        <p class="small">Forest lost means: forest became open ground, in a cleared patch of about 1 ha or more. Still forest means: no such loss. I also used the single pictures of each winter and an undated high-resolution view, which are not shown here.</p>
+        <div class="row"><button type="button" class="main" data-start>Start</button></div>
         <p class="failed">The places could not be loaded. Reload the page to try again, or read <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">the results</a>.</p>
         <p class="small">This is a game for the eye. <a href="#answers">Read the 80 answers as a list</a></p>
         <noscript><p>This part needs JavaScript. My answers for all 80 places are in <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/reference">the reference folder</a>.</p></noscript>
@@ -82,7 +82,7 @@
     </div>
   </section>
 
-  <section class="act explore" id="map" data-act="map" aria-labelledby="map-title">
+  <section class="act explore" id="map" data-act="map" aria-label="Explore the map">
     <div class="panel">
       <div class="finding">
         <h2 id="map-title">Of the change it mapped, an estimated 93.5% was forest loss</h2>
@@ -92,11 +92,11 @@
       <p class="failed">The map could not be loaded. Reload the page to try again.</p>
       <div class="tools" id="tools">
         <div class="row">
-          <button type="button" class="main" id="explore">Fly around</button>
+          <button type="button" class="main" id="explore">Explore the map</button>
           <button type="button" class="main" id="leave-map" hidden>Back to the page</button>
           <button type="button" class="toggle" id="map-winter" aria-pressed="false">Show next winter</button>
           <button type="button" class="toggle" id="lens-on" aria-pressed="false">Lens</button>
-          <button type="button" class="toggle" id="my-marks" aria-pressed="false">What did you see there?</button>
+          <button type="button" class="toggle" id="my-marks" aria-pressed="false">Show my 80 checks</button>
           <button type="button" id="next-patch">Next patch</button>
         </div>
         <p class="told-here" id="told-here" aria-live="polite">The 12 patches, all drawn at one scale. Pick one.</p>
@@ -123,20 +123,20 @@
       <noscript><p>The list is in <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/reference">the reference folder</a>.</p></noscript>
     </details>
     <div class="margin">
-    <aside class="rev memo" id="r1" tabindex="-1" aria-label="Reviewer note 1"><h3><b>R1</b> How the 80 places were drawn</h3>
+    <aside class="rev memo" id="t1" tabindex="-1" aria-label="Technical note 1"><h3><b>T1</b> How the 80 places were drawn</h3>
       <p>A stratified random sample. Estimates weight each group by its size (Stehman 2014).</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Sample by group">
       <table><thead><tr><th scope="col">Group</th><th scope="col">Pixels</th><th scope="col">Places</th><th scope="col">Decided</th><th scope="col">Loss</th></tr></thead><tbody id="strata"></tbody></table></div>
       <p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt">Score file</a></p>
     </aside>
-    <aside class="rev memo" id="r2" tabindex="-1" aria-label="Reviewer note 2"><h3><b>R2</b> Is change that both models show more often loss?</h3>
+    <aside class="rev memo" id="t2" tabindex="-1" aria-label="Technical note 2"><h3><b>T2</b> Is change that both models show more often loss?</h3>
       <p>19 of 19 decided places where the U-Net and LightGBM agree, against 7 of 10 where only the U-Net marks change: Fisher one-sided p = 0.0328. In the least favourable reading of the undecided places, p = 0.3025.</p>
     </aside>
     </div>
   </div>
 </section>
 
-<section class="score" id="score" aria-labelledby="score-title">
+<section class="score" id="score" aria-label="How accurate is it?">
   <div class="wrap">
     <div class="paper">
       <p class="huge">0.9989</p>
@@ -144,7 +144,7 @@
         <h2 id="score-title">The score on paper</h2>
         <p>That is its overlap score (<button class="term" popovertarget="t-miou">mIoU</button>) against automatic labels at Hasdeo. Not a percentage.</p>
       </div>
-      <aside class="rev memo" id="r3" tabindex="-1" aria-label="Reviewer note 3"><h3><b>R3</b> Where 0.9989 comes from</h3><p>0.9989 pools both training winters, 2022-23 and 2024-25, from <button class="term" popovertarget="t-oof">out-of-fold</button> block cross-validation.</p></aside>
+      <aside class="rev memo" id="t3" tabindex="-1" aria-label="Technical note 3"><h3><b>T3</b> Where 0.9989 comes from</h3><p>0.9989 pools both training winters, 2022-23 and 2024-25, from <button class="term" popovertarget="t-oof">out-of-fold</button> block cross-validation.</p></aside>
     </div>
     <div class="guess" id="guess">
       <h3>I checked its winter <span class="nb">2024-25</span> forest map of Hasdeo at places I labelled by eye. How often was it right?</h3>
@@ -169,14 +169,14 @@
         <p><strong>Of the change it mapped, how much was forest loss?</strong> 93.5% on this map, 53.8% on an earlier two-year one.</p>
         <p>Different questions, different maps.</p>
       </div>
-      <aside class="rev memo" id="r4" tabindex="-1" aria-label="Reviewer note 4"><h3><b>R4</b> Which models, and how sure</h3><p>Hasdeo: out-of-fold models. Singrauli: the released models, in a <button class="term" popovertarget="t-heldout">held-out</button> region. Overall accuracy on points I labelled. SE beside each value is one standard error.</p><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">Every number and its source</a></p></aside>
+      <aside class="rev memo" id="t4" tabindex="-1" aria-label="Technical note 4"><h3><b>T4</b> Which models, and how sure</h3><p>Hasdeo: out-of-fold models. Singrauli: the released models, in a <button class="term" popovertarget="t-heldout">held-out</button> region. Overall accuracy on points I labelled. SE beside each value is one standard error.</p><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">Every number and its source</a></p></aside>
     </div>
   </div>
 </section>
 
 <section class="how" id="how" aria-labelledby="how-title">
   <div class="wrap">
-    <h2 id="how-title">One square of land, taken apart</h2>
+    <h2 id="how-title">How a map is made, step by step</h2>
     <div class="apart">
       <div class="square" id="square" data-step="0" aria-hidden="true">
         <div class="pile">
@@ -189,12 +189,12 @@
         <div class="gate"><svg viewBox="0 0 96 80"><path class="post" d="M4 76h88M18 76V32M78 76V48"/><path class="arm" d="M18 40h60"/><circle cx="18" cy="40" r="5"/></svg>
           <p><b>The gate: enough clear views?</b><span>Yes. This winter goes in.</span></p></div>
         <ul class="tags">
-          <li class="t5"><b>What I saw</b><span class="keys"><span><i class="k ring dot"></i>forest went</span><span><i class="k ring"></i>no loss</span><span><i class="k ring broken"></i>undecided</span></span></li>
+          <li class="t5"><b>My check</b><span class="keys"><span><i class="k ring dot"></i>forest lost</span><span><i class="k ring"></i>still forest</span><span><i class="k ring broken"></i>can't tell</span></span></li>
           <li class="t4"><b>Change the map marked</b><span class="keys"><span><i class="k drawn"></i>detected canopy change</span></span></li>
-          <li class="t3"><b>Winter 2025-26, false colour (near-infrared, red, green)</b><span class="keys"><span><i class="k" style="--k:#8d3237"></i>red = forest</span><span><i class="k" style="--k:#c9dcd9"></i>pale = bare</span></span></li>
+          <li class="t3"><b>Winter 2025-26, false colour</b><span class="keys"><span>(near-infrared, red, green)</span><span><i class="k" style="--k:#8d3237"></i>red = forest</span><span><i class="k" style="--k:#c9dcd9"></i>pale = bare</span></span></li>
           <li class="t2"><b>Winter 2025-26, natural colour</b><span class="keys"><span><i class="k" style="--k:#455c47"></i>forest</span><span><i class="k" style="--k:#e9e2d3"></i>bare ground</span></span></li>
           <li class="t1"><b>Winter 2024-25, natural colour</b><span class="keys"><span><i class="k" style="--k:#465c4d"></i>forest</span><span><i class="k" style="--k:#efe6d6"></i>bare ground</span></span></li>
-          <li class="t0">Pictures, not model output: the satellite sheets.</li>
+          <li class="t0">Satellite pictures (not model output)</li>
         </ul>
         <div class="envelope"><svg viewBox="0 0 300 200"><path class="back" d="M2 60h296v138H2z"/></svg>
           <div class="letter"><b>Sealed before the first yearly map</b><span>Change rule: 9 Dec 2026, 18:40 UTC</span><span>Checking plan: 10 Dec, 04:34 UTC</span></div>
@@ -208,11 +208,11 @@
           <p>The change rule and the checking plan were committed before the first yearly map was made: 9 Dec 2026, 18:40 UTC, and 10 Dec, 04:34 UTC.</p></li>
         <li data-step="2"><h3>Two winters, one gate</h3>
           <p>Every cloud-free Sentinel-2 view from December and January becomes one picture per winter. Too few clear views, and no map is published for that year.</p>
-          <aside class="rev memo" id="r5" tabindex="-1" aria-label="Reviewer note 5"><h3><b>R5</b> The gate in code</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/quality_gate.py">Quality gate</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/drift_report.py">drift report</a>, run by <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/.github/workflows/annual.yml">the yearly job</a> through <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/annual_run.sh">its steps</a>.</p></aside></li>
+          <aside class="rev memo" id="t5" tabindex="-1" aria-label="Technical note 5"><h3><b>T5</b> The gate in code</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/quality_gate.py">Quality gate</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/drift_report.py">drift report</a>, run by <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/.github/workflows/annual.yml">the yearly job</a> through <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/annual_run.sh">its steps</a>.</p></aside></li>
         <li data-step="3"><h3>The model, then the 1 ha rule</h3>
           <p>In near-infrared, leaves shine. It is one of the six bands the model uses. Three copies each give a score. We average them. Here near-infrared is shown as red, so forest looks red.</p>
           <p>Change means: forest one winter, not the next, in a patch of at least 1 ha. The small white square is 1 ha.</p>
-          <aside class="rev memo" id="r6" tabindex="-1" aria-label="Reviewer note 6"><h3><b>R6</b> How it was trained</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/make_cv_folds.py">Spatial cross-validation</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/train_unet.py">U-Net training</a>. The map uses the released models: their hashes are in <a href="#appendix">the appendix</a>.</p></aside></li>
+          <aside class="rev memo" id="t6" tabindex="-1" aria-label="Technical note 6"><h3><b>T6</b> How it was trained</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/make_cv_folds.py">Spatial cross-validation</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/train_unet.py">U-Net training</a>. The map uses the released models: their hashes are in <a href="#appendix">the appendix</a>.</p></aside></li>
         <li data-step="4"><h3>Published with a fingerprint</h3>
           <p>A scheduled job runs each 10 February and publishes every file with its SHA-256. Check this one yourself: your browser reads the patch file and works out its fingerprint.</p>
           <div class="row"><button type="button" class="main" id="check-file">Check this file yourself</button></div>
@@ -225,7 +225,7 @@
       <p>Change rule: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/b0180ef0b72812279cc1855c3f817cc7c29f7911"><code>b0180ef</code></a>, 9 Dec 2026, 18:40 UTC. Checking plan: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/3ff4904da24bae03c2b3dec13bc6f9f3be435fb2"><code>3ff4904</code></a>, 10 Dec, 04:34 UTC. The first map run, 48653860770, started on 10 Dec at 21:39 UTC from commit <code>e5bb965</code>, which contains both.</p>
       <p>The details of the random draw came after that run and before the draw: commits <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/5794bde62dc1b8f901fde6fb64834d1e9b1081da"><code>5794bde</code></a>, 22:34 UTC, and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/eee95731a672a55bc408124d321d7b3d27687070"><code>eee9573</code></a>, 23:05 UTC.</p>
     </details>
-          <aside class="rev memo" id="r7" tabindex="-1" aria-label="Reviewer note 7"><h3><b>R7</b> The hand check in code</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/sample_validation_points.py">Sampling</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/score_validation_points.py">scoring</a> of the 80 places.</p></aside></li>
+          <aside class="rev memo" id="t7" tabindex="-1" aria-label="Technical note 7"><h3><b>T7</b> The hand check in code</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/sample_validation_points.py">Sampling</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/score_validation_points.py">scoring</a> of the 80 places.</p></aside></li>
       </ol>
     </div>
   </div>
@@ -241,7 +241,7 @@
 </section>
 <section class="rev appendix" id="appendix" tabindex="-1" aria-labelledby="appendix-title">
   <div class="wrap">
-    <h2 id="appendix-title">Reviewer's appendix</h2>
+    <h2 id="appendix-title">Technical appendix</h2>
     <div class="sheets">
       <div>
         <h3>Sources</h3>

@@ -48,7 +48,7 @@ function webgl() {
 function reviewerMode() {
   const button = $("reviewer");
   const notes = [...document.querySelectorAll(".memo")];
-  const count = `${notes.length} reviewer notes on this page`;
+  const count = `${notes.length} technical notes on this page`;
   $("bar").innerHTML = `<strong>${count}</strong><ul>${notes.map((n) => `<li><a href="#${n.id}" aria-label="${n.id.toUpperCase()}: ${n.querySelector("h3").lastChild.textContent.trim()}">${n.id.toUpperCase()}</a></li>`).join("")}<li><a href="#appendix">Appendix</a></li></ul>`;
   const set = (on) => {
     root.classList.toggle("reviewer", on);
@@ -68,7 +68,7 @@ function reviewerMode() {
     const near = texts.filter(seen).reduce((a, b) => (Math.abs(was.get(b) - middle) < Math.abs(was.get(a) - middle) ? b : a));
     if (scrollY > 0) scrollBy({ top: top(near) - was.get(near), behavior: "instant" });
     setTimeout(() => (root.style.overflowAnchor = ""), 300);
-    $("say").textContent = on ? `${count}, and an appendix at the end.` : "Reviewer notes are hidden.";
+    $("say").textContent = on ? `${count}, and an appendix at the end.` : "Technical notes are hidden.";
     const url = new URL(location.href);
     on ? url.searchParams.set("view", "reviewer") : url.searchParams.delete("view");
     history.replaceState(null, "", url);

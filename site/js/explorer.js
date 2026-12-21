@@ -1,9 +1,9 @@
-// "Fly around": the same ground, free. A tray of the 12 patches, the other winter, a lens, and my 80 answers.
+// "Explore the map": the same ground, free. A tray of the 12 patches, the other winter, a lens, and my 80 answers.
 
 import { myAnswer, patchAt, winterSwitch } from "./game.js";
 import { boundsOf, flatProjection, svgPath } from "./geo.js";
 
-const LABEL = { loss: "I saw forest go", "not loss": "I saw no forest loss", undecided: "I couldn't decide" };
+const LABEL = { loss: "My check: forest lost", "not loss": "My check: still forest", undecided: "My check: can't tell" };
 const TRAY = 11.35; // zoom at which all 12 outlines are drawn in the tray
 
 export function createExplorer(stage, story, say, $) {
@@ -44,7 +44,7 @@ export function createExplorer(stage, story, say, $) {
 
   function place(id) {
     const p = story.points.find((q) => q.id === Number(id));
-    told.textContent = `Place ${p.id}. The map ${patchAt(story, p) ? "marked change" : "marked nothing"} here. Me: ${myAnswer(p)}.`;
+    told.textContent = `Place ${p.id}. The model's map ${patchAt(story, p) ? "marked change" : "marked nothing"} here. My check: ${myAnswer(p)}.`;
     stage.show({ ...layers(), answers: true, here: [p.lon, p.lat] });
     stage.go(cameras.spot([p.lon, p.lat], lensOn()), 1500);
   }
@@ -69,7 +69,7 @@ export function createExplorer(stage, story, say, $) {
   $("next-patch").addEventListener("click", () => pick((picked + 1) % patches.length));
 
   $("place-list").innerHTML = story.points
-    .map((p) => `<li><b>${p.id}</b> ${p.lat.toFixed(3)}° N, ${p.lon.toFixed(3)}° E. Me: ${myAnswer(p)}. The map marked ${p.mapped ? "change" : "nothing"}.</li>`)
+    .map((p) => `<li><b>${p.id}</b> ${p.lat.toFixed(3)}° N, ${p.lon.toFixed(3)}° E. My check: ${myAnswer(p)}. The model's map marked ${p.mapped ? "change" : "nothing"}.</li>`)
     .join("");
 
   stage.onPick((kind, id) => (kind === "point" ? place(id) : pick(patches.findIndex((f) => f.properties.id === id))));
@@ -79,7 +79,7 @@ export function createExplorer(stage, story, say, $) {
     marks = !marks;
     $("my-marks").setAttribute("aria-pressed", String(marks));
     stage.set({ answers: marks });
-    told.textContent = marks ? "The 80 places I checked. My marks show up close to the ground." : "My marks are hidden again.";
+    told.textContent = marks ? "The 80 places I checked. The marks show up close to the ground." : "My checks are hidden again.";
     if (marks && stage.camera.zoom < 13.2) stage.go(cameras.spot(among, lensOn()), 1500);
     label();
   });

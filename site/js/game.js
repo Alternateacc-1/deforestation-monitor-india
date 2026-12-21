@@ -1,13 +1,13 @@
-// "Can you see it?": the land is the board. The visitor answers before my answer and the map's are shown.
+// "Spot the change": the land is the board. The visitor answers before my answer and the map's are shown.
 // Nothing is stored or sent.
 
 const ROUNDS = 5;
-const ANSWERS = [["loss", "It went"], ["not loss", "No loss"], ["undecided", "Can't tell"]];
+const ANSWERS = [["loss", "Forest lost"], ["not loss", "Still forest"], ["undecided", "Can't tell"]];
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** What I answered at a place, in words. */
 export function myAnswer(p) {
-  if (p.result === "loss") return "forest went";
+  if (p.result === "loss") return "forest lost";
   if (p.result === "undecided") return "I couldn't settle this one";
   return p.person[0] === "forest" ? "still forest" : "it was not forest in either winter";
 }
@@ -124,8 +124,8 @@ export function createGame(stage, story, chips, say, $) {
     card.querySelector("[data-winter]").disabled = false;
     card.querySelector(".ask").remove();
     card.querySelector(".told").innerHTML = `<dl id="facts"><div class="you"><dt>You</dt><dd>${ANSWERS.find(([v]) => v === answer)[1]}</dd></div>
-      <div class="me"><dt>Me</dt><dd>${myAnswer(now)}</dd></div>
-      <div class="map-said"><dt>The map</dt><dd>${patch ? '<span class="marked"></span>marked change here' : "marked nothing here"}</dd></div></dl>
+      <div class="me"><dt>My check</dt><dd>${myAnswer(now)}</dd></div>
+      <div class="map-said"><dt>The model's map</dt><dd>${patch ? '<span class="marked"></span>marked change here' : "marked nothing here"}</dd></div></dl>
       <div class="row"><button type="button" class="main" data-next aria-describedby="facts">${end ? "See your route" : "Next place"}</button>
       ${!end && round.length >= 3 && !hard ? '<button type="button" data-stop>Stop here</button>' : ""}</div>`;
     const go = card.querySelector("[data-next]");
@@ -175,7 +175,7 @@ export function createGame(stage, story, chips, say, $) {
     }
       <p class="small">Your route across the forest. Blue marks are yours, white ones mine.</p>
       <div class="row">${hard ? '<button type="button" class="main" data-again>Five new places</button>' : '<button type="button" class="main" data-hard>Five I couldn\'t settle</button>'}
-      <a class="button" href="#map">Fly around</a>
+      <a class="button" href="#map">Explore the map</a>
       <button type="button" data-save>Save as a picture</button><button type="button" data-share hidden>Share it</button></div></div>`;
     card.querySelector("[data-hard]")?.addEventListener("click", () => start(true));
     card.querySelector("[data-again]")?.addEventListener("click", () => start(false));
