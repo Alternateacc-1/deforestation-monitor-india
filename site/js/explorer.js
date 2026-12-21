@@ -3,7 +3,7 @@
 import { myAnswer, patchAt, winterSwitch } from "./game.js";
 import { boundsOf, flatProjection, svgPath } from "./geo.js";
 
-const LABEL = { loss: "My check: forest lost", "not loss": "My check: still forest", undecided: "My check: can't tell" };
+const LABEL = { loss: "My check: forest lost", "not loss": "My check: no forest lost", undecided: "My check: can't tell" };
 const TRAY = 11.35; // zoom at which all 12 outlines are drawn in the tray
 
 export function createExplorer(stage, story, say, $) {

@@ -2,14 +2,14 @@
 // Nothing is stored or sent.
 
 const ROUNDS = 5;
-const ANSWERS = [["loss", "Forest lost"], ["not loss", "Still forest"], ["undecided", "Can't tell"]];
+const ANSWERS = [["loss", "Forest lost"], ["not loss", "No forest lost"], ["undecided", "Can't tell"]];
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** What I answered at a place, in words. */
 export function myAnswer(p) {
   if (p.result === "loss") return "forest lost";
   if (p.result === "undecided") return "I couldn't settle this one";
-  return p.person[0] === "forest" ? "still forest" : "it was not forest in either winter";
+  return p.person[0] === "forest" ? "no forest lost, still forest" : "no forest lost, it was not forest in either winter";
 }
 
 /** The published patch a mapped place lies in. */

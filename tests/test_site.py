@@ -159,7 +159,7 @@ def test_the_names_are_the_plain_ones():
         assert re.search(r"<h2[^>]*>([^<]+)</h2>", section)[1] == name
     assert "How a map is made, step by step</p>" in html and "Satellite pictures (not model output)" in html
     game = SCRIPT["game.js"]
-    assert all(f'"{a}"' in game for a in ("Forest lost", "Still forest", "Can't tell"))
+    assert all(f'"{a}"' in game for a in ("Forest lost", "No forest lost", "Can't tell"))
     assert all(f"<dt>{a}</dt>" in game for a in ("You", "My check", "The model's map"))
     everything = html + "".join(SCRIPT.values())
     assert "sheet-marks" not in html and html.index('id="sheet-change"') < html.index("<b>The gate")  # the change is drawn on the picture
