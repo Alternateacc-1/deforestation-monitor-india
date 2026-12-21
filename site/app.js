@@ -148,12 +148,12 @@ async function main() {
   let act = null;
   function enter(name) {
     if (name === act) return;
-    if (act === "opening") opening.leave();
-    if (act === "map") explorer.close();
-    if (act === "map" || name === "map") descent.leave();
-    act = name;
-    root.dataset.now = name;
-    if (!stage.live && (name !== "opening" || !canMap)) $("stage").classList.add("drawn"); // the still picture, until the map is there
+    const last = act;
+    act = root.dataset.now = name; // the panels of the other acts go out with this
+    if (last === "opening") opening.leave();
+    if (last === "map") explorer.close();
+    if (last === "map" || name === "map") descent.leave();
+    if (!stage.live && (name !== "opening" || !canMap || scrollY > 24)) $("stage").classList.add("drawn"); // the still picture, until the map is there
     stage.clickable(name === "map");
     acts[name]();
   }
@@ -198,14 +198,16 @@ async function main() {
     $("game-card").addEventListener("click", () => descent.down && descent.leave(), true); // the game moves on by itself
   }
 
-  const middle = new IntersectionObserver(
-    (entries) => {
-      const seen = entries.filter((e) => e.isIntersecting).at(-1)?.target.dataset.act;
-      if (seen && !(seen === "opening" && act === null)) enter(seen);
-    },
-    { rootMargin: "-50% 0px -50% 0px" },
-  );
-  document.querySelectorAll("[data-act]").forEach((s) => middle.observe(s));
+  // One act at a time has the land: its camera, its layers and its panel. The game begins where the way down ends.
+  const inView = () => {
+    if ($("map").getBoundingClientRect().top <= innerHeight / 2) return "map";
+    return (calm ? scrollY >= $("check").offsetTop / 2 : descent.down) ? "check" : "opening";
+  };
+  const locate = () => (act || scrollY > 24) && enter(inView());
+  addEventListener("scroll", locate, { passive: true });
+  locate();
+  // the panels of the other acts are only faded out: focus brings their act back
+  for (const id of ["check", "map"]) $(id).addEventListener("focusin", () => act !== id && $(id).scrollIntoView({ behavior: "instant" }));
 
   let width = innerWidth;
   addEventListener("resize", () => {

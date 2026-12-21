@@ -57,6 +57,9 @@ export function createGame(stage, story, chips, say, $) {
   let setWinter = () => {};
   let turn = 0;
 
+  /** The game owns the land only while its act is on. */
+  const active = () => document.documentElement.dataset.now === "check";
+  const winter = () => (card.querySelector("[data-winter]")?.getAttribute("aria-pressed") === "true" ? 2 : 1);
   const same = () => round.filter((r) => r.answer === r.p.result).length;
   const at = (p) => [p.lon, p.lat];
   const markOf = (r, who, side) => ({ lon: r.p.lon, lat: r.p.lat, kind: who === "you" ? r.answer : r.p.result, who, offset: side ? [side, 0] : [0, 0] });
@@ -74,7 +77,7 @@ export function createGame(stage, story, chips, say, $) {
     if (now) {
       const last = round.at(-1);
       const patch = answered && patchAt(story, now);
-      stage.show({ here: at(now), chip: chip(now), winter: answered ? 2 : 1, only: patch ? patch.properties.id : null, marks: answered ? [markOf(last, "you", -17), markOf(last, "me", 17)] : [] });
+      stage.show({ here: at(now), chip: chip(now), winter: winter(), only: patch ? patch.properties.id : null, marks: answered ? [markOf(last, "you", -17), markOf(last, "me", 17)] : [] });
       return stage.go(cameras.place(at(now)), duration).then(scale);
     }
     if (!round.length) {
@@ -88,7 +91,7 @@ export function createGame(stage, story, chips, say, $) {
 
   /** Where the camera of the game stands, and in which winter. */
   function goal() {
-    if (now) return { camera: cameras.place(at(now)), winter: answered ? 2 : 1 };
+    if (now) return { camera: cameras.place(at(now)), winter: winter() };
     if (round.length) return { camera: cameras.route(round.map((r) => r.p)), winter: 2 };
     return { camera: cameras.place(at(deck.at(-1))), winter: 1 };
   }
@@ -134,10 +137,10 @@ export function createGame(stage, story, chips, say, $) {
     setWinter(2);
     stage.set({ marks: [markOf(r, "you", -17)] });
     await pause(500);
-    if (mine !== turn) return;
+    if (mine !== turn || !active()) return; // the view draws them when the visitor comes back
     stage.set({ marks: [markOf(r, "you", -17), markOf(r, "me", 17)] });
     await pause(600);
-    if (mine !== turn || !patch) return;
+    if (mine !== turn || !active() || !patch) return;
     stage.trace(patch.geometry);
     stage.set({ only: patch.properties.id });
   }
