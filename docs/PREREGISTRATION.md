@@ -458,3 +458,28 @@ run of that season existed)
     were not committed by 30 June 2027".
 - If the 2027 run fails, the re-test uses `audit-2027-hasdeo` once it is published. The code for these lines lands
   before the February 2028 run; until then a Hasdeo run with after season Dec 2027-Jan 2028 or later stops.
+
+**2026-12-21 - Site pictures: the project's own Sentinel-2 composites, display only (written after the results of
+audit-2026-hasdeo were known)**
+- Changes one thing: "no raster on the site" (2026-12-10, release workflow entry). From this entry the site may also
+  show pictures made from the files listed here, as map, close-up, still or share image. The point pictures and patch
+  chips already on the site stay. No map, model, threshold, sample, label, score or statement changes, and no result is
+  computed from these pictures.
+- Files: `hasdeo_large_t2_composite.tif` (composites-v1, sha256
+  0538d8a30a07c8d5fd46b69ee8d720c573f9cfeb84cb1778505975015d0d4a50), `hasdeo_large_dj2026_composite.tif`
+  (audit-2026-hasdeo, sha256 14ab462880e7ffbfefcd46f2b50182b83094749991da368e74a6de0084e4c063) and
+  `singrauli_t2_composite.tif` (composites-v1, sha256
+  472a0ddb613bb24cb08f1762320bc0dfceed7ee1eefeaf87ae84e5c0a58e3271). Shown only inside their own outlines.
+- Elevation is the one third-party exception: Copernicus DEM GLO-30 (tile names and sha256 listed with the pictures),
+  only for the shape of the ground, drawn with 2x height, which the page states.
+- The script that makes them checks every sha256 first and stops if one differs. The pictures are resampled for the
+  web with one fixed contrast and colour setting per region and version (natural: red, green, blue; false colour:
+  near-infrared, red, green), the same for every season shown of that region. No sharpening, no local retouching, no
+  filling of missing pixels. They are lossy copies for viewing, listed with their own sha256; the released files stay
+  the data.
+- Still not on the site as a raster: forest scores, change maps, count layers or any other model output; Esri or other
+  third-party imagery. Change is drawn only from the published patch polygons.
+- The page names the winter of every picture shown and whether it is natural colour or false colour (near-infrared),
+  says that these are pictures and not model output, and carries the credit lines.
+- The pictures are fixed to these files. A later season needs a new entry. The yearly job makes no such pictures; a
+  site rebuild only copies the committed files.
