@@ -11,6 +11,7 @@ export function createExplorer(stage, story, say, $) {
   const root = document.documentElement;
   const told = $("told-here");
   const hint = told.textContent;
+  const [click, how] = matchMedia("(pointer: coarse)").matches ? ["Tap", "pinch to come closer, two fingers to tilt"] : ["Click", "scroll to come closer, right-drag to tilt"];
   const lens = $("lens");
   const patches = [...story.patches].sort((a, b) => b.properties.area_ha - a.properties.area_ha);
   const centre = (f) => {
@@ -80,7 +81,7 @@ export function createExplorer(stage, story, say, $) {
     marks = on;
     $("my-marks").setAttribute("aria-pressed", String(marks));
     stage.set({ answers: marks });
-    told.textContent = marks ? "The 80 places I checked. Click one to read it." : "My checks are hidden again.";
+    told.textContent = marks ? `The 80 places I checked. ${click} one to read it.` : "My checks are hidden again.";
     label();
   }
   $("my-marks").addEventListener("click", () => showMarks(!marks));
@@ -163,7 +164,7 @@ export function createExplorer(stage, story, say, $) {
     $("explore").hidden = on;
     stage.explore(on);
     if (on) {
-      told.textContent = "Drag to move, scroll or pinch to come closer, right-drag or two fingers to tilt. Click a yellow patch.";
+      told.textContent = `Drag to move, ${how}. ${click} a yellow patch.`;
       $("leave-map").focus({ preventScroll: true });
     } else {
       showLens(false);
