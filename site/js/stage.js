@@ -179,6 +179,7 @@ export function createStage(root, story, base) {
     caption.firstElementChild.textContent = `Winter 202${view.winter + 3}-2${view.winter + 4}, natural colour. A satellite picture, not model output.${map && view.camera?.pitch ? " Height drawn 2x." : ""}`;
     if (!map) return draw();
     still.hidden = chip.hidden = true;
+    if (map.getLayer("place")) map.setLayoutProperty("place", "visibility", view.camera.pitch > 65 ? "none" : "visible"); // not under the headline
     map.setPaintProperty("h2", "raster-opacity", view.winter === 2 ? 1 : 0);
     const on = view.only ? ["case", ["==", ["get", "id"], view.only], 1, 0] : view.patches ? 1 : 0;
     map.setPaintProperty("patch-edge", "line-opacity", on);
@@ -274,6 +275,7 @@ export function createStage(root, story, base) {
     map.addLayer({ id: "river", type: "line", source: "outside", "source-layer": "waterway", minzoom: 8, filter: ["==", ["get", "class"], "river"], paint: { "line-color": C.water, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 13, 3] } }, under);
     map.addLayer({ id: "road", type: "line", source: "outside", "source-layer": "transportation", minzoom: 9, filter: ["in", ["get", "class"], ["literal", ["trunk", "primary", "secondary"]]], paint: { "line-color": C.road, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 13, 3] } }, under);
     map.addLayer({ id: "place", type: "symbol", source: "outside", "source-layer": "place", minzoom: 10, filter: ["in", ["get", "class"], ["literal", ["city", "town", "village"]]], layout: { ...name, "text-size": 12, "text-padding": 24 }, paint: { "text-color": ["case", ["within", story.area], C.white, C.ink], "text-halo-color": ["case", ["within", story.area], "rgba(22,24,28,0.75)", "rgba(243,244,242,0.8)"], "text-halo-width": 1.3 } }, "patch-edge");
+    paint();
   }
 
   function fail() {
