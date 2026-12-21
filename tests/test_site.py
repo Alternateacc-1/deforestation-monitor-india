@@ -165,6 +165,8 @@ def test_the_names_are_the_plain_ones():
     # the change is drawn on the picture
     assert "sheet-marks" not in html and html.index('id="sheet-change"') < html.index("<b>The gate")
     assert 'id="all-checks">See all 80 checks on the map</a>' in html
+    first = html[html.index('class="slab"') : html.index('class="beat"')]
+    assert "greenness rule" in first and "%" not in first  # the guess further down is not given away
     assert "Did forest go inside the small square?" in game and "Your guess: " in SCRIPT["score.js"]
     for old in (
         "Can you see it",
