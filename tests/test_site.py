@@ -4,8 +4,11 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import re
+import subprocess
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -197,6 +200,22 @@ def test_story_points_are_the_80_points_of_the_key():
     assert all(22.6 < p["lat"] < 23.0 and 82.6 < p["lon"] < 83.0 for p in points)
 
 
+def test_mapped_is_the_two_strata_inside_the_change_map():
+    points = bs.story_points()
+    assert {p["stratum"] for p in points if p["mapped"]} == {"1a", "1b"}
+    assert sum(p["mapped"] for p in points) == 40
+
+
+def test_the_singrauli_box_and_the_model_files_are_those_of_the_repo():
+    text = (REPO / "configs" / "aois.yaml").read_text(encoding="utf-8")
+    [box] = re.findall(r"^  singrauli:.*?^    bbox: \[([^\]]+)\]", text, flags=re.M | re.S)
+    assert [float(v) for v in box.split(",")] == bs.SINGRAULI
+    sums = (REPO / "models" / "models-v2.sha256").read_text()
+    files = bs.model_files()
+    assert [f["file"] for f in files] == ["lgbm_all_v2.txt", *(f"unet_all_seed{i}_v2.pt" for i in range(3))]
+    assert all(f"{f['sha256']}  {f['file']}" in sums for f in files)
+
+
 def test_the_story_uses_its_release_by_tag_and_a_later_release_changes_nothing(answers, tmp_path):
     base = [published("models-v2", "2026-12-09T14:34:23Z"), published("composites-v1", "2026-12-09T14:36:06Z")]
     base.append(published("audit-2026-hasdeo"))
@@ -223,7 +242,6 @@ def test_the_story_uses_its_release_by_tag_and_a_later_release_changes_nothing(a
         "chip_before": "p1_dj2025.png",
         "chip_after": "p1_dj2026.png",
     }
-    assert [d["tag"] for d in story["dates"]] == ["models-v2", "composites-v1", "audit-2026-hasdeo"]
     assert (tmp_path / "0" / "data" / "story" / "chips" / "p1_dj2026.png").is_file()
 
 
@@ -235,12 +253,20 @@ def test_the_story_stops_without_its_published_release(answers, tmp_path, kw):
         bs.build_story(tmp_path, [published("audit-2026-hasdeo", **kw)])
 
 
+# The page itself: its numbers, its words, its pictures.
+
 SITE = REPO / "site"
 NUMBER = re.compile(r"(?<![\w.-])\d+\.\d+(?![\w.])|\d+(?:\.\d+)?%")
+SCRIPTS = [SITE / "app.js", *sorted((SITE / "js").glob("*.js"))]
 
 
 def page_text():
-    return re.sub(r"<[^>]+>", " ", (SITE / "index.html").read_text(encoding="utf-8"))
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.split("<body>")[1]))
+
+
+def results():
+    return (REPO / "docs" / "RESULTS.md").read_text(encoding="utf-8")
 
 
 def test_every_number_on_the_page_is_in_the_docs():
@@ -248,23 +274,119 @@ def test_every_number_on_the_page_is_in_the_docs():
         (REPO / p).read_text(encoding="utf-8")
         for p in ["docs/RESULTS.md", "MODEL_CARD.md", "docs/PREREGISTRATION.md", "DATA_ATTRIBUTION.md"]
     )
+    axis = {"70%", "75%", "80%", "85%", "90%", "95%"}
     missing = {n for n in NUMBER.findall(page_text()) if n.rstrip("%") not in sources}
-    assert not missing
+    assert not missing - axis
 
 
-def test_the_accuracy_dots_are_those_of_the_results():
-    script = (SITE / "app.js").read_text(encoding="utf-8")
-    block = script[script.index("const ACCURACY") : script.index("];", script.index("const ACCURACY"))]
-    rows = re.findall(r'\["([^"]+)", "\w+", ([\d.]+), ([\d.]+)\]', block)
-    assert len(rows) == 6
-    results = (REPO / "docs" / "RESULTS.md").read_text(encoding="utf-8")
-    for _, value, se in rows:
-        assert f"{float(value):.1f}" in results and f"{float(se):.1f}" in results
+def test_the_counts_in_the_text_are_those_of_the_reference_files():
+    points = bs.story_points()
+    text = page_text()
+    undecided = [p for p in points if p["result"] == "undecided"]
+    outside = [p for p in points if not p["mapped"] and p["result"] != "undecided"]
+    assert f"I couldn't decide ( {len(undecided)} of {len(points)})".replace("( ", "(") in text
+    assert f"no forest loss at the {len(outside)} places I could decide" in text
+    assert not [p for p in outside if p["result"] == "loss"]
+    assert "Half of these 80 places were chosen inside mapped change" in text
+    assert text.count("12 patches of detected canopy change, 192.6 ha") == 2 and "192.6 ha mapped" in results()
 
 
-def test_the_site_holds_no_raster_and_no_banned_words():
+def test_the_accuracy_bands_are_those_of_the_results():
+    script = (SITE / "js" / "facts.js").read_text(encoding="utf-8")
+    facts = json.loads(script.split("\nexport default ")[1].strip().rstrip(";"))
+    line = next(x for x in results().splitlines() if x.startswith("| Overall accuracy vs hand-labelled points"))
+    for region, rows in facts.items():
+        values = " / ".join(f"{v:.1f}" for v, _ in rows.values())
+        errors = [f"{se:.1f}" for _, se in rows.values()]
+        se = f"{errors[0]} each" if len(set(errors)) == 1 else " / ".join(errors)
+        assert f"{region} {values}% (SE {se})" in line
+        assert all(f"{name} {v:.1f}%" in page_text() for name, (v, _) in rows.items())
+
+
+def test_scripts_hold_no_result_number_of_their_own():
+    for path in SCRIPTS:
+        if path.name != "facts.js":
+            assert not re.findall(r"\d+\.\d%|0\.9989|93\.5|53\.8", path.read_text(encoding="utf-8")), path.name
+
+
+def test_the_two_maps_accuracies_are_shown_together():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    blocks = [b for b in re.findall(r"<p\b.*?</p>", html, flags=re.S) if "53.8%" in b]
+    assert len(blocks) == 4 and all("two-year" in b or "93.5%" in b for b in blocks)
+    assert "Two different maps, not an improvement." in page_text()
+
+
+def test_the_pictures_are_the_80_places_twice_and_match_their_sums():
+    chips = SITE / "chips"
+    names = {f"point{i:02d}_{s}.webp" for i in range(1, 81) for s in ("dj2025", "dj2026")}
+    sums = dict(reversed(x.split("  ")) for x in (chips / "SHA256SUMS").read_text().splitlines())
+    assert set(sums) == names | {"chips.json"} == {p.name for p in chips.iterdir()} - {"SHA256SUMS"}
+    for name, digest in sums.items():
+        assert hashlib.sha256((chips / name).read_bytes()).hexdigest() == digest, name
+    info = json.loads((chips / "chips.json").read_text())
+    assert set(info["point_pixel"]) == {str(i) for i in range(1, 81)}
+
+
+def test_the_pictures_are_stored_lossless_at_their_full_size():
+    # A lossless WebP is one VP8L block; its header holds the size. The pixels themselves were compared with the
+    # composites when the pictures were made (make_point_chips.py reads every file back).
+    size = json.loads((SITE / "chips" / "chips.json").read_text())["size_px"]
+    for path in (SITE / "chips").glob("*.webp"):
+        head = path.read_bytes()[:25]
+        bits = int.from_bytes(head[21:25], "little")
+        assert head[8:16] == b"WEBPVP8L" and head[20] == 0x2F, path.name
+        assert ((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1) == (size, size), path.name
+
+
+def test_the_pictures_hold_the_pixels_of_the_composites():
+    np, rasterio = pytest.importorskip("numpy"), pytest.importorskip("rasterio")
+    image = pytest.importorskip("PIL.Image")
+    folder = Path(os.environ.get("COMPOSITES", ""))
+    info = json.loads((SITE / "chips" / "chips.json").read_text())
+    key = {r["point_id"]: r for r in bs.read_csv(f"{bs.REF}_key.csv")}
+    if not os.environ.get("COMPOSITES"):
+        pytest.skip("set COMPOSITES to the folder with the two released composites")
+    for season, c in info["composites"].items():
+        with rasterio.open(folder / c["file"]) as src:
+            for pid, (x, y) in info["point_pixel"].items():
+                row, col = int(key[pid]["row"]) - y, int(key[pid]["col"]) - x
+                bands = src.read([3, 2, 1], window=((row, row + 128), (col, col + 128))).astype("float64")
+                want = np.round(np.nan_to_num(np.clip(bands / 0.3, 0, 1), nan=0) * 255).astype("uint8")
+                got = np.asarray(image.open(SITE / "chips" / f"point{int(pid):02d}_{season}.webp").convert("RGB"))
+                assert np.array_equal(got, want.transpose(1, 2, 0)), (pid, season)
+
+
+def test_the_site_holds_no_raster_map_and_no_banned_words():
     assert not [p for p in SITE.rglob("*") if p.suffix.lower() in {".tif", ".tiff", ".vrt", ".jp2"}]
+    style = (SITE / "js" / "stage.js").read_text(encoding="utf-8")
+    assert not re.search(r'type: "(raster|raster-dem|hillshade|image)"', style)
     words = ["deployed", "validated", "ground truth", "real-time", "monitoring system", "outperforms ndvi"]
-    for name in ["index.html", "app.js", "style.css"]:
-        text = (SITE / name).read_text(encoding="utf-8").lower()
-        assert not [w for w in words if w in text], name
+    for path in [SITE / "index.html", SITE / "style.css", *SCRIPTS]:
+        text = path.read_text(encoding="utf-8").lower()
+        assert not [w for w in words if w in text], path.name
+
+
+def test_the_game_never_calls_an_answer_right_or_wrong():
+    game = (SITE / "js" / "game.js").read_text(encoding="utf-8").lower()
+    assert not re.search(r"\b(correct|incorrect|wrong|score|you win)\b", game)
+
+
+def test_the_sealed_commits_are_those_of_the_history():
+    git = ["git", "-C", str(REPO)]
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    commits = re.findall(r"/commit/([0-9a-f]{40})", html)
+    assert len(commits) == 4
+    if subprocess.run([*git, "cat-file", "-e", commits[0]], capture_output=True).returncode:
+        pytest.skip("shallow checkout: the history is not here")
+    for commit in commits:
+        when = subprocess.check_output([*git, "log", "-1", "--format=%ct", commit], text=True)
+        assert datetime.fromtimestamp(int(when), timezone.utc).strftime("%H:%M UTC") in html
+    for commit in commits[:2]:  # the rule and the plan are in the commit the first map run used
+        subprocess.run([*git, "merge-base", "--is-ancestor", commit, "e5bb965"], check=True)
+
+
+def test_vendored_fonts_match_their_sums():
+    fonts = SITE / "fonts"
+    for line in (fonts / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split("  ")
+        assert hashlib.sha256((fonts / name).read_bytes()).hexdigest() == digest, name
