@@ -72,9 +72,9 @@
     <div class="scale" id="scale" aria-hidden="true" hidden><span class="hectare"></span><span>Small square: 1 ha<br>1 pixel = 10 m</span></div>
     <div class="panel" id="game-card">
       <div class="rules">
-        <h2>Can you see it?</h2>
-        <p>Same place, two winters. Five places, picked at random from the 80 I checked by eye. Did forest go there? You see my answer and the map's only after yours.</p>
-        <p class="small">Forest lost means: forest became open ground, in a cleared patch of about 1 ha or more. Still forest means: no such loss. I also used the single pictures of each winter and an undated high-resolution view, which are not shown here.</p>
+        <h2 id="check-title">Spot the change</h2>
+        <p>Same place, two winters. Five places, picked at random from the 80 I checked by eye. Did forest go inside the small square? You see my answer and the map's only after yours.</p>
+        <p class="small">The square is 1 ha. My answer is for the single 10 m pixel at its centre. Forest lost means: forest became open ground, in a cleared patch of about 1 ha or more. Still forest means: no such loss. I also used the single pictures of each winter and an undated high-resolution view, which are not shown here.</p>
         <div class="row"><button type="button" class="main" data-start>Start</button></div>
         <p class="failed">The places could not be loaded. Reload the page to try again, or read <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">the results</a>.</p>
         <p class="small">This is a game for the eye. <a href="#answers">Read the 80 answers as a list</a></p>
@@ -83,10 +83,11 @@
     </div>
   </section>
 
-  <section class="act explore" id="map" data-act="map" aria-label="Explore the map">
+  <section class="act explore" id="map" data-act="map" aria-labelledby="map-title">
     <div class="panel">
       <div class="finding">
-        <h2 id="map-title">Of the change it mapped, an estimated 93.5% was forest loss</h2>
+        <h2 id="map-title">Explore the map</h2>
+        <h3>Of the change it mapped, an estimated 93.5% was forest loss</h3>
         <p class="small">The pictures show what changed, not who caused it or whether it was legal.</p>
         <p>95% CI 87.1-100.0; one labeller, <button class="term" popovertarget="t-insample">in-sample</button>, this map only. An earlier two-year map: 53.8%. Two different maps, not an improvement.</p>
       </div>
@@ -137,12 +138,13 @@
   </div>
 </section>
 
-<section class="score" id="score" aria-label="How accurate is it?">
+<section class="score" id="score" aria-labelledby="score-title">
   <div class="wrap">
+    <h2 id="score-title">How accurate is it?</h2>
     <div class="paper">
       <p class="huge">0.9989</p>
       <div>
-        <h2 id="score-title">The score on paper</h2>
+        <h3>The score on paper</h3>
         <p>That is its overlap score (<button class="term" popovertarget="t-miou">mIoU</button>) against automatic labels at Hasdeo. Not a percentage.</p>
       </div>
       <aside class="rev memo" id="t3" tabindex="-1" aria-label="Technical note 3"><h3><b>T3</b> Where 0.9989 comes from</h3><p>0.9989 pools both training winters, 2022-23 and 2024-25, from <button class="term" popovertarget="t-oof">out-of-fold</button> block cross-validation.</p></aside>
@@ -177,7 +179,8 @@
 
 <section class="how" id="how" aria-labelledby="how-title">
   <div class="wrap">
-    <h2 id="how-title">How a map is made, step by step</h2>
+    <h2 id="how-title">How it works</h2>
+    <p class="lead">How a map is made, step by step</p>
     <div class="apart">
       <div class="square" id="square" data-step="0" aria-hidden="true">
         <div class="pile">

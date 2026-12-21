@@ -154,12 +154,16 @@ def test_the_names_are_the_plain_ones():
     nav = html[html.index('<nav aria-label="Sections">') : html.index("</header>")]
     names = ["Spot the change", "Explore the map", "How accurate is it?", "How it works", "Technical details"]
     assert re.findall(r">([^<>\n]+)</(?:a|button)>", nav) == names
-    assert "How a map is made, step by step</h2>" in html and "Satellite pictures (not model output)" in html
+    for link, name in re.findall(r'<a href="#(\w+)">([^<]+)</a>', nav):  # each name of the menu heads its section
+        section = html[re.search(rf'<section[^>]* id="{link}"', html).start() :]
+        assert re.search(r"<h2[^>]*>([^<]+)</h2>", section)[1] == name
+    assert "How a map is made, step by step</p>" in html and "Satellite pictures (not model output)" in html
     game = SCRIPT["game.js"]
     assert all(f'"{a}"' in game for a in ("Forest lost", "Still forest", "Can't tell"))
     assert all(f"<dt>{a}</dt>" in game for a in ("You", "My check", "The model's map"))
     everything = html + "".join(SCRIPT.values())
-    for old in ("Fly around", "For reviewers", "It went", "taken apart", "reviewer notes", "Reviewer's"):
+    assert "Did forest go inside the small square?" in game and "Your guess: " in SCRIPT["score.js"]
+    for old in ("Can you see it", "Did forest go here", "Fly around", "For reviewers", "It went", "taken apart", "reviewer notes", "Reviewer's"):
         assert old not in everything, old
 
 

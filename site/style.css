@@ -47,6 +47,8 @@ code { font: 0.92em/1.4 ui-monospace, Consolas, monospace; }
 .nb { white-space: nowrap; }
 
 section[id] { scroll-margin-top: 0; }
+#how { scroll-margin-top: var(--bar); }
+#score-title { margin-bottom: 1.4rem; }
 #appendix { scroll-margin-top: calc(var(--bar) - 2px); }
 :is(a, button, input, summary) { -webkit-tap-highlight-color: rgba(255, 212, 0, 0.3); }
 button, .button { font: 700 1rem/1.2 var(--sans); min-height: 2.75rem; padding: 0.6rem 1.1rem; border-radius: 0.4rem; border: 1.5px solid var(--ink);
@@ -210,6 +212,7 @@ html:not([data-now="check"]) .scale { display: none; }
 .explore .panel { grid-template-columns: minmax(0, 21fr) minmax(0, 40fr); gap: 1rem 2rem; align-items: start; }
 .finding { display: grid; gap: 0.5rem; }
 .finding h2 { font-size: clamp(1.4rem, 1.9vw, 1.75rem); }
+.finding h3 { font-size: 1.15rem; }
 .finding p { font-size: 0.97rem; line-height: 1.4; }
 .tools { display: grid; gap: 0.6rem; min-width: 0; }
 .tools button { padding: 0.5rem 0.9rem; }
