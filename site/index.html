@@ -171,13 +171,13 @@
     <div class="apart">
       <div class="square" id="square" data-step="0" aria-hidden="true">
         <div class="pile">
-          <div class="leaf l1"><img src="basemap/sheet_dj2025.webp" width="320" height="320" alt="" loading="lazy"></div>
-          <div class="leaf l2"><img src="basemap/sheet_dj2026.webp" width="320" height="320" alt="" loading="lazy"><i class="shutter"></i></div>
-          <div class="leaf l3"><img src="basemap/sheet_dj2026_nir.webp" width="320" height="320" alt="" loading="lazy"></div>
-          <div class="leaf l4"><svg viewBox="0 0 320 320" id="sheet-change"></svg></div>
-          <div class="leaf l5"><svg viewBox="0 0 320 320" id="sheet-marks"></svg></div>
+          <div class="leaf l1"><img src="basemap/sheet_dj2025.webp" width="640" height="640" alt="" loading="lazy"></div>
+          <div class="leaf l2"><img src="basemap/sheet_dj2026.webp" width="640" height="640" alt="" loading="lazy"><i class="shutter"></i></div>
+          <div class="leaf l3"><img src="basemap/sheet_dj2026_nir.webp" width="640" height="640" alt="" loading="lazy"></div>
+          <div class="leaf l4"><svg viewBox="0 0 640 640" id="sheet-change"></svg></div>
+          <div class="leaf l5"><svg viewBox="0 0 640 640" id="sheet-marks"></svg></div>
         </div>
-        <ul class="tags"><li>Pictures, not model output:</li><li>Winter 2024-25, natural colour</li><li>Winter 2025-26, natural colour</li><li>Winter 2025-26, false colour (near-infrared)</li><li>Change the map marked</li><li>What I saw</li></ul>
+        <ul class="tags"><li>Pictures, not model output:</li><li>Winter 2024-25, natural colour</li><li>Winter 2025-26, natural colour</li><li>Winter 2025-26, false colour (near-infrared, red, green)</li><li>Change the map marked</li><li>What I saw</li></ul>
         <div class="envelope"><svg viewBox="0 0 300 200"><path class="back" d="M2 60h296v138H2z"/></svg>
           <div class="letter"><b>The change rule and the checking plan, as sealed.</b></div>
           <svg viewBox="0 0 300 200"><path d="M2 60l148 84L298 60v138H2z"/></svg>
@@ -191,7 +191,7 @@
         <li data-step="2"><h3>Two winters, one gate</h3>
           <p>Every cloud-free Sentinel-2 view from December and January becomes one picture per winter. Too few clear views, and no map is published for that year.</p></li>
         <li data-step="3"><h3>The model, then the 1 ha rule</h3>
-          <p>In near-infrared, leaves shine. It is one of the six bands the model uses. Three copies each give a score. We average them. Here near-infrared is shown as green.</p>
+          <p>In near-infrared, leaves shine. It is one of the six bands the model uses. Three copies each give a score. We average them. Here near-infrared is shown as red, so forest looks red.</p>
           <p>Change means: forest one winter, not the next, in a patch of at least 1 ha. The small white square is 1 ha.</p></li>
         <li data-step="4"><h3>Published with a fingerprint</h3>
           <p>A scheduled job runs each 10 February and publishes every file with its SHA-256. Check this one yourself: your browser reads the patch file and works out its fingerprint.</p>

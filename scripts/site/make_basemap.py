@@ -11,7 +11,7 @@ Writes site/basemap/:
   relief/<z>/<x>/<y>.webp              height above BASE_M in terrarium code; as measured inside the mapped area, sloped
                                        down to zero just outside it, so that the area stands on a flat sheet
   still_<season>.webp                  the whole Hasdeo area in one picture, for browsers that cannot draw the map
-  sheet_<season>[_nir].webp            one square of 320 x 320 composite pixels, natural and near-infrared false colour
+  sheet_<season>[_nir].webp            one square of 640 x 640 composite pixels, natural and near-infrared false colour
   basemap.json, SHA256SUMS
 """
 
@@ -47,14 +47,14 @@ DEM = (
     "Copernicus_DSM_COG_10_N22_00_E082_00_DEM.tif",
     "4b5cd77e76e3248ad948fa4a6a2d0e5fa379573af7ca22cf79dbecac22c50694",
 )
-# bands shown as red, green and blue light; near-infrared goes to green, so that forest is bright green and not red
-BANDS = {"natural": ("red", "green", "blue"), "nir": ("red", "nir", "green")}
+# bands shown as red, green and blue light, in the order of the pre-registration entry; forest is red in "nir"
+BANDS = {"natural": ("red", "green", "blue"), "nir": ("nir", "red", "green")}
 # reflectance shown as black and as white for each band, then one curve (shoulder, gamma) and one colour strength
 NATURAL = {"black": [0.025, 0.0285, 0.0205], "white": [0.27, 0.21, 0.185], "curve": [2.2, 0.62, 0.95]}
 TONE = {
     ("hasdeo", "natural"): NATURAL,
     ("singrauli", "natural"): NATURAL,
-    ("hasdeo", "nir"): {"black": [0.02, 0.06, 0.029], "white": [0.30, 0.46, 0.24], "curve": [1.4, 0.8, 0.85]},
+    ("hasdeo", "nir"): {"black": [0.06, 0.02, 0.029], "white": [0.46, 0.30, 0.24], "curve": [1.4, 0.8, 0.85]},
 }
 ZOOMS = {
     "hasdeo": (5, 13),
@@ -65,7 +65,7 @@ TILE = 512
 R = 20037508.342789244  # half the width of the web map, m
 BASE_M = 430  # height that lies level with the flat sheet around the area
 SLOPE_M = 2500  # width of the slope outside the area, web map metres
-SHEET = (1340, 1450, 320)  # first column, first row and side of the square, composite pixels
+SHEET = (1180, 1290, 640)  # first column, first row and side of the square, composite pixels
 
 
 def sha256(path):

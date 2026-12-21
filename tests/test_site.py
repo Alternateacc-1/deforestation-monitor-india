@@ -429,12 +429,21 @@ def test_the_ground_pictures_match_their_sums():
 def test_every_picture_is_named_with_its_winter_and_colours():
     text = page_text()
     assert "natural colour. A satellite picture, not model output." in SCRIPT["stage.js"]
-    for name in ["Winter 2024-25, natural colour", "Winter 2025-26, natural colour", "false colour (near-infrared)"]:
+    for name in ["Winter 2024-25, natural colour", "Winter 2025-26, natural colour", "false colour (near-infrared, red, green)"]:
         assert name in text
     assert "Pictures, not model output" in text and "Drawn twice as high as it is" in text
     credit = "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018"
     assert credit in text and "do not incur any liability" in text
     assert text.count("not who caused it or whether it was legal") == 2
+
+
+def test_the_false_colour_bands_are_in_the_order_of_the_entry():
+    text = re.sub(r"\s+", " ", (REPO / "docs" / "PREREGISTRATION.md").read_text(encoding="utf-8"))
+    bands = re.search(r'BANDS = \{"natural": \((.*?)\), "nir": \((.*?)\)\}', basemap_script())
+    natural, nir = (re.findall(r'"(\w+)"', b) for b in bands.groups())
+    order = ", ".join({"nir": "near-infrared"}.get(b, b) for b in nir)
+    assert f"natural: {', '.join(natural)}; false colour: {order})" in text
+    assert "near-infrared is shown as red" in page_text() and "shown as green" not in page_text()
 
 
 def test_the_ground_pictures_are_a_fresh_cut_of_the_composites():
