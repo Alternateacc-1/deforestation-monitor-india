@@ -145,7 +145,8 @@ def test_no_commit_is_written_into_the_ci_line_and_the_command_names_the_release
 def test_the_page_never_flies_closer_than_the_pictures_are_sharp():
     base = json.loads((SITE / "basemap" / "basemap.json").read_text())
     assert f"const SHARP = {base['zooms']['hasdeo'][1]};" in SCRIPT["stage.js"]
-    assert "zoom: SHARP" in SCRIPT["stage.js"]  # the places of the game
+    assert SCRIPT["stage.js"].count("zoom: SHARP") == 2  # the places of the game and of Explore
+    assert "Math.min(c.zoom - 0.5, SHARP)" in SCRIPT["stage.js"]  # a picked patch
 
 
 def test_the_names_are_the_plain_ones():

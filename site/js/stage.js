@@ -167,9 +167,9 @@ export function createStage(root, story, base) {
     },
     shape: (geometry, down) => {
       const c = fit(boundsOf(geometry), size(), padding("map"));
-      return { ...c, zoom: Math.min(c.zoom - 0.5, 14.4), pitch: down ? 0 : 42, bearing: down ? 0 : -14 };
+      return { ...c, zoom: Math.min(c.zoom - 0.5, SHARP), pitch: down ? 0 : 42, bearing: down ? 0 : -14 };
     },
-    spot: (at, down) => ({ center: at, zoom: wide() ? 14.2 : 13.6, pitch: down ? 0 : 42, bearing: down ? 0 : -14, padding: padding("map") }),
+    spot: (at, down) => ({ center: at, zoom: SHARP, pitch: down ? 0 : 42, bearing: down ? 0 : -14, padding: padding("map") }),
   };
 
   const project = (c) => {

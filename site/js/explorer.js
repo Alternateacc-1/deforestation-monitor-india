@@ -82,7 +82,7 @@ export function createExplorer(stage, story, say, $) {
     $("my-marks").setAttribute("aria-pressed", String(marks));
     stage.set({ answers: marks });
     told.textContent = marks ? "The 80 places I checked. The marks show up close to the ground." : "My checks are hidden again.";
-    if (marks && stage.camera.zoom < 13.2) stage.go(cameras.spot(among, lensOn()), 1500);
+    if (marks && stage.camera.zoom < 12.9) stage.go(cameras.spot(among, lensOn()), 1500);
     label();
   });
   function label() {
