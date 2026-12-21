@@ -7,14 +7,16 @@ audit-<year>-<region> or audit-<year>-<region>-rN are kept, the latest re-run of
 pre-releases, dryrun-* and pilot-* releases never reach the site. Each kept release's run_manifest.json is read by
 plain URL: a PASS run that is not a dry run gives a layer (the patches GeoJSON and the chip PNGs, both checked
 against the manifest's sha256), an INSUFFICIENT_DATA year is listed with no maps, anything else is left out.
-No raster is ever copied. layers.json lists what was used; the build stops if the folder holds a .tif or is larger
-than 200 MB.
+No raster file (.tif) is ever copied; the pictures in site/basemap/ are committed display copies (make_basemap.py),
+and a build only copies them. layers.json lists what was used; the build stops if the folder holds a .tif or is
+larger than 200 MB.
 
 The story sections of the page use one release only, named by its tag (STORY_TAG, never "the latest"):
 data/story.json holds its patches, the mapped area (its STAC item geometry), its change-layer statement (from its
 summary.md), and the 80 Hasdeo validation points of that map with their stratum, answers and whether the map marked
 change there (reference/, committed files), plus per-stratum counts computed from them, the Singrauli bounding box and
-the sha256 list of the released models (models/); its patch chips go to data/story/chips/. Later releases change only
+the sha256 list of the released models (models/); its patch chips go to data/story/chips/, and the untouched patch file
+with its published sha256 to data/story/ (the page lets the browser check it). Later releases change only
 layers.json.
 """
 
@@ -176,7 +178,8 @@ def build_story(out, releases):
     [patches_name] = [n for n in names if n.endswith("_patches.geojson")]
     seasons = [manifest["before"]["season"], manifest["after"]["season"]]
     area_name = f"{manifest['aoi']}_{seasons[1]}.json"  # STAC item of the new season: the grid outline
-    patches = json.loads(fetch_checked(STORY_TAG, patches_name, manifest))
+    raw = fetch_checked(STORY_TAG, patches_name, manifest)
+    patches = json.loads(raw)
     area = json.loads(fetch_checked(STORY_TAG, area_name, manifest))
     summary = fetch_checked(STORY_TAG, "summary.md", manifest).decode()
     chips = out / "data" / "story" / "chips"
@@ -186,11 +189,14 @@ def build_story(out, releases):
             if not CHIP.fullmatch(name):
                 raise SystemExit(f"stop: {name} in chips.zip of {STORY_TAG} is not a plain PNG name")
             (chips / name).write_bytes(z.read(name))
+    (out / "data" / "story" / patches_name).write_bytes(raw)
+    file = {"name": patches_name, "path": f"data/story/{patches_name}", "sha256": names[patches_name]["sha256"]}
     keep = ("id", "area_ha", "chip_before", "chip_after")
     points = story_points()
     data = {
         "tag": STORY_TAG,
         "seasons": seasons,
+        "file": file,
         "area": area["geometry"],
         "patches": [
             {"type": "Feature", "properties": {k: f["properties"][k] for k in keep}, "geometry": f["geometry"]}
