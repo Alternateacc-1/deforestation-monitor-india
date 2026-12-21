@@ -1,75 +1,77 @@
-// The opening flight: the globe, then the two regions with their scores, then the change map at Hasdeo.
-// The scores and the change patches are never on screen together.
+// The opening flight: the globe, then the two mapped squares, then down over the hills of Hasdeo, one winter to the next.
 
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 export function createOpening(stage, $) {
   const { cameras } = stage;
-  const pins = $("pins");
+  const names = $("names");
   const beats = [...document.querySelectorAll("[data-beat]")];
-  const singrauli = [82.4375, 24.083];
-  const hasdeo = [82.8145, 22.838];
-  let beat = 1;
+  const at = { "name-singrauli": [82.437, 23.954], "name-hasdeo": [82.814, 22.709] };
+  beats.forEach((el) => (el.hidden = true));
   let run = 0; // a new run, or a skip, ends the one before it
 
-  function setBeat(n) {
-    beat = n;
+  function beat(n) {
     for (const el of beats) el.hidden = Number(el.dataset.beat) !== n;
-    pins.hidden = n !== 2;
+    names.hidden = n !== 1;
     place();
   }
 
   function place() {
-    if (pins.hidden) return;
-    for (const [id, at] of [["pin-hasdeo", hasdeo], ["pin-singrauli", singrauli]]) {
-      const [x, y] = stage.project(at);
-      const label = $(id).firstElementChild;
-      const room = pins.clientWidth - label.offsetWidth - 12; // keep the label inside the frame
-      $(id).style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-      label.style.left = `${Math.min(-8, room - x).toFixed(1)}px`;
+    if (names.hidden) return;
+    for (const [id, c] of Object.entries(at)) {
+      const [x, y] = stage.project(c);
+      $(id).style.transform = `translate(${x.toFixed(1)}px, ${(y + 14).toFixed(1)}px) translateX(-50%)`;
     }
   }
-  stage.onMove(place);
+  stage.onMove(() => {
+    // dark words over the pale ground, light words around the globe
+    document.documentElement.classList.toggle("landed", stage.camera.zoom > 5.5);
+    place();
+  });
 
-  const last = (duration) => {
-    setBeat(3);
-    stage.show({ patches: true });
-    return stage.go(cameras.area("opening"), duration);
-  };
+  function land(duration, winter = 1) {
+    beat(2);
+    stage.show({ winter, patches: winter === 2 });
+    return stage.go(stage.live ? cameras.land() : cameras.area("opening"), duration);
+  }
+
+  function rest() {
+    stage.set({ winter: 2, patches: true });
+    beat(3);
+    $("skip-flight").hidden = true;
+  }
 
   return {
-    get beat() { return beat; },
-    /** Still pictures: the regions with their scores on the first screen. */
-    still() {
-      run += 1;
-      stage.show({});
-      stage.go(cameras.regions(), 0);
-      setBeat(2);
-    },
     async play() {
       const mine = (run += 1);
       const on = () => mine === run;
       $("skip-flight").hidden = false;
       stage.show({});
-      await stage.go(cameras.regions(), 2200);
+      await stage.go(cameras.regions(), 2300);
       if (!on()) return;
-      setBeat(2);
-      await wait(3200);
+      beat(1);
+      await wait(250);
       if (!on()) return;
-      await last(1800);
-      if (on()) $("skip-flight").hidden = true;
+      stage.raise();
+      await wait(1050);
+      if (!on()) return;
+      await land(2600);
+      if (!on()) return;
+      await Promise.all([stage.ready(), wait(700)]);
+      if (on()) rest();
     },
-    /** End on the change map, from wherever the flight is. */
+    /** End over the hills, from wherever the flight is. */
     finish(duration = 0) {
       run += 1;
-      $("skip-flight").hidden = true;
-      return last(duration);
+      const there = land(duration, 2);
+      rest();
+      return there;
     },
-    /** The page has scrolled on: take the opening's labels off the map. */
+    /** The page has scrolled on. */
     leave() {
       run += 1;
       $("skip-flight").hidden = true;
-      pins.hidden = true;
+      names.hidden = true;
     },
   };
 }

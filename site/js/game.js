@@ -1,26 +1,16 @@
-// "Check it yourself": the visitor answers before the map's answer and mine are shown. Nothing is stored or sent.
-
-import { wipe } from "./wipe.js";
+// "Can you see it?": the land is the board. The visitor answers before my answer and the map's are shown.
+// Nothing is stored or sent.
 
 const ROUNDS = 5;
-const ANSWERS = [["yes", "Yes"], ["no", "No"], ["unsure", "Can't tell"]];
-const MINE = { loss: "yes", "not loss": "no", undecided: "unsure" };
-const pad = (n) => String(n).padStart(2, "0");
+const ANSWERS = [["loss", "It went"], ["not loss", "No loss"], ["undecided", "Can't tell"]];
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /** What I answered at a place, in words. */
 export function myAnswer(p) {
-  if (p.result === "loss") return "Yes, the forest went";
-  if (p.result === "undecided") return "I couldn't decide";
-  return p.person[0] === "forest" ? "No, it is still forest" : "No: it was not forest in either winter";
+  if (p.result === "loss") return "forest went";
+  if (p.result === "undecided") return "I couldn't settle this one";
+  return p.person[0] === "forest" ? "still forest" : "it was not forest in either winter";
 }
-
-export const pointChips = (p, chips) => ({
-  before: `chips/point${pad(p.id)}_dj2025.webp`,
-  after: `chips/point${pad(p.id)}_dj2026.webp`,
-  px: chips.size_px,
-  ring: chips.point_pixel[p.id],
-  name: `Place ${p.id}`,
-});
 
 /** The published patch a mapped place lies in. */
 export function patchAt(story, p) {
@@ -32,6 +22,19 @@ export function patchAt(story, p) {
   return p.mapped ? story.patches.find((f) => inside(f.geometry.coordinates[0])) : null;
 }
 
+/** The one switch of the page: the same ground, one winter later. */
+export function winterSwitch(stage, button, say) {
+  const set = (winter) => {
+    stage.set({ winter });
+    button.setAttribute("aria-pressed", String(winter === 2));
+  };
+  button.addEventListener("click", () => {
+    set(stage.winter === 1 ? 2 : 1);
+    say(`Winter ${stage.winter === 1 ? "2024-25" : "2025-26"}`);
+  });
+  return set;
+}
+
 function shuffle(list) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i -= 1) {
@@ -41,81 +44,122 @@ function shuffle(list) {
   return a;
 }
 
-export function createGame(stage, story, chips, $) {
+export function createGame(stage, story, chips, say, $) {
   const card = $("game-card");
+  const act = $("check");
   const { cameras } = stage;
+  const seen = new Set();
+  let round = []; // { p, answer } per answered place
   let deck = [];
-  let played = []; // { same } per answered place
-  let goal = ROUNDS;
-  let now = null; // the place on the card
+  let hard = false; // the second round: places I could not settle
+  let now = null; // the place on the board
   let answered = false;
+  let setWinter = () => {};
+  let turn = 0;
 
-  const unsure = story.points.filter((p) => p.result === "undecided").length;
-  const same = () => played.filter((r) => r.same).length;
-  const sentence = () => `We gave the same answer at ${same()} of ${played.length} places.`;
-  const marks = () => played.map((r) => `<li class="${r.same ? "same" : "other"}"><span class="sr-only">${r.same ? "same answer" : "different answer"}</span></li>`).join("");
+  const same = () => round.filter((r) => r.answer === r.p.result).length;
+  const at = (p) => [p.lon, p.lat];
+  const markOf = (r, who, side) => ({ lon: r.p.lon, lat: r.p.lat, kind: who === "you" ? r.answer : r.p.result, who, offset: side ? [side, 0] : [0, 0] });
+  const chip = (p) => ({ name: `chips/point${String(p.id).padStart(2, "0")}_dj`, px: chips.size_px, at: chips.point_pixel[p.id], place: at(p) });
 
-  function view(duration = 1200) {
-    if (!now) {
-      stage.show({});
-      return stage.go(cameras.area("check"), duration);
+  function scale() {
+    const { zoom } = stage.camera;
+    const metre = (512 * 2 ** zoom) / (40075016.7 * Math.cos((22.8 * Math.PI) / 180));
+    $("scale").style.setProperty("--hectare", `${(100 * metre).toFixed(1)}px`);
+  }
+
+  function view(duration = 1400) {
+    $("scale").hidden = !now;
+    act.classList.toggle("playing", Boolean(now));
+    if (now) {
+      const last = round.at(-1);
+      const patch = answered && patchAt(story, now);
+      stage.show({ here: at(now), chip: chip(now), winter: answered ? 2 : 1, only: patch ? patch.properties.id : null, marks: answered ? [markOf(last, "you", -17), markOf(last, "me", 17)] : [] });
+      return stage.go(cameras.place(at(now)), duration).then(scale);
     }
-    const patch = answered && patchAt(story, now);
-    stage.show({ here: [now.lon, now.lat], only: patch ? patch.properties.id : null });
-    return stage.go(cameras.place([now.lon, now.lat], "check"), duration);
+    if (!round.length) {
+      stage.show({});
+      return stage.go(cameras.area("play"), duration);
+    }
+    stage.show({ winter: 2, patches: true, route: round.map((r) => r.p), marks: round.flatMap((r) => [markOf(r, "you", -17), markOf(r, "me", 17)]) });
+    return stage.go(cameras.route(round.map((r) => r.p)), duration);
   }
 
-  function next() {
-    if (!deck.length) deck = shuffle(story.points);
+  async function next() {
+    const mine = (turn += 1);
     now = deck.pop();
+    seen.add(now.id);
     answered = false;
-    card.innerHTML = `<p class="progress" tabindex="-1">Place ${played.length + 1} of ${goal}</p>
-      <div class="pictures"></div>
-      <div class="ask"><h3 id="ask">Did the forest go?</h3>
-      <div class="answers" role="group" aria-labelledby="ask">${ANSWERS.map(([v, t]) => `<button type="button" data-answer="${v}">${t}</button>`).join("")}</div></div>
+    card.innerHTML = `<div class="look"><p class="progress" tabindex="-1">${hard ? "Hard one" : "Place"} ${round.length + 1} of ${ROUNDS}</p>
+      <button type="button" class="toggle big" data-winter aria-pressed="false" disabled>Show next winter</button></div>
+      <div class="ask"><h2 id="ask">Did forest go here?</h2>
+      <div class="answers" role="group" aria-labelledby="ask">${ANSWERS.map(([v, t], i) => `<button type="button" data-answer="${v}"><kbd>${i + 1}</kbd>${t}</button>`).join("")}</div></div>
       <div class="told" aria-live="polite"></div>`;
-    const pictures = wipe(card.querySelector(".pictures"), pointChips(now, chips));
-    card.querySelectorAll("[data-answer]").forEach((b) => b.addEventListener("click", () => tell(b.dataset.answer, pictures)));
-    view();
+    const flip = card.querySelector("[data-winter]");
+    setWinter = winterSwitch(stage, flip, say);
+    card.querySelectorAll("[data-answer]").forEach((b) => b.addEventListener("click", () => tell(b.dataset.answer)));
+    card.querySelector(".progress").focus({ preventScroll: true });
+    await view();
+    await stage.ready(); // both winters are there before one can be swapped for the other
+    if (mine === turn) flip.disabled = false;
   }
 
-  function tell(answer, pictures) {
+  async function tell(answer) {
+    const mine = (turn += 1);
     answered = true;
-    const agree = answer === MINE[now.result];
-    played.push({ same: agree });
-    stage.visit(now.id);
+    round.push({ p: now, answer });
     const patch = patchAt(story, now);
-    if (patch) pictures.outline(patch.geometry, [now.lon, now.lat]);
-    view(600);
-    const end = played.length >= goal;
+    const end = round.length >= ROUNDS;
+    card.querySelector("[data-winter]").disabled = false;
     card.querySelector(".ask").remove();
-    card.querySelector(".told").innerHTML = `<h3>${agree ? "We gave the same answer" : "We gave different answers"}</h3>
-      <dl><dt>You</dt><dd>${ANSWERS.find(([v]) => v === answer)[1]}</dd>
-      <dt>The map</dt><dd class="${now.mapped ? "marked" : ""}">${now.mapped ? "Marked change here" : "Marked no change here"}</dd>
-      <dt>Me</dt><dd>${myAnswer(now)}</dd></dl>
-      <div class="row"><button type="button" class="main" data-next>${end ? "See how it went" : "Next place"}</button>
-      ${!end && played.length >= 3 ? '<button type="button" data-stop>Stop here</button>' : ""}</div>`;
+    card.querySelector(".told").innerHTML = `<dl><div class="you"><dt>You</dt><dd>${ANSWERS.find(([v]) => v === answer)[1]}</dd></div>
+      <div class="me"><dt>Me</dt><dd>${myAnswer(now)}</dd></div>
+      <div class="map-said"><dt>The map</dt><dd>${patch ? '<span class="marked"></span>marked change here' : "marked nothing here"}</dd></div></dl>
+      <div class="row"><button type="button" class="main" data-next>${end ? "See your route" : "Next place"}</button>
+      ${!end && round.length >= 3 && !hard ? '<button type="button" data-stop>Stop here</button>' : ""}</div>`;
     const go = card.querySelector("[data-next]");
-    go.addEventListener("click", end ? finish : () => { next(); card.querySelector(".progress").focus({ preventScroll: true }); });
+    go.addEventListener("click", end ? finish : next);
     card.querySelector("[data-stop]")?.addEventListener("click", finish);
     go.focus({ preventScroll: true });
+    // on the land, one after the other: your mark, mine, then what the map drew
+    const r = round.at(-1);
+    setWinter(2);
+    stage.set({ here: null, marks: [markOf(r, "you", -17)] });
+    await pause(500);
+    if (mine !== turn) return;
+    stage.set({ marks: [markOf(r, "you", -17), markOf(r, "me", 17)] });
+    await pause(600);
+    if (mine !== turn || !patch) return;
+    stage.trace(patch.geometry);
+    stage.set({ only: patch.properties.id });
+  }
+
+  function start(difficult) {
+    hard = difficult;
+    round = [];
+    const left = story.points.filter((p) => !seen.has(p.id) && (!hard || p.result === "undecided"));
+    deck = shuffle(left.length >= ROUNDS ? left : story.points.filter((p) => !hard || p.result === "undecided"));
+    next();
   }
 
   function finish() {
+    turn += 1;
     now = null;
-    card.innerHTML = `<h2 tabindex="-1">${sentence()}</h2>
-      <ul class="marks" aria-label="Your places in order">${marks()}</ul>
-      <p class="small">Filled: the same answer. Hollow: a different one.</p>
-      <p>I am not an answer key. At ${unsure} of the ${story.points.length} places I could not decide either.</p>
-      <div class="row"><button type="button" class="main" data-more>Five more</button>
-      <a class="button" href="#map">See all 80 on the map</a></div>
-      <div class="row"><button type="button" data-save>Save as a picture</button><button type="button" data-share hidden>Share it</button></div>
-      <p class="small">The picture is made in your browser. Nothing is stored or sent.</p>`;
-    card.querySelector("[data-more]").addEventListener("click", () => {
-      goal = played.length + ROUNDS;
-      next();
-      card.querySelector(".progress").focus({ preventScroll: true });
-    });
+    const called = round.filter((r) => r.answer !== "undecided").length;
+    const unsure = story.points.filter((p) => p.result === "undecided").length;
+    card.innerHTML = `<div class="rules">${
+      hard
+        ? `<h2 tabindex="-1">You would call ${called} of these ${round.length}.</h2>
+           <p>These are the hard ones, not a fair sample. A call here doesn't make either of us right.</p>`
+        : `<h2 tabindex="-1">You and I gave the same answer at ${same()} of ${round.length}.</h2>
+           <p>I am not an answer key: at ${unsure} of the ${story.points.length} places I couldn't decide either. Half of the ${story.points.length} places were chosen inside mapped change, so this is not a score of the map.</p>`
+    }
+      <p class="small">Your route across the forest. Blue marks are yours, white ones mine.</p>
+      <div class="row">${hard ? '<button type="button" class="main" data-again>Five new places</button>' : '<button type="button" class="main" data-hard>Five I couldn\'t settle</button>'}
+      <a class="button" href="#map">Fly around</a>
+      <button type="button" data-save>Save as a picture</button><button type="button" data-share hidden>Share it</button></div></div>`;
+    card.querySelector("[data-hard]")?.addEventListener("click", () => start(true));
+    card.querySelector("[data-again]")?.addEventListener("click", () => start(false));
     card.querySelector("[data-save]").addEventListener("click", async () => {
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await picture()), download: "hasdeo-by-eye.png" });
       a.click();
@@ -132,33 +176,56 @@ export function createGame(stage, story, chips, $) {
     view();
   }
 
+  /** The route over the winter picture, drawn in the browser. */
   async function picture() {
     const c = Object.assign(document.createElement("canvas"), { width: 1200, height: 630 });
     const g = c.getContext("2d");
-    await Promise.all(["700 72px 'National Park'", "400 30px 'Atkinson Hyperlegible'"].map((f) => document.fonts.load(f)));
-    g.fillStyle = "#14261f";
-    g.fillRect(0, 0, 1200, 630);
-    g.fillStyle = "#f4f6f0";
-    g.font = "700 72px 'National Park'";
-    ["We gave the same answer", `at ${same()} of ${played.length} places.`].forEach((t, i) => g.fillText(t, 80, 170 + i * 84));
-    g.strokeStyle = "#f4f6f0";
-    g.lineWidth = 5;
-    played.forEach((r, i) => {
+    const land = Object.assign(new Image(), { src: "basemap/still_dj2026.webp" });
+    await Promise.all([land.decode(), ...["700 64px 'National Park'", "400 26px 'Atkinson Hyperlegible'"].map((f) => document.fonts.load(f))]);
+    const [west, south, east, north] = stage.bounds;
+    const top = 420; // rows of the still left out above the strip
+    const k = 1200 / land.width;
+    g.drawImage(land, 0, top / k, land.width, 630 / k, 0, 0, 1200, 630);
+    const spots = round.map(({ p }) => [((p.lon - west) / (east - west)) * 1200, ((north - p.lat) / (north - south)) * land.height * k - top]);
+    const inside = spots.filter(([, y]) => y > 20 && y < 420);
+    for (const [width, paint] of [[9, "#16181c"], [4, "#ffffff"]]) {
+      g.lineWidth = width;
+      g.strokeStyle = paint;
       g.beginPath();
-      g.arc(100 + (i % 20) * 52, 350 + Math.floor(i / 20) * 52, 17, 0, 2 * Math.PI);
-      r.same ? g.fill() : 0;
+      inside.forEach(([x, y]) => g.lineTo(x, y));
       g.stroke();
-    });
-    g.font = "400 30px 'Atkinson Hyperlegible'";
-    g.fillText("Did the forest go? Hasdeo Arand, checked by eye from satellite images.", 80, 500);
-    g.fillText(document.querySelector("link[rel=canonical]").href.replace("https://", ""), 80, 548);
+      inside.forEach(([x, y]) => (g.beginPath(), g.arc(x, y, 13, 0, 2 * Math.PI), g.stroke()));
+    }
+    g.fillStyle = "#f3f4f2";
+    g.fillRect(0, 430, 1200, 200);
+    g.fillStyle = "#16181c";
+    g.font = "700 64px 'National Park'";
+    g.fillText(hard ? `I would call ${round.filter((r) => r.answer !== "undecided").length} of these ${round.length} hard places.` : `We gave the same answer at ${same()} of ${round.length}.`, 50, 510);
+    g.font = "400 26px 'Atkinson Hyperlegible'";
+    g.fillText("Did forest go here? Hasdeo Arand, by eye. Picture: winter 2025-26, natural colour, Copernicus Sentinel-2.", 50, 558);
+    g.fillText(document.querySelector("link[rel=canonical]").href.replace("https://", ""), 50, 596);
     return new Promise((ok) => c.toBlob(ok, "image/png"));
   }
 
-  card.querySelector("[data-start]").addEventListener("click", () => {
-    next();
-    card.querySelector(".progress").focus({ preventScroll: true });
-  });
+  card.querySelector("[data-start]").addEventListener("click", () => start(false));
 
-  return { view };
+  // extras: keys 1 to 3, and holding the picture to look one winter ahead
+  addEventListener("keydown", (e) => {
+    const b = document.documentElement.dataset.now === "check" && !e.ctrlKey && !e.metaKey && !e.altKey && card.querySelectorAll("[data-answer]")[Number(e.key) - 1];
+    if (b) b.click();
+  });
+  let held = 0;
+  act.addEventListener("pointerdown", (e) => {
+    if (e.target !== act || !now || card.querySelector("[data-winter]").disabled) return;
+    held = stage.winter;
+    setWinter(held === 1 ? 2 : 1);
+  });
+  for (const e of ["pointerup", "pointercancel"]) {
+    addEventListener(e, () => {
+      if (held) setWinter(held);
+      held = 0;
+    });
+  }
+
+  return { view, resize: scale };
 }

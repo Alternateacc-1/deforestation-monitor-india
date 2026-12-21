@@ -1,99 +1,100 @@
-// The one map behind the first half of the page. Vector tiles only. It takes no touch, wheel or focus unless the
-// visitor chooses to explore. Until it is ready, or if it cannot run, a drawn version stands in at the same camera.
+// The one piece of ground behind the first half of the page. Inside the mapped squares it shows the project's own winter
+// pictures (basemap/, made by scripts/site/make_basemap.py); outside them a quiet vector sheet. It takes no touch, wheel
+// or focus unless the visitor chooses to fly around. Until it is ready, or if it cannot run, a still picture stands in.
 
 import { boundsOf, fit, flatProjection, svgPath } from "./geo.js";
 
-const TILES = "https://tiles.openfreemap.org";
+const OUTSIDE = "https://tiles.openfreemap.org"; // rivers, roads and names around the squares
 const LIBRARY = "vendor/maplibre-gl-6.23.0/maplibre-gl";
-const C = { land: "#e8ece2", sea: "#1e4540", lake: "#b4c8c4", forest: "#2c5a45", deep: "#14261f", change: "#f2b640", edge: "#8a5a08", light: "#f4f6f0" };
-const HANDLERS = ["dragPan", "scrollZoom", "touchZoomRotate", "doubleClickZoom", "keyboard"];
-const REGIONS = [81.75, 22.45, 83.45, 24.45]; // both regions with room for their labels
-const NEAR = 7; // from here in, the tiles are used: they hold forest from this zoom on
+export const C = { sheet: "#e6e8e6", sea: "#2a4350", land: "#dcded6", water: "#c3d0d3", road: "#cfd2cf", ink: "#16181c", mark: "#ffd400", white: "#ffffff", you: "#5fd3ea" };
+const LOOK = ["dragPan", "scrollZoom", "touchZoomRotate", "doubleClickZoom", "keyboard"];
+const TILT = ["dragRotate", "touchPitch"];
+const NEAR = 6.4; // from this zoom on the sheet replaces the globe
+const REGIONS = [82.0, 22.5, 83.25, 24.35]; // both squares with room for their names
+const HEIGHT = 2; // the ground is drawn twice as high as it is; the page says so
 const NONE = { type: "FeatureCollection", features: [] };
 const feature = (geometry, properties = {}) => ({ type: "Feature", geometry, properties });
+const local = (path) => new URL(`../${path}`, import.meta.url).href;
 
-function style() {
-  const label = { "text-font": ["Noto Sans Regular"], "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]] };
+function pictures(base, region, season) {
+  const [minzoom, maxzoom] = base.zooms[region];
+  return { type: "raster", tiles: [local(`basemap/${region}_${season}/`) + "{z}/{x}/{y}.webp"], tileSize: 512, minzoom, maxzoom, bounds: base.bounds[region] };
+}
+
+const photo = (id, opacity) => ({ id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-opacity-transition": { duration: 350 }, "raster-fade-duration": 200 } });
+
+function style(base) {
+  const [west, south, east, north] = base.bounds.hasdeo;
   return {
     version: 8,
     projection: { type: "globe" },
-    glyphs: `${TILES}/fonts/{fontstack}/{range}.pbf`,
-    transition: { duration: 900 },
-    sources: { osm: { type: "vector", url: `${TILES}/planet` }, world: { type: "geojson", data: new URL("../img/land.json", import.meta.url).href } },
+    glyphs: `${OUTSIDE}/fonts/{fontstack}/{range}.pbf`,
+    sources: {
+      world: { type: "geojson", data: local("img/land.json") },
+      h1: pictures(base, "hasdeo", "dj2025"),
+      h2: pictures(base, "hasdeo", "dj2026"),
+      s1: pictures(base, "singrauli", "dj2025"),
+      relief: { type: "raster-dem", encoding: "terrarium", tiles: [local("basemap/relief/") + "{z}/{x}/{y}.webp"], tileSize: 512, minzoom: base.relief_zooms[0], maxzoom: base.relief_zooms[1], bounds: [west - 0.02, south - 0.02, east + 0.02, north + 0.02] },
+    },
     layers: [
-      // the globe is drawn from one small file; the tiles of the whole world are large and slow
-      { id: "land", type: "background", paint: { "background-color": ["step", ["zoom"], C.sea, NEAR, C.land] } },
+      { id: "ground", type: "background", paint: { "background-color": ["step", ["zoom"], C.sea, NEAR, C.sheet] } },
       { id: "world", type: "fill", source: "world", maxzoom: NEAR, paint: { "fill-color": C.land, "fill-antialias": false } },
-      { id: "forest", type: "fill", source: "osm", "source-layer": "landcover", minzoom: NEAR, filter: ["==", ["get", "class"], "wood"], paint: { "fill-color": C.forest, "fill-antialias": false } },
-      { id: "water", type: "fill", source: "osm", "source-layer": "water", minzoom: NEAR, paint: { "fill-color": C.lake } },
-      { id: "river", type: "line", source: "osm", "source-layer": "waterway", minzoom: 8, filter: ["==", ["get", "class"], "river"], paint: { "line-color": C.lake, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 13, 2.4] } },
-      { id: "road", type: "line", source: "osm", "source-layer": "transportation", minzoom: 9, filter: ["in", ["get", "class"], ["literal", ["trunk", "primary", "secondary"]]], paint: { "line-color": "#a9b8a6", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.5, 13, 1.8] } },
-      { id: "place", type: "symbol", source: "osm", "source-layer": "place", minzoom: 9, filter: ["in", ["get", "class"], ["literal", ["city", "town", "village"]]], layout: { ...label, "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 13, 13], "text-padding": 14 }, paint: { "text-color": C.deep, "text-halo-color": "rgba(232,236,226,0.85)", "text-halo-width": 1.4 } },
     ],
   };
 }
 
-/** The labeller's answers as marks: filled = forest loss, ring = no loss, dashed ring = not decided. */
-function markImage(kind, visited) {
-  const size = 36;
-  const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
-  const g = canvas.getContext("2d");
-  const circle = (r, width, colour, dash = []) => {
-    g.setLineDash(dash);
+const frame = () => new Promise((ok) => (document.hidden ? setTimeout(ok, 16) : requestAnimationFrame(() => setTimeout(ok))));
+
+/** Pencil marks: a ring with a dot = forest went, a ring = no loss seen, a broken ring = not settled. */
+function markImage(kind, colour) {
+  const size = 48;
+  const g = Object.assign(document.createElement("canvas"), { width: size, height: size }).getContext("2d", { willReadFrequently: true });
+  g.lineCap = "round";
+  for (const [width, paint] of [[9, C.ink], [4.4, colour]]) {
+    g.setLineDash(kind === "undecided" ? [6, 9.7] : []);
     g.lineWidth = width;
-    g.strokeStyle = colour;
+    g.strokeStyle = paint;
     g.beginPath();
-    g.arc(size / 2, size / 2, r, 0, 2 * Math.PI);
+    g.arc(24, 24, 15, 0, 2 * Math.PI);
     g.stroke();
-  };
-  if (visited) {
-    circle(15.5, 4, C.deep);
-    circle(15.5, 2, C.light);
-  }
-  if (kind === "loss") {
-    g.fillStyle = C.light;
+    if (kind !== "loss") continue;
+    g.fillStyle = paint;
     g.beginPath();
-    g.arc(size / 2, size / 2, 8, 0, 2 * Math.PI);
+    g.arc(24, 24, paint === C.ink ? 8.5 : 6, 0, 2 * Math.PI);
     g.fill();
-    circle(9, 2.5, C.deep);
-  } else {
-    const dash = kind === "undecided" ? [5.2, 3.6] : [];
-    circle(8, 7, C.deep, dash);
-    circle(8, 3.6, C.light, dash);
   }
   return g.getImageData(0, 0, size, size);
 }
 
-export function createStage(root, story) {
+export function createStage(root, story, base) {
   const area = boundsOf(story.area);
   const poster = root.querySelector(".globe");
+  const still = root.querySelector(".still");
+  const chip = root.querySelector(".chip");
   const sketch = root.querySelector(".sketch");
+  const caption = root.querySelector(".caption");
   const holder = root.querySelector(".map");
-  const view = { camera: null, patches: false, only: null, dots: false, veil: false, here: null };
-  const visited = new Set();
+  const view = { camera: null, winter: 1, patches: false, only: null, marks: [], route: [], here: null, answers: false, chip: null };
   const listeners = [];
   let map = null; // set once the map is on screen
+  let library = null;
   let onPick = () => {};
-
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const size = () => [root.clientWidth, root.clientHeight];
+  const wide = () => root.clientWidth > 860;
 
-  // The free part of the frame: panels sit on the left on wide screens, and above or below the map on phones.
+  // The part of the frame that panels leave free.
   function padding(act) {
     const [w, h] = size();
-    const bar = 56;
-    if (w > 860) {
-      const panel = Math.min(w * 0.46, 480);
-      const right = act === "card" ? Math.min(w * 0.27, 320) + 80 : 40;
-      return { left: panel + 40, right, top: bar + 32, bottom: 32 };
-    }
-    const side = 16;
-    const under = { opening: 0.18, regions: 0.2, check: 0.63, card: 0.6 }[act] ?? 0.36;
-    return { left: side, right: side, top: { opening: h * 0.44, regions: h * 0.5 }[act] ?? bar + 12, bottom: h * under };
+    if (act === "play") return { left: 16, right: 16, top: 110, bottom: Math.min(document.getElementById("game-card").offsetHeight + 40, h * 0.62) };
+    if (act === "map") return { left: 24, right: 24, top: 84, bottom: wide() ? 270 : h * 0.5 };
+    return { left: 0, right: 0, top: h * (wide() ? 0.58 : 0.4), bottom: 0 }; // opening: the headline stands in the sky
   }
 
+  const flat = (c) => ({ ...c, pitch: 0, bearing: 0 });
   const cameras = {
     globe() {
-      // the same place and size on screen as the drawn globe, so one can fade into the other
+      // the same place and size on screen as the drawn globe, so one can take over from the other
       const [w, h] = size();
       const frame = root.getBoundingClientRect();
       const b = poster.getBoundingClientRect();
@@ -107,178 +108,291 @@ export function createStage(root, story) {
         center: [62, lat],
         zoom: Math.log2((radius * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512),
         padding: { left: Math.max(dx, 0), right: Math.max(-dx, 0), top: Math.max(dy, 0), bottom: Math.max(-dy, 0) },
+        pitch: 0,
+        bearing: 0,
       };
     },
     regions() {
-      const c = fit(REGIONS, size(), padding("regions"));
-      return { ...c, zoom: Math.max(c.zoom, NEAR + 0.02) };
+      const [w, h] = size();
+      const pad = wide() ? { left: w * 0.45, right: 40, top: 80, bottom: 40 } : { left: 20, right: 20, top: h * 0.46, bottom: 190 };
+      const c = fit(REGIONS, [w, h], pad);
+      return { ...c, zoom: Math.max(c.zoom, NEAR + 0.05), pitch: 0, bearing: 0 };
     },
-    area: (act) => fit(area, size(), padding(act)),
-    place: (at, act) => ({ center: at, zoom: 12.7, padding: padding(act) }),
-    shape: (geometry, act) => {
-      const c = fit(boundsOf(geometry), size(), padding(act));
-      return { ...c, zoom: Math.min(c.zoom - 0.4, 13) };
+    land: () => ({ center: [82.803, 22.818], zoom: wide() ? 12.2 : 11.4, pitch: wide() ? 74 : 70, bearing: -14, padding: padding("opening") }),
+    map: () => ({ center: [82.812, 22.826], zoom: wide() ? 11.75 : 10.6, pitch: wide() ? 58 : 46, bearing: -14, padding: padding("map") }),
+    flatMap: () => flat(fit(area, size(), padding("map"))),
+    area: (act = "play") => flat(fit(area, size(), padding(act))),
+    place: (at) => flat({ center: at, zoom: wide() ? 14.6 : 14.2, padding: padding("play") }),
+    route: (points) => {
+      const lon = points.map((p) => p.lon);
+      const lat = points.map((p) => p.lat);
+      const c = fit([Math.min(...lon) - 0.012, Math.min(...lat) - 0.012, Math.max(...lon) + 0.012, Math.max(...lat) + 0.012], size(), padding("play"));
+      return flat({ ...c, zoom: Math.min(c.zoom, 13.5) });
     },
+    shape: (geometry, down) => {
+      const c = fit(boundsOf(geometry), size(), padding("map"));
+      return { ...c, zoom: Math.min(c.zoom - 0.5, 14.4), pitch: down ? 0 : 42, bearing: down ? 0 : -14 };
+    },
+    spot: (at, down) => ({ center: at, zoom: wide() ? 14.2 : 13.6, pitch: down ? 0 : 42, bearing: down ? 0 : -14, padding: padding("map") }),
   };
 
   const project = (c) => {
-    if (map) {
-      const p = map.project(c);
-      return [p.x, p.y];
-    }
-    return flatProjection(view.camera, size())(c);
+    if (!map) return flatProjection(view.camera, size())(c);
+    const p = map.project(c);
+    return [p.x, p.y];
   };
 
+  // Without the map: the still picture and the outlines, seen straight down.
   function draw() {
     const [w, h] = size();
-    if (!view.camera || view.camera.zoom < 4) return (sketch.innerHTML = "");
+    if (map || !view.camera) return;
+    const far = view.camera.zoom < NEAR;
+    still.hidden = far || !root.classList.contains("drawn");
+    chip.hidden = still.hidden || !view.chip;
+    if (still.hidden) return void (sketch.innerHTML = "");
     const p = flatProjection(view.camera, [w, h]);
-    const patches = story.patches.filter((f) => (view.only ? f.properties.id === view.only : view.patches));
-    const s = story.singrauli;
-    const box = { type: "Polygon", coordinates: [[[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]]] };
-    const dot = (q) => {
-      const [x, y] = p([q.lon, q.lat]);
-      return `<circle class="${q.result.replace(" ", "-")}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`;
-    };
-    const here = view.here && p(view.here);
+    const [x0, y0] = p([base.bounds.hasdeo[0], base.bounds.hasdeo[3]]);
+    const [x1, y1] = p([base.bounds.hasdeo[2], base.bounds.hasdeo[1]]);
+    const src = local(`basemap/still_dj202${view.winter + 4}.webp`);
+    if (still.src !== src) still.src = src;
+    Object.assign(still.style, { left: `${x0}px`, top: `${y0}px`, width: `${x1 - x0}px`, height: `${y1 - y0}px` });
+    if (!chip.hidden) {
+      // the small lossless picture of the place, in its own size on the ground (10 m per pixel)
+      const px = (10 * 512 * 2 ** view.camera.zoom) / (40075016.7 * Math.cos((view.chip.place[1] * Math.PI) / 180));
+      const [x, y] = p(view.chip.place);
+      const from = local(`${view.chip.name}202${view.winter + 4}.webp`);
+      if (chip.src !== from) chip.src = from;
+      Object.assign(chip.style, { width: `${px * view.chip.px}px`, height: `${px * view.chip.px}px`, left: `${x - (view.chip.at[0] + 0.5) * px}px`, top: `${y - (view.chip.at[1] + 0.5) * px}px` });
+    }
+    const shown = story.patches.filter((f) => (view.only ? f.properties.id === view.only : view.patches));
     sketch.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    sketch.innerHTML = `<path class="area" d="${svgPath(story.area, p)}${svgPath(box, p)}"/>
-      ${patches.map((f) => `<path class="patch" d="${svgPath(f.geometry, p)}"/>`).join("")}
-      ${view.dots ? story.points.map(dot).join("") : ""}
-      ${here ? `<circle class="here" cx="${here[0].toFixed(1)}" cy="${here[1].toFixed(1)}" r="13"/>` : ""}`;
+    sketch.innerHTML = `<path class="frame" d="${svgPath(story.area, p)}"/>${shown.map((f) => outline(f.geometry, p)).join("")}${view.here ? ring(p(view.here), 28) : ""}${view.route.length > 1 ? `<polyline class="way" points="${view.route.map((q) => p([q.lon, q.lat]).join(",")).join(" ")}"/>` : ""}${view.marks.map((m) => mark(m, p([m.lon, m.lat]))).join("")}`;
   }
+  const ring = ([x, y], size, cls = "") => `<circle class="ring-edge ${cls}" cx="${x}" cy="${y}" r="${size}"/><circle class="ring ${cls}" cx="${x}" cy="${y}" r="${size}"/>`;
+  const mark = (m, [x, y]) => ring([x + m.offset[0] * 1.25, y], 9, `${m.who} ${m.kind.replace(" ", "-")}`) + (m.kind === "loss" ? ring([x + m.offset[0] * 1.25, y], 2, `${m.who} dot`) : "");
+  const outline = (g, p, cls = "") => `<path class="line-edge ${cls}" pathLength="1" d="${svgPath(g, p)}"/><path class="line ${cls}" pathLength="1" d="${svgPath(g, p)}"/>`;
 
-  function dotFeatures() {
-    return {
-      type: "FeatureCollection",
-      features: story.points.map((q) =>
-        feature({ type: "Point", coordinates: [q.lon, q.lat] }, { id: q.id, icon: `${q.result}${visited.has(q.id) ? "-visited" : ""}` }),
-      ),
-    };
-  }
+  const markFeature = (m) => feature({ type: "Point", coordinates: [m.lon, m.lat] }, { id: m.id ?? 0, icon: `${m.kind}-${m.who}`, offset: m.offset ?? [0, 0] });
 
   function paint() {
+    caption.hidden = !view.camera || view.camera.zoom < NEAR;
+    caption.firstElementChild.textContent = `Winter 202${view.winter + 3}-2${view.winter + 4}, natural colour. A satellite picture, not model output.${map && view.camera?.pitch ? " Height drawn 2x." : ""}`;
     if (!map) return draw();
-    const opacity = (on, v) => (on ? v : 0);
-    const change = view.only ? ["case", ["==", ["get", "id"], view.only], 1, 0] : view.patches ? 1 : 0;
-    map.setPaintProperty("patch-glow", "line-opacity", ["*", 0.55, change]);
-    map.setPaintProperty("patch-fill", "fill-opacity", ["*", 0.9, change]);
-    map.setPaintProperty("patch-edge", "line-opacity", change);
-    map.setPaintProperty("dots", "icon-opacity", opacity(view.dots, 1));
-    map.setPaintProperty("veil", "fill-opacity", opacity(view.veil, 0.74));
+    still.hidden = chip.hidden = true;
+    map.setPaintProperty("h2", "raster-opacity", view.winter === 2 ? 1 : 0);
+    const on = view.only ? ["case", ["==", ["get", "id"], view.only], 1, 0] : view.patches ? 1 : 0;
+    map.setPaintProperty("patch-edge", "line-opacity", on);
+    map.setPaintProperty("patch-line", "line-opacity", on);
+    map.setPaintProperty("answers", "icon-opacity", view.answers ? 1 : 0);
+    map.getSource("marks").setData({ type: "FeatureCollection", features: view.marks.map(markFeature) });
+    map.getSource("route").setData(view.route.length > 1 ? feature({ type: "LineString", coordinates: view.route.map((p) => [p.lon, p.lat]) }) : NONE);
     map.getSource("here").setData(view.here ? feature({ type: "Point", coordinates: view.here }) : NONE);
   }
 
   function show(next) {
-    Object.assign(view, { patches: false, only: null, dots: false, veil: false, here: null }, next);
+    Object.assign(view, { winter: 1, patches: false, only: null, marks: [], route: [], here: null, answers: false, chip: null }, next);
+    if (map) sketch.innerHTML = "";
     paint();
+  }
+
+  /** Flat views are drawn without relief, so that nothing bends the picture. */
+  function relief(on) {
+    if (Boolean(map.getTerrain()) !== on) map.setTerrain(on ? { source: "relief", exaggeration: HEIGHT } : null);
   }
 
   /** Move the camera. Resolves when it has arrived (or was replaced by another move). */
   function go(camera, duration = 1400) {
     view.camera = camera;
+    paint();
     if (!map) {
-      draw();
       listeners.forEach((f) => f());
       return Promise.resolve();
     }
-    if (!duration || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (camera.pitch) relief(true);
+    const end = () => camera === view.camera && !camera.pitch && relief(false);
+    if (!duration || calm.matches) {
       map.jumpTo(camera);
+      end();
       return Promise.resolve();
     }
     return new Promise((done) => {
       map.stop();
+      map.once("moveend", () => {
+        end();
+        done();
+      });
       map.flyTo({ ...camera, duration, essential: true });
-      map.once("moveend", done);
     });
   }
 
-  function addStory(m) {
+  // One kind of layer per frame: each new kind makes the graphics card compile a program, and together they would stop
+  // the page for half a second.
+  async function addStory(m) {
+    m.addLayer({ ...photo("s1", 1), maxzoom: 9.5 }); // shown only from afar: it has one winter, the switch has two
+    m.addLayer(photo("h1", 1));
+    m.addLayer(photo("h2", 0));
+    await frame();
     for (const kind of ["loss", "not loss", "undecided"]) {
-      m.addImage(kind, markImage(kind, false), { pixelRatio: 2 });
-      m.addImage(`${kind}-visited`, markImage(kind, true), { pixelRatio: 2 });
+      m.addImage(`${kind}-me`, markImage(kind, C.white), { pixelRatio: 2 });
+      m.addImage(`${kind}-you`, markImage(kind, C.you), { pixelRatio: 2 });
     }
-    const outside = [[60, 5], [100, 5], [100, 40], [60, 40], [60, 5]];
-    const s = story.singrauli;
-    const box = [[[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]], [s[0], s[1]]]];
+    const [w, s, e, n] = base.bounds.singrauli;
+    const box = [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
     const data = {
-      veil: feature({ type: "Polygon", coordinates: [outside, story.area.coordinates[0]] }),
-      area: { type: "FeatureCollection", features: [feature(story.area), feature({ type: "Polygon", coordinates: box })] },
+      frames: { type: "FeatureCollection", features: [feature(story.area), feature({ type: "Polygon", coordinates: box }, { far: true })] },
       patches: { type: "FeatureCollection", features: story.patches },
-      dots: dotFeatures(),
+      answers: { type: "FeatureCollection", features: story.points.map((p) => markFeature({ ...p, kind: p.result, who: "me" })) },
+      marks: NONE,
+      route: NONE,
       here: NONE,
     };
     for (const [id, d] of Object.entries(data)) m.addSource(id, { type: "geojson", data: d });
-    m.addLayer({ id: "veil", type: "fill", source: "veil", minzoom: 8, paint: { "fill-color": C.land, "fill-opacity": 0 } }, "place");
-    m.addLayer({ id: "area", type: "line", source: "area", paint: { "line-color": C.deep, "line-width": 1.6 } });
-    m.addLayer({ id: "patch-glow", type: "line", source: "patches", paint: { "line-color": C.change, "line-width": 9, "line-blur": 8, "line-opacity": 0 } });
-    m.addLayer({ id: "patch-fill", type: "fill", source: "patches", paint: { "fill-color": C.change, "fill-opacity": 0 } });
-    m.addLayer({ id: "patch-edge", type: "line", source: "patches", paint: { "line-color": C.edge, "line-width": 1, "line-opacity": 0 } });
-    m.addLayer({ id: "dots", type: "symbol", source: "dots", layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-size": ["interpolate", ["linear"], ["zoom"], 9.5, 0.5, 13, 1.1] }, paint: { "icon-opacity": 0 } });
-    m.addLayer({ id: "here", type: "circle", source: "here", paint: { "circle-radius": 13, "circle-color": "transparent", "circle-stroke-color": C.light, "circle-stroke-width": 3 } });
-    m.addLayer({ id: "here-edge", type: "circle", source: "here", paint: { "circle-radius": 16, "circle-color": "transparent", "circle-stroke-color": C.deep, "circle-stroke-width": 3 } });
+    const line = (id, source, paintProps, more = {}) => m.addLayer({ id, type: "line", source, layout: { "line-join": "round", "line-cap": "round" }, paint: paintProps, ...more });
+    const grow = (a, b) => ["interpolate", ["linear"], ["zoom"], 10, a, 15, b];
+    const near = ["step", ["zoom"], 1, 9.5, ["case", ["has", "far"], 0, 1]];
+    line("shadow", "frames", { "line-color": "rgba(22,24,28,0.35)", "line-width": 14, "line-blur": 12, "line-translate": [0, 5], "line-opacity": near });
+    line("frame", "frames", { "line-color": C.white, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 2, 9, 5, 13, 8], "line-opacity": near });
+    await frame();
+    line("patch-edge", "patches", { "line-color": C.ink, "line-width": grow(3.6, 7), "line-opacity": 0 });
+    line("patch-line", "patches", { "line-color": C.mark, "line-width": grow(1.8, 3.4), "line-opacity": 0 });
+    line("route-edge", "route", { "line-color": C.ink, "line-width": 5, "line-opacity": 0.7 });
+    line("route-line", "route", { "line-color": C.white, "line-width": 2.4, "line-dasharray": [0.2, 2.2] });
+    m.addLayer({ id: "here-edge", type: "circle", source: "here", paint: { "circle-radius": 27, "circle-color": "transparent", "circle-stroke-color": C.ink, "circle-stroke-width": 5, "circle-stroke-opacity": 0.6 } });
+    m.addLayer({ id: "here", type: "circle", source: "here", paint: { "circle-radius": 28, "circle-color": "transparent", "circle-stroke-color": C.white, "circle-stroke-width": 2.5 } });
+    const icons = { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-offset": ["get", "offset"] };
+    m.addLayer({ id: "answers", type: "symbol", source: "answers", minzoom: 12.8, layout: icons, paint: { "icon-opacity": 0 } });
+    m.addLayer({ id: "marks", type: "symbol", source: "marks", layout: { ...icons, "icon-size": 1.25 } });
+  }
+
+  /** The sheet around the squares: added late, and nothing waits for it. */
+  function addOutside() {
+    if (!map || map.getSource("outside")) return;
+    map.addSource("outside", { type: "vector", url: `${OUTSIDE}/planet` });
+    const under = "s1";
+    const name = { "text-font": ["Noto Sans Regular"], "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]] };
+    map.addLayer({ id: "water", type: "fill", source: "outside", "source-layer": "water", minzoom: NEAR, paint: { "fill-color": C.water } }, under);
+    map.addLayer({ id: "river", type: "line", source: "outside", "source-layer": "waterway", minzoom: 8, filter: ["==", ["get", "class"], "river"], paint: { "line-color": C.water, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 13, 3] } }, under);
+    map.addLayer({ id: "road", type: "line", source: "outside", "source-layer": "transportation", minzoom: 9, filter: ["in", ["get", "class"], ["literal", ["trunk", "primary", "secondary"]]], paint: { "line-color": C.road, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 13, 3] } }, under);
+    map.addLayer({ id: "place", type: "symbol", source: "outside", "source-layer": "place", minzoom: 10, filter: ["in", ["get", "class"], ["literal", ["city", "town", "village"]]], layout: { ...name, "text-size": 12, "text-padding": 24 }, paint: { "text-color": ["case", ["within", story.area], C.white, C.ink], "text-halo-color": ["case", ["within", story.area], "rgba(22,24,28,0.75)", "rgba(243,244,242,0.8)"], "text-halo-width": 1.3 } }, "patch-edge");
+  }
+
+  function fail() {
+    root.classList.remove("live");
+    root.classList.add("drawn");
+    document.documentElement.classList.add("no-map");
+    const m = map;
+    map = null;
+    if (view.camera?.pitch) view.camera = cameras.area("map");
+    draw();
+    listeners.forEach((f) => f("failed"));
+    setTimeout(() => m?.remove());
   }
 
   let loading = null;
   /** Load the library and put the live map in place of the drawing. Resolves true when it is on screen. */
   function load() {
     loading ??= (async () => {
-      const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `${LIBRARY}.css` });
-      document.head.append(css);
-      const { Map } = await import(`../${LIBRARY}.mjs`);
-      const m = new Map({ container: holder, style: style(), ...view.camera, maxZoom: 13, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, renderWorldCopies: false });
-      m.touchZoomRotate.disableRotation();
-      HANDLERS.forEach((h) => m[h].disable());
+      document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: `${LIBRARY}.css` }));
+      library = await import(`../${LIBRARY}.mjs`);
+      const m = new library.Map({ container: holder, style: style(base), ...view.camera, maxZoom: 15.5, maxPitch: 80, attributionControl: false, renderWorldCopies: false });
+      [...LOOK, ...TILT].forEach((h) => m[h].disable());
       m.getCanvas().tabIndex = -1;
-      m.setPadding(view.camera.padding);
+      m.getCanvas().setAttribute("aria-hidden", "true");
+      let broken = false;
+      m.on("error", (e) => {
+        if (!["h1", "h2", "relief"].includes(e.sourceId)) return; // the outside sheet is not needed
+        broken = true;
+        if (map) fail();
+      });
       await new Promise((ok, no) => {
         m.once("load", ok);
         setTimeout(() => no(new Error("map timeout")), 15000);
       });
-      addStory(m);
+      if (broken) throw new Error("the pictures did not load");
+      await addStory(m);
       m.jumpTo(view.camera); // the page may have moved on while the map was loading
       await new Promise((ok) => m.once("render", ok));
       map = m;
+      if (view.camera.pitch) relief(true);
       m.on("move", () => listeners.forEach((f) => f()));
       m.on("click", (e) => {
         const box = [[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]];
-        const hits = m.queryRenderedFeatures(box, { layers: ["dots", "patch-fill"] });
-        const away = (f) => Math.hypot(...project(f.geometry.coordinates).map((v, i) => v - [e.point.x, e.point.y][i]));
-        const dots = hits.filter((f) => f.layer.id === "dots").sort((a, b) => away(a) - away(b));
-        const hit = dots[0] ?? hits[0];
-        if (hit) onPick(hit.layer.id === "dots" ? "point" : "patch", hit.properties.id);
+        const layers = view.answers && m.getZoom() >= 12.8 ? ["answers", "patch-line"] : ["patch-line"];
+        const hits = m.queryRenderedFeatures(box, { layers });
+        const hit = hits.find((f) => f.layer.id === "answers") ?? hits[0];
+        if (hit) onPick(hit.layer.id === "answers" ? "point" : "patch", hit.properties.id);
       });
-      m.jumpTo(view.camera);
-      paint();
       root.classList.add("live");
+      root.classList.remove("drawn");
+      sketch.innerHTML = "";
+      paint();
       return true;
     })().catch(() => {
       root.classList.add("drawn");
+      draw();
       return false;
     });
     return loading;
   }
 
-  new ResizeObserver(() => view.camera && listeners.forEach((f) => f("resize"))).observe(root);
+  new ResizeObserver(() => view.camera && (draw(), listeners.forEach((f) => f("resize")))).observe(root);
 
   return {
-    cameras, go, show, load, project,
-    get camera() { return view.camera; },
+    cameras, go, show, load, project, addOutside, bounds: base.bounds.hasdeo,
     get live() { return Boolean(map); },
-    stop: () => map?.stop(),
+    get camera() { return map ? { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } : view.camera; },
+    get winter() { return view.winter; },
     onMove: (f) => listeners.push(f),
     onPick: (f) => (onPick = f),
-    visit(id) {
-      visited.add(id);
-      map?.getSource("dots").setData(dotFeatures());
+    set(next) {
+      Object.assign(view, next);
+      paint();
     },
-    /** Clicks reach the map in the explorer; dragging and zooming only after "Explore the map". */
+    /** Resolves when both winters are drawn for the present view (or after 6 s). */
+    async ready() {
+      if (!map) return;
+      const end = performance.now() + 6000;
+      while (map && performance.now() < end && !(map.isSourceLoaded("h1") && map.isSourceLoaded("h2"))) await new Promise((ok) => setTimeout(ok, 60));
+    },
+    /** Run a patch outline around its edge once (the map layer keeps it afterwards). */
+    trace(geometry) {
+      if (!map || calm.matches) return;
+      sketch.setAttribute("viewBox", `0 0 ${size().join(" ")}`);
+      sketch.innerHTML = outline(geometry, project, "run");
+      map.once("movestart", () => map && (sketch.innerHTML = "")); // drawn for this view only
+      setTimeout(() => map && (sketch.innerHTML = ""), 1300);
+    },
+    /** Put the relief on while nothing moves, so that the flight does not stop for it. */
+    raise: () => map && relief(true),
+    /** Clicks reach the map only in the map act. */
     clickable: (on) => (root.inert = !on),
     explore(on) {
       if (!map) return;
-      HANDLERS.forEach((h) => map[h][on ? "enable" : "disable"]());
+      [...LOOK, ...TILT].forEach((h) => map[h][on ? "enable" : "disable"]());
       map.getCanvas().tabIndex = on ? 0 : -1;
       if (on) map.getCanvas().focus({ preventScroll: true });
+    },
+    tilt: (on) => map && TILT.forEach((h) => map[h][on ? "enable" : "disable"]()),
+    /** A second small map of the other winter, kept on the same ground as the main one. */
+    lens(box, name) {
+      const other = () => (view.winter === 1 ? "h2" : "h1");
+      const s = { version: 8, sources: { h1: pictures(base, "hasdeo", "dj2025"), h2: pictures(base, "hasdeo", "dj2026"), patches: { type: "geojson", data: { type: "FeatureCollection", features: story.patches } } },
+        layers: [{ id: "ground", type: "background", paint: { "background-color": C.sheet } }, ...["h1", "h2"].map((id) => ({ id, type: "raster", source: id, paint: { "raster-fade-duration": 0 } })),
+          { id: "e", type: "line", source: "patches", paint: { "line-color": C.ink, "line-width": 5 } }, { id: "l", type: "line", source: "patches", paint: { "line-color": C.mark, "line-width": 2.6 } }] };
+      const small = new library.Map({ container: box, style: s, interactive: false, attributionControl: false, center: [82.8, 22.8], zoom: 11, maxZoom: 15.5 });
+      small.getCanvas().tabIndex = -1;
+      small.getCanvas().setAttribute("aria-hidden", "true");
+      const follow = () => {
+        if (!map || box.closest("[hidden]")) return;
+        name.textContent = `Winter 202${6 - view.winter}-2${7 - view.winter}`;
+        const a = box.getBoundingClientRect();
+        const b = root.getBoundingClientRect();
+        small.jumpTo({ center: map.unproject([a.left - b.left + a.width / 2, a.top - b.top + a.height / 2]), zoom: map.getZoom(), bearing: map.getBearing() });
+        if (small.isStyleLoaded()) for (const id of ["h1", "h2"]) small.setLayoutProperty(id, "visibility", id === other() ? "visible" : "none");
+      };
+      small.once("load", follow);
+      listeners.push(follow);
+      return follow;
     },
   };
 }

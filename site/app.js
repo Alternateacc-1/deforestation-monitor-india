@@ -1,11 +1,13 @@
 // The story page. Data: data/story.json (written by scripts/site/build_site.py from the release audit-2026-hasdeo,
-// reference/ and models/), chips/chips.json (scripts/site/make_point_chips.py) and layers.json (the release list).
+// reference/ and models/), basemap/ (scripts/site/make_basemap.py), chips/ (scripts/site/make_point_chips.py) and
+// layers.json (the release list).
 // Without this script the page is plain text with every number and link.
 
 import { createExplorer } from "./js/explorer.js";
 import { createGame } from "./js/game.js";
+import { createHow } from "./js/how.js";
 import { createOpening } from "./js/opening.js";
-import { drawBands } from "./js/reveal.js";
+import { createScore } from "./js/score.js";
 import { createStage } from "./js/stage.js";
 
 const REPO = "https://github.com/Alternateacc-1/deforestation-monitor-india";
@@ -19,12 +21,27 @@ const json = async (url) => {
   return r.json();
 };
 
+/** Can this browser draw the map? Asked in a worker: the first WebGL call starts the graphics process and would stop the
+ *  page for a moment. Where a worker cannot tell, the map just tries. */
 function webgl() {
-  try {
-    return Boolean(document.createElement("canvas").getContext("webgl2"));
-  } catch {
-    return false;
-  }
+  if (!("WebGL2RenderingContext" in window)) return Promise.resolve(false);
+  return new Promise((ok) => {
+    try {
+      const code = 'postMessage(typeof OffscreenCanvas === "undefined" || Boolean(new OffscreenCanvas(1, 1).getContext("webgl2")))';
+      const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      const worker = new Worker(url);
+      const end = (answer) => {
+        worker.terminate();
+        URL.revokeObjectURL(url);
+        ok(answer);
+      };
+      worker.onmessage = (e) => end(e.data);
+      worker.onerror = () => end(true);
+      setTimeout(() => end(true), 3000);
+    } catch {
+      ok(true);
+    }
+  });
 }
 
 function reviewerMode() {
@@ -73,42 +90,31 @@ function fillReviewerTables(story) {
 
 async function main() {
   reviewerMode();
-  drawBands($);
+  createScore($);
   listReleases();
-  const [story, chips] = await Promise.all([json("data/story.json"), json("chips/chips.json")]);
+  const [story, chips, base] = await Promise.all(["data/story.json", "chips/chips.json", "basemap/basemap.json"].map(json));
   fillReviewerTables(story);
 
-  const stage = createStage($("stage"), story);
+  const say = (text) => ($("say").textContent = text);
+  const stage = createStage($("stage"), story, base);
   const opening = createOpening(stage, $);
-  const game = createGame(stage, story, chips, $);
-  const explorer = createExplorer(stage, story, chips, $);
-  const canMap = webgl() && !navigator.connection?.saveData;
-  const stills = calm || !canMap;
+  const game = createGame(stage, story, chips, say, $);
+  const explorer = createExplorer(stage, story, say, $);
+  createHow(story, base, $, calm);
+  const canMap = "WebGL2RenderingContext" in window && !navigator.connection?.saveData;
   root.classList.add("ready");
-  root.classList.toggle("stills", stills);
 
   // Each act sets its own camera and layers, so fast and backward scrolling both end in the right place.
-  const pace = calm ? 0 : 1500;
-  const acts = {
-    opening: () => (stills ? opening.still() : opening.finish(pace)),
-    change: () => {
-      stage.show({ patches: true });
-      stage.go(stage.cameras.area("map"), 0);
-    },
-    scores: () => {
-      stage.show({});
-      stage.go(stage.cameras.regions(), pace);
-    },
-    check: () => game.view(pace),
-    map: () => explorer.view(pace),
-  };
+  const pace = calm ? 0 : 1800;
+  const acts = { opening: () => opening.finish(pace), check: () => game.view(pace), map: () => explorer.view(pace) };
   let act = null;
   function enter(name) {
     if (name === act) return;
     if (act === "opening") opening.leave();
     if (act === "map") explorer.close();
     act = name;
-    if (!stage.live && name !== "opening") $("stage").classList.add("drawn"); // the drawing, until the map is there
+    root.dataset.now = name;
+    if (!stage.live && (name !== "opening" || !canMap)) $("stage").classList.add("drawn"); // the still picture, until the map is there
     stage.clickable(name === "map");
     acts[name]();
   }
@@ -116,38 +122,35 @@ async function main() {
   // first screen
   stage.clickable(false);
   stage.go(stage.cameras.globe(), 0);
-  const top = () => scrollY < innerHeight * 0.3;
   const begin = async () => {
-    const live = await stage.load();
-    $("explore").hidden = !live;
-    if (act === null && top()) {
-      act = "opening";
-      live ? opening.play() : opening.still();
+    const live = (await webgl()) && (await stage.load());
+    if (!live) $("stage").classList.add("drawn");
+    root.classList.toggle("no-map", !live);
+    if (act === null && scrollY < innerHeight * 0.3) {
+      if (!live || calm) return enter("opening");
+      act = root.dataset.now = "opening";
+      await opening.play();
     }
+    stage.addOutside(); // rivers, roads and names around the squares come last
   };
+  const idle = (f) => ("requestIdleCallback" in window ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
   if (!canMap) {
-    $("stage").classList.add("drawn");
-    $("explore").hidden = true;
-    act = "opening";
-    opening.still();
-  } else if (calm) {
-    act = "opening";
-    opening.still();
-    stage.load();
-  } else if (phone) {
+    root.classList.add("no-map");
+    enter("opening");
+  } else if (phone && !calm) {
+    const events = ["pointerdown", "scroll", "keydown"];
     const first = () => {
-      ["pointerdown", "scroll", "keydown"].forEach((e) => removeEventListener(e, first));
+      events.forEach((e) => removeEventListener(e, first));
       begin();
     };
-    ["pointerdown", "scroll", "keydown"].forEach((e) => addEventListener(e, first, { passive: true }));
+    events.forEach((e) => addEventListener(e, first, { passive: true }));
   } else {
-    "requestIdleCallback" in window ? requestIdleCallback(begin, { timeout: 1200 }) : setTimeout(begin, 200);
+    requestAnimationFrame(() => setTimeout(() => idle(begin))); // after the first paint, when the page is quiet
   }
 
-  const skip = () => act === "opening" && !stills && !$("skip-flight").hidden && opening.finish(700);
+  const skip = () => act === "opening" && !$("skip-flight").hidden && opening.finish(700);
   ["pointerdown", "wheel", "keydown"].forEach((e) => addEventListener(e, skip, { passive: true }));
 
-  const sections = [...document.querySelectorAll("[data-act]")];
   const middle = new IntersectionObserver(
     (entries) => {
       const seen = entries.filter((e) => e.isIntersecting).at(-1)?.target.dataset.act;
@@ -155,18 +158,13 @@ async function main() {
     },
     { rootMargin: "-50% 0px -50% 0px" },
   );
-  sections.forEach((s) => middle.observe(s));
-
-  // the forest-map scores and the change patches never share a frame: as soon as the scores show, the patches go
-  new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && act !== "map") enter("scores");
-  }).observe($("scores-panel"));
+  document.querySelectorAll("[data-act]").forEach((s) => middle.observe(s));
 
   let width = innerWidth;
   addEventListener("resize", () => {
     if (innerWidth === width || !act) return; // phones resize when their address bar hides
     width = innerWidth;
-    act === "opening" && opening.beat === 2 && !stills ? opening.finish(0) : acts[act]();
+    act === "opening" ? opening.finish(0) : acts[act](0);
   });
 }
 
