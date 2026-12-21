@@ -452,11 +452,12 @@ thead th { color: var(--slate); font-weight: 400; }
   [data-now="opening"] .stage:has(#names:not([hidden])) .caption { bottom: 3.9rem; }
   .panel { padding: 0.8rem 0.9rem 0.9rem; gap: 0.6rem; }
   .big, .answers button { min-height: 3.2rem; font-size: 1rem; padding: 0.4rem 0.6rem; }
+  .big { white-space: nowrap; }
   kbd { display: none; }
   .told dl { gap: 0.4rem 1.4rem; }
   .told dd { font-size: 1.1rem; }
   .told .row, .told .row button { flex: 1; }
-  .scale { left: 0.5rem; top: calc(var(--bar) + 4rem); }
+  .scale { left: 0.5rem; top: calc(var(--bar) + 5rem); }
   .explore { padding-top: 58svh; }
   #lens-on { display: none; }
   .tools button { font-size: 0.95rem; }

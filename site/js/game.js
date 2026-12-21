@@ -75,10 +75,11 @@ export function createGame(stage, story, chips, say, $) {
     $("scale").hidden = !now;
     act.classList.toggle("playing", Boolean(now));
     if (now) {
+      scale();
       const last = round.at(-1);
       const patch = answered && patchAt(story, now);
       stage.show({ here: at(now), chip: chip(now), winter: winter(), only: patch ? patch.properties.id : null, marks: answered ? [markOf(last, "you", -17), markOf(last, "me", 17)] : [] });
-      return stage.go(cameras.place(at(now)), duration).then(scale);
+      return stage.go(cameras.place(at(now)), duration);
     }
     if (!round.length) {
       const p = deck.at(-1); // the first place is already on the board
@@ -101,7 +102,7 @@ export function createGame(stage, story, chips, say, $) {
     now = deck.pop();
     seen.add(now.id);
     answered = false;
-    card.innerHTML = `<div class="look"><p class="progress" tabindex="-1">${hard ? "Hard one" : "Place"} ${round.length + 1} of ${ROUNDS}</p>
+    card.innerHTML = `<div class="look"><p class="progress" tabindex="-1">${hard ? "Hard one" : "Place"} ${round.length + 1} of ${ROUNDS}<span>: compare both winters</span></p>
       <button type="button" class="toggle big" data-winter aria-pressed="false" disabled>Show next winter</button></div>
       <div class="ask"><h2 id="ask">Did forest go inside the small square?</h2>
       <div class="answers" role="group" aria-labelledby="ask">${ANSWERS.map(([v, t], i) => `<button type="button" data-answer="${v}"><kbd>${i + 1}</kbd>${t}</button>`).join("")}</div></div>
@@ -123,6 +124,7 @@ export function createGame(stage, story, chips, say, $) {
     const end = round.length >= ROUNDS;
     card.querySelector("[data-winter]").disabled = false;
     card.querySelector(".ask").remove();
+    card.querySelector(".progress span").remove();
     card.querySelector(".told").innerHTML = `<dl id="facts"><div class="you"><dt>You</dt><dd>${ANSWERS.find(([v]) => v === answer)[1]}</dd></div>
       <div class="me"><dt>My check</dt><dd>${myAnswer(now)}</dd></div>
       <div class="map-said"><dt>The model's map</dt><dd>${patch ? '<span class="marked"></span>marked change here' : "marked nothing here"}</dd></div></dl>
