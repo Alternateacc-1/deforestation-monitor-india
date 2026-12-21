@@ -1,7 +1,7 @@
 // Small map maths shared by the live map, the drawn fallback and the picture card.
 
-const merc = ([lon, lat]) => [(lon + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2];
-const unmerc = ([x, y]) => [x * 360 - 180, (Math.atan(Math.exp(Math.PI * (1 - 2 * y))) * 360) / Math.PI - 90];
+export const merc = ([lon, lat]) => [(lon + 180) / 360, (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2];
+export const unmerc = ([x, y]) => [x * 360 - 180, (Math.atan(Math.exp(Math.PI * (1 - 2 * y))) * 360) / Math.PI - 90];
 
 export const polygons = (g) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates);
 

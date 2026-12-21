@@ -2,7 +2,7 @@
 // pictures (basemap/, made by scripts/site/make_basemap.py); outside them a quiet vector sheet. It takes no touch, wheel
 // or focus unless the visitor chooses to fly around. Until it is ready, or if it cannot run, a still picture stands in.
 
-import { boundsOf, fit, flatProjection, svgPath } from "./geo.js";
+import { boundsOf, fit, flatProjection, merc, svgPath, unmerc } from "./geo.js";
 
 const OUTSIDE = "https://tiles.openfreemap.org"; // rivers, roads and names around the squares
 const LIBRARY = "vendor/maplibre-gl-6.23.0/maplibre-gl";
@@ -11,6 +11,7 @@ const LOOK = ["dragPan", "scrollZoom", "touchZoomRotate", "doubleClickZoom", "ke
 const TILT = ["dragRotate", "touchPitch"];
 const NEAR = 6.4; // from this zoom on the sheet replaces the globe
 const REGIONS = [82.0, 22.5, 83.25, 24.35]; // both squares with room for their names
+const SHARP = 13; // the pictures have 10 m pixels: closer than this they only get soft
 const HEIGHT = 2; // the ground is drawn twice as high as it is; the page says so
 const NONE = { type: "FeatureCollection", features: [] };
 const feature = (geometry, properties = {}) => ({ type: "Feature", geometry, properties });
@@ -44,6 +45,23 @@ function style(base) {
 }
 
 const frame = () => new Promise((ok) => (document.hidden ? setTimeout(ok, 16) : requestAnimationFrame(() => setTimeout(ok))));
+
+/** The place in question: a wide ring with four ticks that point at its middle. */
+const ticks = (r) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [x * r, y * r, x * r * 0.62, y * r * 0.62]);
+function hereImage(r) {
+  const half = r + 5;
+  const g = Object.assign(document.createElement("canvas"), { width: half * 4, height: half * 4 }).getContext("2d", { willReadFrequently: true });
+  g.setTransform(2, 0, 0, 2, half * 2, half * 2);
+  for (const [width, paint] of [[7, "rgba(22,24,28,0.7)"], [3, C.white]]) {
+    g.lineWidth = width;
+    g.strokeStyle = paint;
+    g.beginPath();
+    g.arc(0, 0, r, 0, 2 * Math.PI);
+    for (const [x0, y0, x1, y1] of ticks(r)) g.moveTo(x0, y0), g.lineTo(x1, y1);
+    g.stroke();
+  }
+  return g.getImageData(0, 0, half * 4, half * 4);
+}
 
 /** Pencil marks: a ring with a dot = forest went, a ring = no loss seen, a broken ring = not settled. */
 function markImage(kind, colour) {
@@ -86,9 +104,13 @@ export function createStage(root, story, base) {
   // The part of the frame that panels leave free.
   function padding(act) {
     const [w, h] = size();
-    if (act === "play") return { left: 16, right: 16, top: 110, bottom: Math.min(document.getElementById("game-card").offsetHeight + 40, h * 0.62) };
+    if (act === "play") {
+      // the land between the header and the panel
+      const bar = [".masthead", ".bar"].reduce((sum, s) => sum + document.querySelector(s).offsetHeight, 0);
+      return { left: 0, right: 0, top: bar, bottom: Math.min(document.getElementById("game-card").offsetHeight + 20, h * 0.7) };
+    }
     if (act === "map") return { left: 24, right: 24, top: 84, bottom: wide() ? 270 : h * 0.5 };
-    return { left: 0, right: 0, top: h * (wide() ? 0.58 : 0.4), bottom: 0 }; // opening: the headline stands in the sky
+    return wide() ? { left: w * 0.36, right: 0, top: 0, bottom: 0 } : { left: 0, right: 0, top: h * 0.4, bottom: 0 }; // opening: beside or under the headline
   }
 
   const flat = (c) => ({ ...c, pitch: 0, bearing: 0 });
@@ -118,16 +140,30 @@ export function createStage(root, story, base) {
       const c = fit(REGIONS, [w, h], pad);
       return { ...c, zoom: Math.max(c.zoom, NEAR + 0.05), pitch: 0, bearing: 0 };
     },
-    land: () => ({ center: [82.803, 22.818], zoom: wide() ? 12.2 : 11.4, pitch: wide() ? 74 : 70, bearing: -14, padding: padding("opening") }),
-    map: () => ({ center: [82.812, 22.826], zoom: wide() ? 11.75 : 10.6, pitch: wide() ? 58 : 46, bearing: -14, padding: padding("map") }),
+    land: () => ({ center: [82.803, wide() ? 22.8 : 22.81], zoom: wide() ? 12.9 : 12.4, pitch: wide() ? 48 : 45, bearing: -14, padding: padding("opening") }),
+    map: () => ({ center: [82.812, 22.822], zoom: wide() ? 12.5 : 11.4, pitch: wide() ? 45 : 40, bearing: -14, padding: padding("map") }),
     flatMap: () => flat(fit(area, size(), padding("map"))),
     area: (act = "play") => flat(fit(area, size(), padding(act))),
-    place: (at) => flat({ center: at, zoom: wide() ? 14.6 : 14.2, padding: padding("play") }),
+    /** A place in the middle of the free land. Near the edge of the square the view moves inwards, so that the picture
+     *  still fills most of it; the place then stands a little to the side. */
+    place(at) {
+      const [w, h] = size();
+      const pad = padding("play");
+      const k = 512 * 2 ** SHARP;
+      const [x, y] = merc(at).map((v) => v * k);
+      const [x0, y0] = merc([base.bounds.hasdeo[0], base.bounds.hasdeo[3]]).map((v) => v * k);
+      const [x1, y1] = merc([base.bounds.hasdeo[2], base.bounds.hasdeo[1]]).map((v) => v * k);
+      const middle = (h + pad.top - pad.bottom) / 2;
+      const inward = (low, high, most) => Math.min(Math.max(low, 0), most) - Math.min(Math.max(high, 0), most);
+      const dx = inward(x0 - x + w / 2, x + w / 2 - x1, w * 0.2);
+      const dy = inward(y0 - y + middle - pad.top, y + h - pad.bottom - middle - y1, (h - pad.top - pad.bottom) * 0.2);
+      return flat({ center: unmerc([(x + dx) / k, (y + dy) / k]), zoom: SHARP, padding: pad });
+    },
     route: (points) => {
       const lon = points.map((p) => p.lon);
       const lat = points.map((p) => p.lat);
       const c = fit([Math.min(...lon) - 0.012, Math.min(...lat) - 0.012, Math.max(...lon) + 0.012, Math.max(...lat) + 0.012], size(), padding("play"));
-      return flat({ ...c, zoom: Math.min(c.zoom, 13.5) });
+      return flat({ ...c, zoom: Math.min(c.zoom, SHARP) });
     },
     shape: (geometry, down) => {
       const c = fit(boundsOf(geometry), size(), padding("map"));
@@ -166,9 +202,11 @@ export function createStage(root, story, base) {
     }
     const shown = story.patches.filter((f) => (view.only ? f.properties.id === view.only : view.patches));
     sketch.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    sketch.innerHTML = `<path class="frame" d="${svgPath(story.area, p)}"/>${shown.map((f) => outline(f.geometry, p)).join("")}${view.here ? ring(p(view.here), 28) : ""}${view.route.length > 1 ? `<polyline class="way" points="${view.route.map((q) => p([q.lon, q.lat]).join(",")).join(" ")}"/>` : ""}${view.marks.map((m) => mark(m, p([m.lon, m.lat]))).join("")}`;
+    sketch.innerHTML = `<path class="frame" d="${svgPath(story.area, p)}"/>${shown.map((f) => outline(f.geometry, p)).join("")}${view.here ? ring(p(view.here), reach()) + aim(p(view.here), reach()) : ""}${view.route.length > 1 ? `<polyline class="way" points="${view.route.map((q) => p([q.lon, q.lat]).join(",")).join(" ")}"/>` : ""}${view.marks.map((m) => mark(m, p([m.lon, m.lat]))).join("")}`;
   }
   const ring = ([x, y], size, cls = "") => `<circle class="ring-edge ${cls}" cx="${x}" cy="${y}" r="${size}"/><circle class="ring ${cls}" cx="${x}" cy="${y}" r="${size}"/>`;
+  const reach = () => (wide() ? 64 : 46); // of the ring around a place, in pixels
+  const aim = ([x, y], r) => ["ring-edge", "ring"].map((c) => `<path class="${c}" d="${ticks(r).map(([a, b, c0, d]) => `M${x + a} ${y + b}L${x + c0} ${y + d}`).join("")}"/>`).join("");
   const mark = (m, [x, y]) => ring([x + m.offset[0] * 1.25, y], 9, `${m.who} ${m.kind.replace(" ", "-")}`) + (m.kind === "loss" ? ring([x + m.offset[0] * 1.25, y], 2, `${m.who} dot`) : "");
   const outline = (g, p, cls = "") => `<path class="line-edge ${cls}" pathLength="1" d="${svgPath(g, p)}"/><path class="line ${cls}" pathLength="1" d="${svgPath(g, p)}"/>`;
 
@@ -284,8 +322,8 @@ export function createStage(root, story, base) {
     line("patch-line", "patches", { "line-color": C.mark, "line-width": grow(1.8, 3.4), "line-opacity": 0 });
     line("route-edge", "route", { "line-color": C.ink, "line-width": 5, "line-opacity": 0.7 });
     line("route-line", "route", { "line-color": C.white, "line-width": 2.4, "line-dasharray": [0.2, 2.2] });
-    m.addLayer({ id: "here-edge", type: "circle", source: "here", paint: { "circle-radius": 27, "circle-color": "transparent", "circle-stroke-color": C.ink, "circle-stroke-width": 5, "circle-stroke-opacity": 0.6 } });
-    m.addLayer({ id: "here", type: "circle", source: "here", paint: { "circle-radius": 28, "circle-color": "transparent", "circle-stroke-color": C.white, "circle-stroke-width": 2.5 } });
+    m.addImage("here", hereImage(reach()), { pixelRatio: 2 });
+    m.addLayer({ id: "here", type: "symbol", source: "here", layout: { "icon-image": "here", "icon-allow-overlap": true, "icon-ignore-placement": true } });
     const icons = { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-offset": ["get", "offset"] };
     m.addLayer({ id: "answers", type: "symbol", source: "answers", minzoom: 12.8, layout: icons, paint: { "icon-opacity": 0 } });
     m.addLayer({ id: "marks", type: "symbol", source: "marks", layout: { ...icons, "icon-size": 1.25 } });

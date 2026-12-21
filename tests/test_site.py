@@ -142,6 +142,12 @@ def test_no_commit_is_written_into_the_ci_line_and_the_command_names_the_release
     assert f"t={bs.STORY_TAG};" in command and "latest" not in appendix and "releases/download/$t" in command
 
 
+def test_the_page_never_flies_closer_than_the_pictures_are_sharp():
+    base = json.loads((SITE / "basemap" / "basemap.json").read_text())
+    assert f"const SHARP = {base['zooms']['hasdeo'][1]};" in SCRIPT["stage.js"]
+    assert "zoom: SHARP" in SCRIPT["stage.js"]  # the places of the game
+
+
 def test_every_reviewer_note_is_numbered_in_order():
     html = (SITE / "index.html").read_text(encoding="utf-8")
     notes = re.findall(r'<aside class="rev memo" id="r(\d+)".*?<h3><b>R(\d+)</b>', html, flags=re.S)

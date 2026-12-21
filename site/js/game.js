@@ -63,7 +63,7 @@ export function createGame(stage, story, chips, say, $) {
   const chip = (p) => ({ name: `chips/point${String(p.id).padStart(2, "0")}_dj`, px: chips.size_px, at: chips.point_pixel[p.id], place: at(p) });
 
   function scale() {
-    const { zoom } = stage.camera;
+    const { zoom } = goal().camera;
     const metre = (512 * 2 ** zoom) / (40075016.7 * Math.cos((22.8 * Math.PI) / 180));
     $("scale").style.setProperty("--hectare", `${(100 * metre).toFixed(1)}px`);
   }
@@ -132,7 +132,7 @@ export function createGame(stage, story, chips, say, $) {
     // on the land, one after the other: your mark, mine, then what the map drew
     const r = round.at(-1);
     setWinter(2);
-    stage.set({ here: null, marks: [markOf(r, "you", -17)] });
+    stage.set({ marks: [markOf(r, "you", -17)] });
     await pause(500);
     if (mine !== turn) return;
     stage.set({ marks: [markOf(r, "you", -17), markOf(r, "me", 17)] });
@@ -146,6 +146,10 @@ export function createGame(stage, story, chips, say, $) {
     hard = difficult;
     const left = story.points.filter((p) => !seen.has(p.id) && (!hard || p.result === "undecided"));
     deck = shuffle(left.length >= ROUNDS ? left : story.points.filter((p) => !hard || p.result === "undecided"));
+    // of the five drawn, the one farthest from the edge of the square comes first: the way down ends there
+    const [west, south, east, north] = stage.bounds;
+    const inside = (p) => Math.min(p.lon - west, east - p.lon, p.lat - south, north - p.lat);
+    deck.push(...deck.splice(-ROUNDS).sort((a, b) => inside(a) - inside(b)));
   }
 
   function start(difficult) {
