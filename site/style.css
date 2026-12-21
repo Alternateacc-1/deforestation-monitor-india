@@ -221,6 +221,9 @@ html:not([data-now="check"]) .scale { display: none; }
 .tray button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
 .tray svg { flex: none; margin: auto; }
 .tray path { fill: var(--mark); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+/* one way in; the tools come with it (without the live map they are all there is) */
+html:not(.exploring, .no-map) .tools .row button:not(#explore) { display: none; }
+#explore { font-size: 1.15rem; padding: 0.75rem 1.6rem; }
 .no-map :is(#explore, #lens-on) { display: none; }
 .exploring { overflow: hidden; }
 .exploring .act { visibility: hidden; }

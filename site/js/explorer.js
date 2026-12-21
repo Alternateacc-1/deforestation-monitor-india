@@ -159,6 +159,8 @@ export function createExplorer(stage, story, say, $) {
     } else {
       showLens(false);
       told.textContent = hint; // the wheel scrolls the page again
+      marks = false; // its switch is out of sight now
+      $("my-marks").setAttribute("aria-pressed", "false");
       if (root.dataset.now !== "map") return; // another act has the land now
       view(900);
       $("explore").focus({ preventScroll: true });
