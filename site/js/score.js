@@ -8,7 +8,6 @@ const x = (v) => ((v - LOW) / (HIGH - LOW)) * 100;
 export function createScore($) {
   const root = document.documentElement;
   const range = $("guess-range");
-  let guessed = false;
 
   for (const [region, rows] of Object.entries(ACCURACY)) {
     $(`values-${region.toLowerCase()}`).innerHTML = Object.entries(rows)
@@ -31,16 +30,12 @@ export function createScore($) {
   }
 
   const show = () => {
-    $("guess-value").textContent = `${range.value}%`;
+    $("guess-value").textContent = `Your guess: ${range.value}%`;
     range.style.setProperty("--at", `${x(range.value)}%`);
   };
-  range.style.setProperty("--at", `${x(range.value)}%`);
-  range.addEventListener("input", () => ((guessed = true), show()));
-  $("guess-done").addEventListener("click", () => {
-    if (guessed || range.value !== "75") return land(Number(range.value));
-    show(); // not moved yet: the middle of the ruler is a guess too, once the visitor has seen it
-    land(Number(range.value));
-  });
+  show(); // a browser may bring back an earlier position
+  range.addEventListener("input", show);
+  $("guess-done").addEventListener("click", () => land(Number(range.value)));
   $("guess-skip").addEventListener("click", () => land(null));
   root.classList.add("guessing");
 }

@@ -260,7 +260,7 @@ thead th { color: var(--slate); font-weight: 400; }
 .guessing:not(.reviewer) .guess { display: grid; }
 .guessing:not(.reviewer) .answer { display: none; }
 .guess h3 { font-size: clamp(1.5rem, 2.8vw, 2.3rem); max-width: 34ch; }
-.guess output { font: 800 clamp(2.6rem, 6vw, 4.4rem)/1 var(--head); font-variant-numeric: tabular-nums; color: var(--teal-light); margin-top: 1.2rem; }
+.guess output { font: 800 clamp(2rem, 6vw, 4.4rem)/1 var(--head); font-variant-numeric: tabular-nums; color: var(--teal-light); margin-top: 1.2rem; }
 .guess input { appearance: none; width: 100%; height: 3rem; margin: 0; background: linear-gradient(var(--fog), var(--fog)) center / 100% 2px no-repeat; cursor: ew-resize; }
 .guess input::-webkit-slider-thumb { appearance: none; width: 1.1rem; height: 3rem; border-radius: 0.3rem; background: var(--teal-light); border: 3px solid var(--ink); }
 .guess input::-moz-range-thumb { width: 0.8rem; height: 2.7rem; border-radius: 0.3rem; background: var(--teal-light); border: 3px solid var(--ink); }
