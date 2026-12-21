@@ -3,6 +3,7 @@
 // layers.json (the release list).
 // Without this script the page is plain text with every number and link.
 
+import { createDescent } from "./js/descent.js";
 import { createExplorer } from "./js/explorer.js";
 import { createGame } from "./js/game.js";
 import { createHow } from "./js/how.js";
@@ -99,19 +100,30 @@ async function main() {
   const stage = createStage($("stage"), story, base);
   const opening = createOpening(stage, $);
   const game = createGame(stage, story, chips, say, $);
+  const descent = createDescent(stage, game, $);
   const explorer = createExplorer(stage, story, say, $);
   createHow(story, base, $, calm);
   const canMap = "WebGL2RenderingContext" in window && !navigator.connection?.saveData;
   root.classList.add("ready");
+  root.classList.toggle("flying", !calm); // room for the way down
 
   // Each act sets its own camera and layers, so fast and backward scrolling both end in the right place.
   const pace = calm ? 0 : 1800;
-  const acts = { opening: () => opening.finish(pace), check: () => game.view(pace), map: () => explorer.view(pace) };
+  const descend = () => {
+    opening.settle();
+    descent.take();
+  };
+  const acts = {
+    opening: () => (calm ? opening.finish(0) : descend()),
+    check: () => (calm || descent.down ? descent.on || game.view(pace) : descend()),
+    map: () => explorer.view(pace),
+  };
   let act = null;
   function enter(name) {
     if (name === act) return;
     if (act === "opening") opening.leave();
     if (act === "map") explorer.close();
+    if (act === "map" || name === "map") descent.leave();
     act = name;
     root.dataset.now = name;
     if (!stage.live && (name !== "opening" || !canMap)) $("stage").classList.add("drawn"); // the still picture, until the map is there
@@ -130,6 +142,8 @@ async function main() {
       if (!live || calm) return enter("opening");
       act = root.dataset.now = "opening";
       await opening.play();
+    } else if (act === null && live) {
+      enter("opening"); // the visitor is already on the way down
     }
     stage.addOutside(); // rivers, roads and names around the squares come last
   };
@@ -149,7 +163,14 @@ async function main() {
   }
 
   const skip = () => act === "opening" && !$("skip-flight").hidden && opening.finish(700);
-  ["pointerdown", "wheel", "keydown"].forEach((e) => addEventListener(e, skip, { passive: true }));
+  ["pointerdown", "keydown"].forEach((e) => addEventListener(e, skip, { passive: true }));
+  if (!calm) {
+    addEventListener("scroll", () => {
+      descent.words();
+      if ((act === "opening" || act === "check") && !descent.on && !descent.still) descend();
+    }, { passive: true });
+    $("game-card").addEventListener("click", () => descent.down && descent.leave(), true); // the game moves on by itself
+  }
 
   const middle = new IntersectionObserver(
     (entries) => {
@@ -164,7 +185,8 @@ async function main() {
   addEventListener("resize", () => {
     if (innerWidth === width || !act) return; // phones resize when their address bar hides
     width = innerWidth;
-    act === "opening" ? opening.finish(0) : acts[act](0);
+    descent.leave();
+    act === "opening" && descent.still && scrollY < 1 ? opening.finish(0) : acts[act]();
   });
 }
 

@@ -78,11 +78,19 @@ export function createGame(stage, story, chips, say, $) {
       return stage.go(cameras.place(at(now)), duration).then(scale);
     }
     if (!round.length) {
-      stage.show({});
-      return stage.go(cameras.area("play"), duration);
+      const p = deck.at(-1); // the first place is already on the board
+      stage.show({ here: at(p), chip: chip(p) });
+      return stage.go(cameras.place(at(p)), duration);
     }
     stage.show({ winter: 2, patches: true, route: round.map((r) => r.p), marks: round.flatMap((r) => [markOf(r, "you", -17), markOf(r, "me", 17)]) });
     return stage.go(cameras.route(round.map((r) => r.p)), duration);
+  }
+
+  /** Where the camera of the game stands, and in which winter. */
+  function goal() {
+    if (now) return { camera: cameras.place(at(now)), winter: answered ? 2 : 1 };
+    if (round.length) return { camera: cameras.route(round.map((r) => r.p)), winter: 2 };
+    return { camera: cameras.place(at(deck.at(-1))), winter: 1 };
   }
 
   async function next() {
@@ -134,11 +142,15 @@ export function createGame(stage, story, chips, say, $) {
     stage.set({ only: patch.properties.id });
   }
 
-  function start(difficult) {
+  function deal(difficult) {
     hard = difficult;
-    round = [];
     const left = story.points.filter((p) => !seen.has(p.id) && (!hard || p.result === "undecided"));
     deck = shuffle(left.length >= ROUNDS ? left : story.points.filter((p) => !hard || p.result === "undecided"));
+  }
+
+  function start(difficult) {
+    if (difficult || round.length) deal(difficult);
+    round = [];
     next();
   }
 
@@ -227,5 +239,6 @@ export function createGame(stage, story, chips, say, $) {
     });
   }
 
-  return { view, resize: scale };
+  deal(false);
+  return { view, goal };
 }

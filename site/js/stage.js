@@ -74,7 +74,7 @@ export function createStage(root, story, base) {
   const sketch = root.querySelector(".sketch");
   const caption = root.querySelector(".caption");
   const holder = root.querySelector(".map");
-  const view = { camera: null, winter: 1, patches: false, only: null, marks: [], route: [], here: null, answers: false, chip: null };
+  const view = { camera: null, winter: 1, patches: false, only: null, marks: [], route: [], here: null, answers: false, chip: null, height: 1 };
   const listeners = [];
   let map = null; // set once the map is on screen
   let library = null;
@@ -174,12 +174,20 @@ export function createStage(root, story, base) {
 
   const markFeature = (m) => feature({ type: "Point", coordinates: [m.lon, m.lat] }, { id: m.id ?? 0, icon: `${m.kind}-${m.who}`, offset: m.offset ?? [0, 0] });
 
-  function paint() {
+  function describe() {
     caption.hidden = !view.camera || view.camera.zoom < NEAR;
-    caption.firstElementChild.textContent = `Winter 202${view.winter + 3}-2${view.winter + 4}, natural colour. A satellite picture, not model output.${map && view.camera?.pitch ? " Height drawn 2x." : ""}`;
+    const height = map && view.camera?.pitch && view.height ? (view.height < 1 ? " Height drawn up to 2x." : " Height drawn 2x.") : "";
+    const text = `Winter 202${view.winter + 3}-2${view.winter + 4}, natural colour. A satellite picture, not model output.${height}`;
+    if (caption.firstElementChild.textContent !== text) caption.firstElementChild.textContent = text;
+    if (!map?.getLayer("place")) return;
+    const names = view.camera.pitch > 65 ? "none" : "visible"; // not under the headline
+    if (map.getLayoutProperty("place", "visibility") !== names) map.setLayoutProperty("place", "visibility", names);
+  }
+
+  function paint() {
+    describe();
     if (!map) return draw();
     still.hidden = chip.hidden = true;
-    if (map.getLayer("place")) map.setLayoutProperty("place", "visibility", view.camera.pitch > 65 ? "none" : "visible"); // not under the headline
     map.setPaintProperty("h2", "raster-opacity", view.winter === 2 ? 1 : 0);
     const on = view.only ? ["case", ["==", ["get", "id"], view.only], 1, 0] : view.patches ? 1 : 0;
     map.setPaintProperty("patch-edge", "line-opacity", on);
@@ -196,14 +204,32 @@ export function createStage(root, story, base) {
     paint();
   }
 
-  /** Flat views are drawn without relief, so that nothing bends the picture. */
-  function relief(on) {
+  /** Flat views are drawn without relief, so that nothing bends the picture. On the way down it sinks (height 1 to 0). */
+  function relief(on, height = 1) {
     if (Boolean(map.getTerrain()) !== on) map.setTerrain(on ? { source: "relief", exaggeration: HEIGHT } : null);
+    const t = on && map.terrain;
+    if (!t || t.exaggeration === HEIGHT * height) return;
+    t.exaggeration = t.coverage.exaggeration = HEIGHT * height; // setTerrain would build it all again for every frame
+    t.resetElevationCache();
+  }
+
+  /** One frame of a camera that something else moves: the scroll. */
+  function follow(camera, height) {
+    Object.assign(view, { camera, height });
+    if (!map) {
+      draw();
+      describe();
+      return listeners.forEach((f) => f());
+    }
+    if (map.isMoving()) map.stop();
+    relief(camera.pitch > 0, height);
+    map.jumpTo(camera);
+    describe();
   }
 
   /** Move the camera. Resolves when it has arrived (or was replaced by another move). */
   function go(camera, duration = 1400) {
-    view.camera = camera;
+    Object.assign(view, { camera, height: 1 });
     paint();
     if (!map) {
       listeners.forEach((f) => f());
@@ -340,9 +366,9 @@ export function createStage(root, story, base) {
   new ResizeObserver(() => view.camera && (draw(), listeners.forEach((f) => f("resize")))).observe(root);
 
   return {
-    cameras, go, show, load, project, addOutside, bounds: base.bounds.hasdeo,
+    cameras, go, follow, show, load, project, addOutside, bounds: base.bounds.hasdeo,
     get live() { return Boolean(map); },
-    get camera() { return map ? { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() } : view.camera; },
+    get camera() { return map ? { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), padding: map.getPadding() } : view.camera; },
     get winter() { return view.winter; },
     onMove: (f) => listeners.push(f),
     onPick: (f) => (onPick = f),

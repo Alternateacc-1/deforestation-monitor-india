@@ -35,10 +35,14 @@ export function createOpening(stage, $) {
     return stage.go(stage.live ? cameras.land() : cameras.area("opening"), duration);
   }
 
-  function rest() {
-    stage.set({ winter: 2, patches: true });
+  function words() {
     beat(3);
     $("skip-flight").hidden = true;
+  }
+
+  function rest() {
+    stage.set({ winter: 2, patches: true });
+    words();
   }
 
   return {
@@ -69,6 +73,11 @@ export function createOpening(stage, $) {
       const there = land(duration, 2);
       rest();
       return there;
+    },
+    /** The scroll has taken the camera: only the words of the last view stay. */
+    settle() {
+      run += 1;
+      words();
     },
     /** The page has scrolled on. */
     leave() {

@@ -109,7 +109,11 @@ details p + p { margin-top: 0.7rem; }
 .act > * { pointer-events: auto; }
 .panel { background: var(--fog); box-shadow: var(--lift); border-radius: 0.6rem; padding: 1.1rem 1.4rem 1.2rem; display: grid; gap: 0.8rem; }
 
-.opening { justify-content: flex-start; color: var(--fog); transition: color 0.6s; }
+.opening { padding: 0; justify-content: flex-start; color: var(--fog); transition: color 0.6s; }
+/* the words stay in place and fade while the scroll takes the camera down to the first place */
+.flying .opening { min-height: 215svh; }
+.first { position: sticky; top: 0; height: 100svh; padding: calc(var(--bar) + 1.5rem) var(--edge) 1.2rem; }
+.act .first > * { pointer-events: auto; } .act .first, .aloft .act .first > * { pointer-events: none; }
 .landed .opening { color: var(--ink); }
 .slab { display: grid; gap: 1.1rem; max-width: 40rem; padding-top: 1.2rem; }
 .slab h1 { font-size: clamp(2.4rem, 4.3vw, 4rem); font-weight: 800; line-height: 1; letter-spacing: -0.025em; }
@@ -145,7 +149,8 @@ kbd { font: 400 0.85rem/1 var(--sans); min-width: 1.4rem; padding: 0.22rem; bord
 .told .map-said { animation: in 0.4s 1.1s var(--ease) both; }
 @keyframes in { from { opacity: 0; transform: translateY(0.5rem); } }
 .marked { display: inline-block; width: 1em; height: 0.8em; margin-right: 0.4em; border: 3px solid var(--mark); outline: 1.5px solid var(--ink); border-radius: 0.15em; }
-.scale { position: absolute; left: var(--edge); top: calc(var(--bar) + 0.8rem); display: flex; gap: 0.6rem; align-items: end; padding: 0.5rem 0.7rem; border-radius: 0.3rem; background: rgba(22, 24, 28, 0.8); color: #fff; font-size: 0.85rem; line-height: 1.3; pointer-events: none; }
+.scale { position: fixed; z-index: 1; left: var(--edge); top: calc(var(--bar) + 0.8rem); display: flex; gap: 0.6rem; align-items: end; padding: 0.5rem 0.7rem; border-radius: 0.3rem; background: rgba(22, 24, 28, 0.8); color: #fff; font-size: 0.85rem; line-height: 1.3; pointer-events: none; }
+html:not([data-now="check"]) .scale { display: none; }
 .hectare { width: var(--hectare, 2.8rem); height: var(--hectare, 2.8rem); border: 2px solid #fff; }
 
 /* the map */
@@ -350,7 +355,8 @@ thead th { color: var(--slate); font-weight: 400; }
   .brand { font-size: clamp(0.85rem, 4vw, 1.05rem); }
   .switch { font-size: clamp(0.8rem, 3.6vw, 0.95rem); }
   .stage .globe { --d: min(112vw, 64svh); left: calc(50% - var(--d) / 2); top: 58svh; }
-  .opening { padding-top: calc(var(--bar) + 0.4rem); }
+  .flying .opening { min-height: 200svh; }
+  .first { padding-top: calc(var(--bar) + 0.4rem); }
   .slab { gap: 0.8rem; padding-top: 0.6rem; }
   .slab h1 { font-size: clamp(1.95rem, 9vw, 2.6rem); }
   .slab p { font-size: 1.02rem; line-height: 1.4; }
@@ -360,7 +366,7 @@ thead th { color: var(--slate); font-weight: 400; }
   .caption { left: 0.5rem; right: auto; text-align: left; font-size: 0.72rem; line-height: 1.3; padding: 0.25rem 0.5rem; }
   .caption .credit { font-size: 0.64rem; }
   .play, .explore { padding-left: 0.5rem; padding-right: 0.5rem; padding-bottom: 0.5rem; }
-  [data-now="opening"] .caption { top: auto; bottom: 7.4rem; }
+  [data-now="opening"]:not(.aloft) .caption { top: auto; bottom: 7.4rem; }
   [data-now="opening"] .stage:has(#names:not([hidden])) .caption { bottom: 3.9rem; }
   .panel { padding: 0.8rem 0.9rem 0.9rem; gap: 0.6rem; }
   .big, .answers button { min-height: 3.2rem; font-size: 1rem; padding: 0.4rem 0.6rem; }
@@ -390,6 +396,8 @@ thead th { color: var(--slate); font-weight: 400; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  /* no half-way states: the words of one view and the card of the other are never on screen together */
+  [data-now="check"] .first, [data-now="opening"] #game-card { opacity: 0; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .steps > li, .steps > li:last-child { min-height: 0; padding: 1.4rem 0; }
 }
