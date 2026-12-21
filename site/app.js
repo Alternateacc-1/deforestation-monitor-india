@@ -57,14 +57,15 @@ function reviewerMode() {
   set(new URLSearchParams(location.search).get("view") === "reviewer");
   button.addEventListener("click", () => {
     const on = !root.classList.contains("reviewer");
-    // the notes take room: hold the text nearest the top of the screen where it is
+    // the notes take room: hold the text in the middle of the screen where it is
     const top = (e) => e.getBoundingClientRect().top;
+    const middle = innerHeight * 0.45;
     const seen = (e) => e.checkVisibility();
-    const texts = [...document.querySelectorAll("main :is(h1, h2, h3, p)")].filter((e) => !e.closest(".rev, .first, .square") && seen(e));
+    const texts = [...document.querySelectorAll("main :is(h1, h2, h3, p)")].filter((e) => !e.closest(".rev, .first, .square, #game-card") && seen(e));
     const was = new Map(texts.map((e) => [e, top(e)]));
     root.style.overflowAnchor = "none";
     set(on);
-    const near = texts.filter(seen).reduce((a, b) => (Math.abs(was.get(b) - 150) < Math.abs(was.get(a) - 150) ? b : a));
+    const near = texts.filter(seen).reduce((a, b) => (Math.abs(was.get(b) - middle) < Math.abs(was.get(a) - middle) ? b : a));
     if (scrollY > 0) scrollBy({ top: top(near) - was.get(near), behavior: "instant" });
     setTimeout(() => (root.style.overflowAnchor = ""), 300);
     $("say").textContent = on ? `${count}, and an appendix at the end.` : "Reviewer notes are hidden.";
