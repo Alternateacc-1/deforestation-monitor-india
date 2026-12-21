@@ -158,7 +158,7 @@ export function createExplorer(stage, story, say, $) {
   $("explore").addEventListener("click", () => explore(true));
   $("leave-map").addEventListener("click", () => explore(false));
   addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !document.querySelector(":popover-open")) lensOn() ? (showLens(false), $("lens-on").focus({ preventScroll: true })) : explore(false);
+    if (e.key === "Escape" && !document.querySelector(":popover-open")) lensOn() ? (showLens(false), setTimeout(() => document.activeElement === document.body && $("lens-on").focus({ preventScroll: true }), 80)) : explore(false); // a screen reader must see the new state first
   });
 
   return {

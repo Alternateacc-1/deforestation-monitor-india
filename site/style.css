@@ -34,7 +34,7 @@ a:hover { text-decoration-thickness: 2px; }
 code { font: 0.92em/1.4 ui-monospace, Consolas, monospace; }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 4px; }
 [tabindex="-1"]:focus { outline: none; }
-[hidden] { display: none; }
+[hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: fixed; left: 1rem; top: -4rem; z-index: 50; background: var(--fog); padding: 0.6rem 0.9rem; }
 .skip:focus { top: 0.5rem; }
@@ -255,9 +255,9 @@ thead th { color: var(--slate); font-weight: 400; }
 .tags { position: absolute; left: 0; top: 2.6rem; display: flex; flex-direction: column-reverse; font-size: 0.93rem; line-height: 1.5; color: var(--slate); }
 .tags li:first-child { order: 9; }
 :where(.tags li:not(:first-child)) { display: none; }
-:is([data-step="1"], [data-step="2"], [data-step="3"], [data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(2),
-:is([data-step="2"], [data-step="3"], [data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(3),
-:is([data-step="3"], [data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(4),
+:is([data-step="1"], [data-step="2"], [data-step="3"], [data-step="4"], [data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(2),
+:is([data-step="2"], [data-step="3"], [data-step="4"], [data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(3),
+:is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(4),
 :is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(5),
 :is([data-step="5"], [data-step="all"], [data-step="0"]) .tags li:nth-child(6) { display: inline; }
 .envelope { position: absolute; z-index: 1; right: 0; top: 3.2rem; width: 9rem; aspect-ratio: 3 / 2; transition: transform 0.9s var(--ease); transform-origin: 100% 0; }
@@ -359,7 +359,7 @@ thead th { color: var(--slate); font-weight: 400; }
   .square { height: 46svh; z-index: 1; background: var(--fog); --s: min(48vw, 24svh); margin: 0 calc(-1 * var(--edge)); border-bottom: 1px solid var(--rule); overflow: hidden; }
   .square .pile { scale: 0.66; left: 40%; top: 46%; --s: min(66vw, 33svh); }
   .tags { left: 0; right: 0; top: auto; bottom: 0; display: block; padding: 0.35rem 1rem; background: var(--fog); font-size: 0.75rem; line-height: 1.35; }
-  .tags li:not(:last-child, :first-child)::after { content: " · "; }
+  .tags li:nth-child(n + 3)::before { content: "· "; }
   .envelope { width: 6rem; right: 0.8rem; top: 0.8rem; }
   .letter { font-size: 0.6rem; }
   :is([data-step="5"], [data-step="all"]) .letter { font-size: 0.62rem; }
@@ -371,6 +371,6 @@ thead th { color: var(--slate); font-weight: 400; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation: none !important; transition: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
   .steps > li, .steps > li:last-child { min-height: 0; padding: 1.4rem 0; }
 }

@@ -94,7 +94,7 @@ export function createGame(stage, story, chips, say, $) {
       <button type="button" class="toggle big" data-winter aria-pressed="false" disabled>Show next winter</button></div>
       <div class="ask"><h2 id="ask">Did forest go here?</h2>
       <div class="answers" role="group" aria-labelledby="ask">${ANSWERS.map(([v, t], i) => `<button type="button" data-answer="${v}"><kbd>${i + 1}</kbd>${t}</button>`).join("")}</div></div>
-      <div class="told" aria-live="polite"></div>`;
+      <div class="told"></div>`;
     const flip = card.querySelector("[data-winter]");
     setWinter = winterSwitch(stage, flip, say);
     card.querySelectorAll("[data-answer]").forEach((b) => b.addEventListener("click", () => tell(b.dataset.answer)));
@@ -112,10 +112,10 @@ export function createGame(stage, story, chips, say, $) {
     const end = round.length >= ROUNDS;
     card.querySelector("[data-winter]").disabled = false;
     card.querySelector(".ask").remove();
-    card.querySelector(".told").innerHTML = `<dl><div class="you"><dt>You</dt><dd>${ANSWERS.find(([v]) => v === answer)[1]}</dd></div>
+    card.querySelector(".told").innerHTML = `<dl id="facts"><div class="you"><dt>You</dt><dd>${ANSWERS.find(([v]) => v === answer)[1]}</dd></div>
       <div class="me"><dt>Me</dt><dd>${myAnswer(now)}</dd></div>
       <div class="map-said"><dt>The map</dt><dd>${patch ? '<span class="marked"></span>marked change here' : "marked nothing here"}</dd></div></dl>
-      <div class="row"><button type="button" class="main" data-next>${end ? "See your route" : "Next place"}</button>
+      <div class="row"><button type="button" class="main" data-next aria-describedby="facts">${end ? "See your route" : "Next place"}</button>
       ${!end && round.length >= 3 && !hard ? '<button type="button" data-stop>Stop here</button>' : ""}</div>`;
     const go = card.querySelector("[data-next]");
     go.addEventListener("click", end ? finish : next);

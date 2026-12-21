@@ -47,13 +47,16 @@ export function createOpening(stage, $) {
       const on = () => mine === run;
       $("skip-flight").hidden = false;
       stage.show({});
-      await stage.go(cameras.regions(), 2300);
-      if (!on()) return;
-      beat(1);
-      await wait(250);
-      if (!on()) return;
-      stage.raise();
-      await wait(1050);
+      if (innerHeight >= 700) {
+        // on a very short screen there is no room for the two squares under the words
+        await stage.go(cameras.regions(), 2300);
+        if (!on()) return;
+        beat(1);
+        await wait(250);
+        if (!on()) return;
+        stage.raise();
+        await wait(1050);
+      }
       if (!on()) return;
       await land(2600);
       if (!on()) return;
