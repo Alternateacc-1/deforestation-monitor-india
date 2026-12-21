@@ -76,6 +76,7 @@ def answers(monkeypatch):
 def no_story(monkeypatch):
     """Layer tests: the story release is tested on its own below."""
     monkeypatch.setattr(bs, "build_story", lambda out, releases: None)
+    monkeypatch.setattr(bs, "build_record", lambda out: None)
 
 
 def add_release(urls, tag, files, **kw):
@@ -104,6 +105,47 @@ def test_build_takes_patches_and_chips_only(answers, no_story, tmp_path):
     assert [(e["tag"], e["maps"]) for e in layers] == [("audit-2026-hasdeo", True), ("audit-2027-hasdeo", False)]
     assert (out / "data" / "audit-2026-hasdeo" / "chips" / "a_dj2025.png").is_file()
     assert not list(out.rglob("*.tif"))
+
+
+def test_the_build_record_names_the_commit_and_its_own_test_run(monkeypatch, tmp_path):
+    facts = {"rev-parse": "a" * 40, "log": "2026-12-20T23:18:52+01:00", "status": " M site/app.js"}
+    monkeypatch.setattr(bs, "git", lambda *args: facts[args[0]])
+    run = {"html_url": "https://github.com/x/actions/runs/1", "conclusion": None, "name": "tests"}
+    asked = []
+
+    def get(url, token=True):
+        asked.append((url, token))
+        if token:  # as the token of the pages workflow may answer
+            raise bs.urllib.error.HTTPError(url, 403, "no", None, None)
+        return json.dumps({"workflow_runs": [run] if len(asked) < 3 else []}).encode()
+
+    monkeypatch.setattr(bs, "get", get)
+    bs.build_record(tmp_path)
+    record = json.loads((tmp_path / "data" / "build.json").read_text())
+    assert record["commit"] == "a" * 40 and record["date"] == facts["log"] and record["changed"] is True
+    assert record["run"] == {"url": run["html_url"], "conclusion": None}
+    assert all("/workflows/tests.yml/runs?" in url and url.endswith("head_sha=" + "a" * 40) for url, _ in asked)
+    assert bs.run_of("a" * 40) is None  # no run yet, as for a commit that is not pushed
+
+    def offline(url, token=True):
+        raise bs.urllib.error.URLError("offline")
+
+    monkeypatch.setattr(bs, "get", offline)
+    assert bs.run_of("a" * 40) is None
+
+
+def test_no_commit_is_written_into_the_ci_line_and_the_command_names_the_release():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    appendix = html[html.index('id="appendix"') : html.index('id="t-miou"')]
+    assert not re.search(r"/commit/|/actions/runs/|badge|33674db", appendix + SCRIPT["app.js"].replace("/commit/$", ""))
+    command = re.search(r'<code id="command">(.*?)</code>', appendix, flags=re.S)[1]
+    assert f"t={bs.STORY_TAG};" in command and "latest" not in appendix and "releases/download/$t" in command
+
+
+def test_every_reviewer_note_is_numbered_in_order():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    notes = re.findall(r'<aside class="rev memo" id="r(\d+)".*?<h3><b>R(\d+)</b>', html, flags=re.S)
+    assert notes == [(str(i), str(i)) for i in range(1, len(notes) + 1)] and len(notes) == html.count("rev memo")
 
 
 @pytest.mark.parametrize("kw", [{"dry_run": True}, {"dry_run": None}, {"gate": "ERROR"}])
@@ -298,7 +340,7 @@ def test_the_counts_in_the_text_are_those_of_the_reference_files():
 
 def test_the_score_on_paper_appears_once_outside_reviewer_mode():
     html = (SITE / "index.html").read_text(encoding="utf-8").split("<body>")[1]
-    story = re.sub(r'<(p|span|div) class="rev[^"]*">.*?</\1>', "", html, flags=re.S)
+    story = re.sub(r'<(p|span|div|aside|section) class="rev[^>]*>.*?</\1>', "", html, flags=re.S)
     assert story.count("0.9989") == 1 and html.count("0.9989") > 1
     assert "0.9989" in results()
 
@@ -429,7 +471,11 @@ def test_the_ground_pictures_match_their_sums():
 def test_every_picture_is_named_with_its_winter_and_colours():
     text = page_text()
     assert "natural colour. A satellite picture, not model output." in SCRIPT["stage.js"]
-    for name in ["Winter 2024-25, natural colour", "Winter 2025-26, natural colour", "false colour (near-infrared, red, green)"]:
+    for name in [
+        "Winter 2024-25, natural colour",
+        "Winter 2025-26, natural colour",
+        "false colour (near-infrared, red, green)",
+    ]:
         assert name in text
     assert "Pictures, not model output" in text and "Drawn twice as high as it is" in text
     credit = "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018"

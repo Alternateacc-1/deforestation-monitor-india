@@ -18,6 +18,9 @@ change there (reference/, committed files), plus per-stratum counts computed fro
 the sha256 list of the released models (models/); its patch chips go to data/story/chips/, and the untouched patch file
 with its published sha256 to data/story/ (the page lets the browser check it). Later releases change only
 layers.json.
+
+data/build.json records the commit the site is built from, its date, and the run of the tests workflow for that commit
+as it stood at build time (null if there is none). It names no other workflow and is not updated afterwards.
 """
 
 import csv
@@ -27,13 +30,17 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
+import urllib.error
 import urllib.request
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = "Alternateacc-1/deforestation-monitor-india"
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100&page="
+RUNS = f"https://api.github.com/repos/{REPO}/actions/workflows/tests.yml/runs?per_page=1&head_sha="
 DOWNLOAD = f"https://github.com/{REPO}/releases/download"
 # a re-run tag starts at -r2 (the first run has no suffix), so -r0 and -r1 are not yearly tags
 TAG = re.compile(r"audit-(\d{4})-([a-z][a-z0-9]*)(?:-r([2-9]|[1-9]\d+))?")
@@ -49,9 +56,9 @@ MODEL_TAG = "models-v2"
 MODEL_SUMS = Path(__file__).resolve().parents[2] / "models" / f"{MODEL_TAG}.sha256"
 
 
-def get(url):
+def get(url, token=True):
     headers = {"User-Agent": "site-build"}
-    if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
+    if token and url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
         return response.read()
@@ -212,6 +219,34 @@ def build_story(out, releases):
     (out / "data" / "story.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
 
 
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(SITE.parent), *args], text=True).strip()
+
+
+def run_of(commit):
+    """The latest run of the tests workflow for a commit, or None. The page can do without it, so nothing stops here."""
+    for token in (True, False):  # the token of the pages workflow may not read runs; anyone may, in a public repository
+        try:
+            runs = json.loads(get(RUNS + commit, token))["workflow_runs"]
+        except (urllib.error.URLError, TimeoutError):
+            continue
+        return {"url": runs[0]["html_url"], "conclusion": runs[0]["conclusion"]} if runs else None
+    return None
+
+
+def build_record(out):
+    commit = git("rev-parse", "HEAD")
+    record = {
+        "commit": commit,
+        "date": git("log", "-1", "--format=%cI"),
+        "changed": bool(git("status", "--porcelain", "--untracked-files=no")),
+        "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "run": run_of(commit),
+    }
+    (out / "data").mkdir(exist_ok=True)
+    (out / "data" / "build.json").write_text(json.dumps(record, indent=1) + "\n")
+
+
 def check_site(out):
     files = [p for p in out.rglob("*") if p.is_file()]
     if any(p.suffix.lower() in (".tif", ".tiff") for p in files):
@@ -226,6 +261,7 @@ def build(out):
     shutil.copytree(SITE, out)
     releases = list_releases()
     build_story(out, releases)
+    build_record(out)
     layers = []
     for year, region, tag in select(releases):
         entry = add_layer(out, year, region, tag)

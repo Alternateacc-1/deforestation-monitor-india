@@ -47,6 +47,9 @@ function webgl() {
 
 function reviewerMode() {
   const button = $("reviewer");
+  const notes = [...document.querySelectorAll(".memo")];
+  const count = `${notes.length} reviewer notes on this page`;
+  $("bar").innerHTML = `<strong>${count}</strong><ul>${notes.map((n) => `<li><a href="#${n.id}" aria-label="Note ${n.id.slice(1)}: ${n.querySelector("h3").lastChild.textContent.trim()}">${n.id.toUpperCase()}</a></li>`).join("")}<li><a href="#appendix">Appendix</a></li></ul>`;
   const set = (on) => {
     root.classList.toggle("reviewer", on);
     button.setAttribute("aria-checked", String(on));
@@ -55,10 +58,25 @@ function reviewerMode() {
   button.addEventListener("click", () => {
     const on = !root.classList.contains("reviewer");
     set(on);
+    $("say").textContent = on ? `${count}, and an appendix at the end.` : "Reviewer notes are hidden.";
     const url = new URL(location.href);
     on ? url.searchParams.set("view", "reviewer") : url.searchParams.delete("view");
     history.replaceState(null, "", url);
   });
+}
+
+/** Which commit this copy of the page was built from, and what its test run said at that moment. */
+async function buildRecord() {
+  try {
+    const b = await json("data/build.json");
+    const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    const name = `<code>${b.commit.slice(0, 7)}</code>`;
+    const said = { success: "passed", failure: "failed" }[b.run?.conclusion] ?? b.run?.conclusion ?? "were still running";
+    const tests = b.run ? `<a href="${b.run.url}">Its tests</a> ${said}` : "No test run was found for it";
+    $("built").innerHTML = `Built from commit ${b.run ? `<a href="${REPO}/commit/${b.commit}">${name}</a>` : name} of ${day(b.date)}${b.changed ? ", with changes not yet committed" : ""}. ${tests} when this page was built, ${day(b.built)}.`;
+  } catch {
+    // the line in the page says that the record could not be loaded
+  }
 }
 
 async function listReleases() {
@@ -85,7 +103,7 @@ function fillReviewerTables(story) {
     })
     .join("");
   $("model-tag").textContent = story.models.tag;
-  $("model-files").innerHTML = story.models.files.map((f) => `<li><span>${f.file}</span><code>${f.sha256}</code></li>`).join("");
+  $("model-files").innerHTML = [{ file: story.file.name, sha256: story.file.sha256 }, ...story.models.files].map((f) => `<li><span>${f.file}</span><code>${f.sha256}</code></li>`).join("");
   $("release-statement").textContent = story.statement;
 }
 
@@ -93,6 +111,7 @@ async function main() {
   reviewerMode();
   createScore($);
   listReleases();
+  buildRecord();
   const [story, chips, base] = await Promise.all(["data/story.json", "chips/chips.json", "basemap/basemap.json"].map(json));
   fillReviewerTables(story);
 

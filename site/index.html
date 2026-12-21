@@ -35,6 +35,7 @@
   </nav>
   <button class="switch" id="reviewer" type="button" role="switch" aria-checked="false">For reviewers</button>
 </header>
+<nav class="rev bar" id="bar" aria-label="Reviewer notes"></nav>
 
 <main id="main" tabindex="-1">
 <div class="flight">
@@ -119,13 +120,16 @@
       <ul class="places" id="place-list"></ul>
       <noscript><p>The list is in <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/reference">the reference folder</a>.</p></noscript>
     </details>
-    <div class="rev">
-      <h3>How the 80 places were drawn</h3>
+    <div class="margin">
+    <aside class="rev memo" id="r1" tabindex="-1" aria-label="Reviewer note 1"><h3><b>R1</b> How the 80 places were drawn</h3>
+      <p>A stratified random sample. Estimates weight each group by its size (Stehman 2014).</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Sample by group">
       <table><thead><tr><th scope="col">Group</th><th scope="col">Pixels</th><th scope="col">Places</th><th scope="col">Decided</th><th scope="col">Loss</th></tr></thead><tbody id="strata"></tbody></table></div>
-      <p>A stratified random sample. Estimates weight each group by its size (Stehman 2014).</p>
-      <p>Is change that both models show more often loss? 19 of 19 decided places where the U-Net and LightGBM agree, against 7 of 10 where only the U-Net marks change: Fisher one-sided p = 0.0328. In the least favourable reading of the undecided places, p = 0.3025.</p>
-      <p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt">Score file</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/score_validation_points.py">scoring script</a></p>
+      <p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt">Score file</a></p>
+    </aside>
+    <aside class="rev memo" id="r2" tabindex="-1" aria-label="Reviewer note 2"><h3><b>R2</b> Is change that both models show more often loss?</h3>
+      <p>19 of 19 decided places where the U-Net and LightGBM agree, against 7 of 10 where only the U-Net marks change: Fisher one-sided p = 0.0328. In the least favourable reading of the undecided places, p = 0.3025.</p>
+    </aside>
     </div>
   </div>
 </section>
@@ -137,8 +141,8 @@
       <div>
         <h2 id="score-title">The score on paper</h2>
         <p>That is its overlap score (<button class="term" popovertarget="t-miou">mIoU</button>) against automatic labels at Hasdeo. Not a percentage.</p>
-        <p class="rev">0.9989 pools both training winters, 2022-23 and 2024-25, from <button class="term" popovertarget="t-oof">out-of-fold</button> block cross-validation.</p>
       </div>
+      <aside class="rev memo" id="r3" tabindex="-1" aria-label="Reviewer note 3"><h3><b>R3</b> Where 0.9989 comes from</h3><p>0.9989 pools both training winters, 2022-23 and 2024-25, from <button class="term" popovertarget="t-oof">out-of-fold</button> block cross-validation.</p></aside>
     </div>
     <div class="guess" id="guess">
       <h3>I checked its winter <span class="nb">2024-25</span> forest map of Hasdeo at places I labelled by eye. How often was it right?</h3>
@@ -158,12 +162,12 @@
         <ul id="values-singrauli"><li>U-Net 86.2%</li><li>LightGBM 87.1%</li><li>NDVI threshold 83.0%</li></ul>
       </div>
       <p>Share of places the maps got right when I checked by eye, winter 2024-25. The U-Net is the neural network, LightGBM the tree model, and the <button class="term" popovertarget="t-ndvi">NDVI threshold</button> only asks how green a pixel is. Each band is the estimate with one <button class="term" popovertarget="t-se">standard error</button> each way. Differences below about 10 points are unlikely to be detected with these samples, so this does not show that the three are equal.</p>
-      <p class="rev">Hasdeo: out-of-fold models. Singrauli: the released models, in a <button class="term" popovertarget="t-heldout">held-out</button> region. Overall accuracy on points I labelled. <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">Every number and its source</a></p>
       <div class="questions">
         <p><strong>Is this forest?</strong> 77-86% right.</p>
         <p><strong>Of the change it mapped, how much was forest loss?</strong> 93.5% on this map, 53.8% on an earlier two-year one.</p>
         <p>Different questions, different maps.</p>
       </div>
+      <aside class="rev memo" id="r4" tabindex="-1" aria-label="Reviewer note 4"><h3><b>R4</b> Which models, and how sure</h3><p>Hasdeo: out-of-fold models. Singrauli: the released models, in a <button class="term" popovertarget="t-heldout">held-out</button> region. Overall accuracy on points I labelled. SE beside each value is one standard error.</p><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">Every number and its source</a></p></aside>
     </div>
   </div>
 </section>
@@ -199,10 +203,12 @@
         <li data-step="1"><h3>Rules sealed first</h3>
           <p>The change rule and the checking plan were committed before the first yearly map was made: 9 Dec 2026, 18:40 UTC, and 10 Dec, 04:34 UTC.</p></li>
         <li data-step="2"><h3>Two winters, one gate</h3>
-          <p>Every cloud-free Sentinel-2 view from December and January becomes one picture per winter. Too few clear views, and no map is published for that year.</p></li>
+          <p>Every cloud-free Sentinel-2 view from December and January becomes one picture per winter. Too few clear views, and no map is published for that year.</p>
+          <aside class="rev memo" id="r5" tabindex="-1" aria-label="Reviewer note 5"><h3><b>R5</b> The gate in code</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/quality_gate.py">Quality gate</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/drift_report.py">drift report</a>, run by <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/.github/workflows/annual.yml">the yearly job</a> through <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/annual_run.sh">its steps</a>.</p></aside></li>
         <li data-step="3"><h3>The model, then the 1 ha rule</h3>
           <p>In near-infrared, leaves shine. It is one of the six bands the model uses. Three copies each give a score. We average them. Here near-infrared is shown as red, so forest looks red.</p>
-          <p>Change means: forest one winter, not the next, in a patch of at least 1 ha. The small white square is 1 ha.</p></li>
+          <p>Change means: forest one winter, not the next, in a patch of at least 1 ha. The small white square is 1 ha.</p>
+          <aside class="rev memo" id="r6" tabindex="-1" aria-label="Reviewer note 6"><h3><b>R6</b> How it was trained</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/make_cv_folds.py">Spatial cross-validation</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/train_unet.py">U-Net training</a>. The map uses the released models: their hashes are in <a href="#appendix">the appendix</a>.</p></aside></li>
         <li data-step="4"><h3>Published with a fingerprint</h3>
           <p>A scheduled job runs each 10 February and publishes every file with its SHA-256. Check this one yourself: your browser reads the patch file and works out its fingerprint.</p>
           <div class="row"><button type="button" class="main" id="check-file">Check this file yourself</button></div>
@@ -214,26 +220,9 @@
       <summary>What was sealed, and what was not</summary>
       <p>Change rule: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/b0180ef0b72812279cc1855c3f817cc7c29f7911"><code>b0180ef</code></a>, 9 Dec 2026, 18:40 UTC. Checking plan: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/3ff4904da24bae03c2b3dec13bc6f9f3be435fb2"><code>3ff4904</code></a>, 10 Dec, 04:34 UTC. The first map run, 48653860770, started on 10 Dec at 21:39 UTC from commit <code>e5bb965</code>, which contains both.</p>
       <p>The details of the random draw came after that run and before the draw: commits <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/5794bde62dc1b8f901fde6fb64834d1e9b1081da"><code>5794bde</code></a>, 22:34 UTC, and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/eee95731a672a55bc408124d321d7b3d27687070"><code>eee9573</code></a>, 23:05 UTC.</p>
-    </details></li>
+    </details>
+          <aside class="rev memo" id="r7" tabindex="-1" aria-label="Reviewer note 7"><h3><b>R7</b> The hand check in code</h3><p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/sample_validation_points.py">Sampling</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/score_validation_points.py">scoring</a> of the 80 places.</p></aside></li>
       </ol>
-    </div>
-    <div class="rev files">
-      <div>
-        <h3>Where to look in the code</h3>
-        <ul>
-          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/.github/workflows/annual.yml">The yearly job</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/annual_run.sh">its steps</a></li>
-          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/quality_gate.py">Quality gate</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/drift_report.py">drift report</a></li>
-          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/make_cv_folds.py">Spatial cross-validation</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/train_unet.py">U-Net training</a></li>
-          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/sample_validation_points.py">Sampling</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/score_validation_points.py">scoring</a> of the hand check</li>
-          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/tests">Tests</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/actions/workflows/tests.yml">where they run</a></li>
-          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/REPRODUCE.md">Reproduce it</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/MODEL_CARD.md">model card</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/DATASHEET.md">datasheet</a></li>
-        </ul>
-      </div>
-      <div>
-        <h3>Which model made this map</h3>
-        <p>Release <span id="model-tag">models-v2</span>. File and SHA-256:</p>
-        <ul class="hashes" id="model-files"></ul>
-      </div>
     </div>
   </div>
 </section>
@@ -244,6 +233,36 @@
     <h2 id="next-title">Next: check a place of your own.</h2>
     <p>Coming soon. Until then, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india">the code, the maps and the labels</a> are open.</p>
     <p class="small">Picture: Hasdeo, winter 2025-26, natural colour. Not model output.</p>
+  </div>
+</section>
+<section class="rev appendix" id="appendix" tabindex="-1" aria-labelledby="appendix-title">
+  <div class="wrap">
+    <h2 id="appendix-title">Reviewer's appendix</h2>
+    <div class="sheets">
+      <div>
+        <h3>Sources</h3>
+        <ul>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">Every result</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/PREREGISTRATION.md">rules written beforehand</a></li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/reference">My labels and their score files</a></li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/MODEL_CARD.md">Model card</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/DATASHEET.md">datasheet</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/DATA_ATTRIBUTION.md">data and licences</a></li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/tests">Tests</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/.github/workflows/tests.yml">how they run</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>CI status</h3>
+        <p id="built">The build record could not be loaded.</p>
+      </div>
+      <div class="across">
+        <h3>Files and SHA-256</h3>
+        <p>The patch file is from release <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/releases/tag/audit-2026-hasdeo">audit-2026-hasdeo</a>, the models from <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/releases/tag/models-v2" id="model-tag">models-v2</a>.</p>
+        <ul class="hashes" id="model-files"></ul>
+      </div>
+      <div class="across">
+        <h3>Check the release in one command</h3>
+        <pre tabindex="0" role="region" aria-label="Command"><code id="command">t=audit-2026-hasdeo; u=https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download/$t; mkdir $t &amp;&amp; cd $t &amp;&amp; curl -fsSLO $u/SHA256SUMS &amp;&amp; awk '{print $2}' SHA256SUMS | xargs -I{} curl -fsSLO $u/{} &amp;&amp; sha256sum --check --strict SHA256SUMS</code></pre>
+        <p>For bash, no account needed. It downloads the 2026 release by its tag and compares every file with the published list. It proves the files are the published ones; to make the maps again, follow <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/REPRODUCE.md">Run a year again</a>.</p>
+      </div>
+    </div>
   </div>
 </section>
 <div id="t-miou" popover class="note"><p><strong>mIoU</strong>: mean intersection over union, the overlap between predicted and labelled forest and non-forest, from 0 to 1.</p></div>
