@@ -12,9 +12,10 @@ than 200 MB.
 
 The story sections of the page use one release only, named by its tag (STORY_TAG, never "the latest"):
 data/story.json holds its patches, the mapped area (its STAC item geometry), its change-layer statement (from its
-summary.md), the dates of the releases in STORY_DATES, and the 80 Hasdeo validation points of that map with their
-stratum and answers (reference/, committed files), plus per-stratum counts computed from them; its patch chips go to
-data/story/chips/. Later releases change only layers.json.
+summary.md), and the 80 Hasdeo validation points of that map with their stratum, answers and whether the map marked
+change there (reference/, committed files), plus per-stratum counts computed from them, the Singrauli bounding box and
+the sha256 list of the released models (models/); its patch chips go to data/story/chips/. Later releases change only
+layers.json.
 """
 
 import csv
@@ -38,9 +39,12 @@ CHIP = re.compile(r"[A-Za-z0-9_.-]+\.png")  # a plain file name, no folder
 MAX_MB = 200
 SITE = Path(__file__).resolve().parents[2] / "site"
 STORY_TAG = "audit-2026-hasdeo"
-STORY_DATES = ["models-v2", "composites-v1", STORY_TAG]  # releases named in the page's yearly-run timeline
 REF = Path(__file__).resolve().parents[2] / "reference" / "hasdeo_large_dj2025_dj2026_9b_draw1"
 ANSWERS = {"forest", "non-forest", "unsure"}
+MAPPED = {"1a", "1b"}  # strata inside the U-Net's mapped change (docs/PREREGISTRATION.md, 2026-12-11)
+SINGRAULI = [82.297, 23.954, 82.578, 24.212]  # bbox in configs/aois.yaml (a test compares them; no yaml in the stdlib)
+MODEL_TAG = "models-v2"
+MODEL_SUMS = Path(__file__).resolve().parents[2] / "models" / f"{MODEL_TAG}.sha256"
 
 
 def get(url):
@@ -125,6 +129,7 @@ def story_points():
                 "lat": float(k["lat"]),
                 "lon": float(k["lon"]),
                 "stratum": r["stratum"],
+                "mapped": r["stratum"] in MAPPED,
                 "person": [r["my_label_t1"], r["my_label_t2"]],
                 "result": result,
             }
@@ -144,6 +149,12 @@ def stratum_counts(points):
         c["loss"] += p["result"] == "loss"
         c["undecided"] += p["result"] == "undecided"
     return dict(sorted(counts.items()))
+
+
+def model_files():
+    """File name and sha256 of the released model weights (the other files of the release are left out)."""
+    rows = [line.split() for line in MODEL_SUMS.read_text().splitlines()]
+    return [{"file": n, "sha256": d} for d, n in rows if n.startswith(("unet_", "lgbm_"))]
 
 
 def change_statement(summary):
@@ -186,7 +197,8 @@ def build_story(out, releases):
             for f in patches["features"]
         ],
         "statement": change_statement(summary),
-        "dates": [{"tag": t, "published": by_tag[t]["published_at"][:10]} for t in STORY_DATES],
+        "singrauli": SINGRAULI,
+        "models": {"tag": MODEL_TAG, "files": model_files()},
         "strata_pixels": json.loads(Path(f"{REF}_strata.json").read_text())["N_h"],
         "counts": stratum_counts(points),
         "points": points,
