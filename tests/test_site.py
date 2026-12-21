@@ -162,10 +162,20 @@ def test_the_names_are_the_plain_ones():
     assert all(f'"{a}"' in game for a in ("Forest lost", "No forest lost", "Can't tell"))
     assert all(f"<dt>{a}</dt>" in game for a in ("You", "My check", "The model's map"))
     everything = html + "".join(SCRIPT.values())
-    assert "sheet-marks" not in html and html.index('id="sheet-change"') < html.index("<b>The gate")  # the change is drawn on the picture
+    # the change is drawn on the picture
+    assert "sheet-marks" not in html and html.index('id="sheet-change"') < html.index("<b>The gate")
     assert 'id="all-checks">See all 80 checks on the map</a>' in html
     assert "Did forest go inside the small square?" in game and "Your guess: " in SCRIPT["score.js"]
-    for old in ("Can you see it", "Did forest go here", "Fly around", "For reviewers", "It went", "taken apart", "reviewer notes", "Reviewer's"):
+    for old in (
+        "Can you see it",
+        "Did forest go here",
+        "Fly around",
+        "For reviewers",
+        "It went",
+        "taken apart",
+        "reviewer notes",
+        "Reviewer's",
+    ):
         assert old not in everything, old
 
 
