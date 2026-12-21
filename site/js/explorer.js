@@ -40,7 +40,7 @@ export function createExplorer(stage, story, say, $) {
     tray.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
     tray[i].scrollIntoView({ block: "nearest", inline: "center" });
     const [w, , e] = boundsOf(f.geometry);
-    stage.show({ ...layers(), here: e - w < 0.004 ? [lon, lat] : null, bare: true }); // the ring helps to find the small ones
+    stage.show({ ...layers(), here: e - w < 0.004 ? [lon, lat] : null, bare: true, first: f.properties.id }); // the ring helps to find the small ones
     stage.go(cameras.shape(f.geometry, lensOn()), 1700).then(() => stage.live && stage.trace(f.geometry));
   }
 

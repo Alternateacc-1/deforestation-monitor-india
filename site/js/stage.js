@@ -92,7 +92,7 @@ export function createStage(root, story, base) {
   const sketch = root.querySelector(".sketch");
   const caption = root.querySelector(".caption");
   const holder = root.querySelector(".map");
-  const view = { camera: null, winter: 1, patches: false, only: null, marks: [], route: [], here: null, bare: false, place: null, answers: false, chip: null, height: 1 };
+  const view = { camera: null, winter: 1, patches: false, only: null, first: null, marks: [], route: [], here: null, bare: false, place: null, answers: false, chip: null, height: 1 };
   const listeners = [];
   let map = null; // set once the map is on screen
   let library = null;
@@ -231,7 +231,7 @@ export function createStage(root, story, base) {
     if (!map) return draw();
     still.hidden = chip.hidden = true;
     map.setPaintProperty("h2", "raster-opacity", view.winter === 2 ? 1 : 0);
-    const on = view.only ? ["case", ["==", ["get", "id"], view.only], 1, 0] : view.patches ? 1 : 0;
+    const on = view.first ? ["case", ["==", ["get", "id"], view.first], 1, 0.4] : view.only ? ["case", ["==", ["get", "id"], view.only], 1, 0] : view.patches ? 1 : 0;
     map.setPaintProperty("patch-edge", "line-opacity", on);
     map.setPaintProperty("patch-line", "line-opacity", on);
     map.setPaintProperty("answers", "icon-opacity", !view.answers ? 0 : view.place ? ["case", ["==", ["get", "id"], view.place], 0, 1] : 1);
@@ -241,7 +241,7 @@ export function createStage(root, story, base) {
   }
 
   function show(next) {
-    Object.assign(view, { winter: 1, patches: false, only: null, marks: [], route: [], here: null, bare: false, place: null, answers: false, chip: null }, next);
+    Object.assign(view, { winter: 1, patches: false, only: null, first: null, marks: [], route: [], here: null, bare: false, place: null, answers: false, chip: null }, next);
     if (map) sketch.innerHTML = "";
     paint();
   }
