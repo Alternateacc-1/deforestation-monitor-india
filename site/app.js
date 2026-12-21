@@ -49,7 +49,7 @@ function reviewerMode() {
   const button = $("reviewer");
   const notes = [...document.querySelectorAll(".memo")];
   const count = `${notes.length} reviewer notes on this page`;
-  $("bar").innerHTML = `<strong>${count}</strong><ul>${notes.map((n) => `<li><a href="#${n.id}" aria-label="Note ${n.id.slice(1)}: ${n.querySelector("h3").lastChild.textContent.trim()}">${n.id.toUpperCase()}</a></li>`).join("")}<li><a href="#appendix">Appendix</a></li></ul>`;
+  $("bar").innerHTML = `<strong>${count}</strong><ul>${notes.map((n) => `<li><a href="#${n.id}" aria-label="${n.id.toUpperCase()}: ${n.querySelector("h3").lastChild.textContent.trim()}">${n.id.toUpperCase()}</a></li>`).join("")}<li><a href="#appendix">Appendix</a></li></ul>`;
   const set = (on) => {
     root.classList.toggle("reviewer", on);
     button.setAttribute("aria-checked", String(on));
@@ -57,7 +57,16 @@ function reviewerMode() {
   set(new URLSearchParams(location.search).get("view") === "reviewer");
   button.addEventListener("click", () => {
     const on = !root.classList.contains("reviewer");
+    // the notes take room: hold the text nearest the top of the screen where it is
+    const top = (e) => e.getBoundingClientRect().top;
+    const seen = (e) => e.checkVisibility();
+    const texts = [...document.querySelectorAll("main :is(h1, h2, h3, p)")].filter((e) => !e.closest(".rev, .first, .square") && seen(e));
+    const was = new Map(texts.map((e) => [e, top(e)]));
+    root.style.overflowAnchor = "none";
     set(on);
+    const near = texts.filter(seen).reduce((a, b) => (Math.abs(was.get(b) - 150) < Math.abs(was.get(a) - 150) ? b : a));
+    if (scrollY > 0) scrollBy({ top: top(near) - was.get(near), behavior: "instant" });
+    setTimeout(() => (root.style.overflowAnchor = ""), 300);
     $("say").textContent = on ? `${count}, and an appendix at the end.` : "Reviewer notes are hidden.";
     const url = new URL(location.href);
     on ? url.searchParams.set("view", "reviewer") : url.searchParams.delete("view");

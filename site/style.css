@@ -99,7 +99,7 @@ details p + p { margin-top: 0.7rem; }
 .appendix .wrap { display: grid; gap: 1.6rem; padding-top: 3.5rem; padding-bottom: 3.5rem; }
 .appendix a { color: #0e4c5a; }
 .sheets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 2.5rem; }
-.sheets > div { display: grid; gap: 0.6rem; align-content: start; }
+.sheets > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; align-content: start; }
 .sheets ul { display: grid; gap: 0.45rem; } .across { grid-column: 1 / -1; }
 .appendix .hashes code { color: #3c474e; }
 pre { margin: 0; padding: 0.9rem 1rem; border-radius: 0.3rem; background: var(--ink); color: var(--fog); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -336,7 +336,7 @@ thead th { color: var(--slate); font-weight: 400; }
 .print:empty { display: none; }
 .print code { display: block; overflow-wrap: anywhere; font-size: 0.85rem; color: var(--slate); }
 .print span { overflow-wrap: anywhere; }
-.hashes li { display: grid; }
+.hashes li { display: grid; overflow-wrap: anywhere; }
 .hashes code { overflow-wrap: anywhere; color: var(--slate); }
 
 .next { position: relative; overflow: hidden; background: var(--ink); color: #fff; min-height: 84svh; display: grid; align-items: end; }
