@@ -291,34 +291,31 @@ thead th { color: var(--slate); font-weight: 400; }
 .axis span { width: 0; display: flex; justify-content: center; }
 .questions { display: grid; gap: 0.3rem; margin-top: 1rem; font-size: 1.15rem; }
 
-/* one square of land, taken apart: --s is the side of a sheet, --z1 to --z5 how high each one floats, in sides */
+/* one square of land, taken apart: --s is the side of a sheet, --z1 to --z3 how high each one floats, in sides */
 .how .wrap { display: grid; gap: 1rem; max-width: 118rem; padding-top: clamp(2.5rem, 6vh, 4rem); padding-bottom: 2rem; }
 .apart { display: grid; --col: clamp(18rem, 23vw, 26rem); grid-template-columns: var(--col) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
 .steps { grid-column: 1; grid-row: 1; }
 .square { grid-column: 2; grid-row: 1; position: sticky; top: var(--bar); height: calc(100svh - var(--bar)); --s: min((100vw - 2 * var(--edge) - var(--col) - 20rem) / 1.44, 80svh); --x: calc(50% - 8.75rem); --y: 50%;
-  --z1: -0.25; --z2: -0.13; --z3: 0; --z4: 0.13; --z5: 0.25; }
+  --z1: -0.22; --z2: -0.05; --z3: 0.16; }
 .pile { transition: width 0.9s var(--ease), height 0.9s var(--ease); position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) / -2); transform: rotateX(64deg) rotateZ(-42deg); transform-style: preserve-3d; }
 .leaf { position: absolute; inset: 0; transition: transform 0.9s var(--ease), opacity 0.6s; transform: translateZ(calc(var(--z) * var(--s))); overflow: visible; }
-.l1 { --z: var(--z1); } .l2 { --z: var(--z2); } .l3 { --z: var(--z3); } .l4 { --z: var(--z4); } .l5 { --z: var(--z5); }
+.l1 { --z: var(--z1); } .l2 { --z: var(--z2); } .l3 { --z: var(--z3); }
 .leaf :is(img, svg) { display: block; width: 100%; height: 100%; }
 .leaf img { border: 4px solid #fff; box-shadow: 0 0 2rem rgba(22, 24, 28, 0.35); }
-.leaf svg { overflow: hidden; background: rgba(243, 244, 242, 0.3); outline: 1.5px solid var(--ink); }
+.leaf img { transition: opacity 0.6s; }
+.leaf svg { position: absolute; inset: 0; overflow: hidden; }
 .leaf .line-edge { stroke-width: 7; } .leaf .line { stroke-width: 3.6; }
 .one-ha { fill: #fff; stroke: var(--ink); stroke-width: 1.4; }
-.l5 g { fill: none; stroke: var(--ink); stroke-width: 3.4; } .l5 .undecided { stroke-dasharray: 5 3.8; } .l5 .dot { fill: var(--ink); }
-.l5 svg { background: rgba(255, 255, 255, 0.66); }
 :where(.leaf, .tags li) { opacity: 0; }
-.l1, .l2, .t1, .t2, .t0, :is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="0"]) :is(.l3, .t3, .l4, .t4),
-:is([data-step="5"], [data-step="0"]) :is(.l5, .t5) { opacity: 1; }
+.l1, .l2, .t1, .t2, .t0, :is([data-step="3"], [data-step="4"], [data-step="5"], [data-step="0"]) :is(.l3, .t3) { opacity: 1; }
 /* first the envelope alone, then the sheets: never both */
 .pile, .tags { opacity: 1; transition: opacity 0.45s 0.4s; }
 [data-step="1"] :is(.pile, .tags) { opacity: 0; transition: opacity 0.25s; }
 [data-step="2"] { --z1: -0.1; --z2: 0.12; }
 [data-step="2"] .pile { translate: 0 2.6rem; }
 [data-step="2"] .tags li { margin-top: 2.6rem; } [data-step="2"] .tags .t0 { margin-top: 6rem; }
-[data-step="3"] { --z1: -0.24; --z2: -0.12; --z3: 0.01; --z4: 0.18; }
-[data-step="4"] { --z1: -0.24; --z2: -0.12; --z3: 0.01; --z4: 0.22; }
-[data-step="4"] :is(.l1, .l2, .l3) { opacity: 0.28; }
+/* what is published is the outline */
+[data-step="4"] :is(.l1, .l2, .l3 img) { opacity: 0.28; }
 /* the gate: its arm goes up, then the second winter comes in from above */
 .gate { position: absolute; z-index: 1; left: var(--x); top: 1.6rem; translate: -50% 0; display: flex; align-items: end; gap: 1rem; width: max-content; opacity: 0; transition: opacity 0.25s; }
 .gate svg { width: 7.4rem; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
@@ -337,16 +334,15 @@ thead th { color: var(--slate); font-weight: 400; }
 .tags { font-size: 1.0625rem; line-height: 1.3; }
 .tags li { position: absolute; left: calc(var(--x) + var(--s) * 0.725); top: var(--y); width: 17rem; transition: transform 0.9s var(--ease), opacity 0.6s; transform: translateY(calc(-50% - var(--z) * max(var(--s), 32rem) * 0.9)); }
 .tags li::before { content: ""; position: absolute; right: calc(100% + 0.25rem); top: 0.65em; width: 0.9rem; border-top: 1.5px solid var(--slate); }
-.t1 { --z: var(--z1); } .t2 { --z: var(--z2); } .t3 { --z: var(--z3); } .t4 { --z: var(--z4); } .t5 { --z: var(--z5); }
+.t1 { --z: var(--z1); } .t2 { --z: var(--z2); } .t3 { --z: var(--z3); }
 .tags .t0 { --z: var(--z1); margin-top: 3.4rem; color: var(--slate); padding-left: 0.4rem; } .tags .t0::before { display: none; }
 .tags b { display: block; padding-left: 0.4rem; }
 /* colours are explained where a sheet is new */
-:is([data-step="3"], [data-step="4"], [data-step="5"]) :is(.t1, .t2) .keys, [data-step="5"] :is(.t3, .t4) .keys, [data-step="4"] :is(.t0, .t1, .t2, .t3) { display: none; }
+:is([data-step="3"], [data-step="4"], [data-step="5"]) :is(.t1, .t2) .keys, [data-step="4"] :is(.t0, .t1, .t2) { display: none; }
 .keys { display: flex; flex-wrap: wrap; gap: 0.1rem 0.7rem; padding-left: 0.4rem; }
 .keys span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .k { width: 1.05rem; height: 1.05rem; flex: none; background: var(--k, none); border: 1.5px solid var(--ink); border-radius: 0.15rem; }
 .k.drawn { border: 3px solid var(--mark); outline: 1.5px solid var(--ink); height: 0.8rem; margin: 0 0.1rem; }
-.k.ring { border-radius: 50%; border-width: 2px; stroke: none; } .k.dot { background: radial-gradient(circle, var(--ink) 0.16rem, transparent 0.2rem); } .k.broken { border-style: dashed; }
 .envelope { position: absolute; z-index: 1; left: 50%; top: 36%; width: min(25rem, 80%); aspect-ratio: 3 / 2; translate: -50% -50%; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 [data-step="1"] .envelope { opacity: 1; transition: opacity 0.4s 0.25s; }
 .apart .square { container-type: size; }
@@ -409,7 +405,7 @@ thead th { color: var(--slate); font-weight: 400; }
   .tags li { position: static; width: auto; transform: none; } .tags li::before { display: none; }
   .tags :is(b, .keys) { padding: 0; } .tags .t0 { margin: 0; padding: 0; }
   /* only the names of the sheets this step is about */
-  [data-step="2"] :is(.t3, .t4, .t5, .t1 .keys), [data-step="3"] :is(.t1, .t2, .t5), [data-step="4"] .t5, [data-step="5"] :is(.t0, .t1, .t2, .t3, .t4) { display: none; }
+  [data-step="2"] :is(.t3, .t1 .keys), :is([data-step="3"], [data-step="5"]) :is(.t1, .t2) { display: none; }
   [data-step="2"] .tags li, [data-step="2"] .tags .t0 { margin-top: 0; }
   [data-step="2"] .pile { translate: 0 3rem; }
   [data-step="1"] .flap { transform: scaleY(-0.3); }

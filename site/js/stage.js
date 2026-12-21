@@ -332,7 +332,7 @@ export function createStage(root, story, base) {
     line("here-line", "here", { "line-color": C.white, "line-width": 2, "line-offset": -1 }, { filter: ["==", ["geometry-type"], "Polygon"], layout: { "line-join": "miter" } });
     m.addLayer({ id: "here", type: "symbol", source: "here", filter: ["==", ["geometry-type"], "Point"], layout: { "icon-image": "here", "icon-allow-overlap": true, "icon-ignore-placement": true } });
     const icons = { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-offset": ["get", "offset"] };
-    m.addLayer({ id: "answers", type: "symbol", source: "answers", minzoom: 12.8, layout: icons, paint: { "icon-opacity": 0 } });
+    m.addLayer({ id: "answers", type: "symbol", source: "answers", minzoom: 9.5, layout: { ...icons, "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 13, 1] }, paint: { "icon-opacity": 0 } });
     m.addLayer({ id: "marks", type: "symbol", source: "marks", layout: { ...icons, "icon-size": 1.25 } });
   }
 
@@ -390,7 +390,7 @@ export function createStage(root, story, base) {
       m.on("move", () => listeners.forEach((f) => f()));
       m.on("click", (e) => {
         const box = [[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]];
-        const layers = view.answers && m.getZoom() >= 12.8 ? ["answers", "patch-line"] : ["patch-line"];
+        const layers = view.answers ? ["answers", "patch-line"] : ["patch-line"];
         const hits = m.queryRenderedFeatures(box, { layers });
         const hit = hits.find((f) => f.layer.id === "answers") ?? hits[0];
         if (hit) onPick(hit.layer.id === "answers" ? "point" : "patch", hit.properties.id);

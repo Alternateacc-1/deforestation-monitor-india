@@ -17,10 +17,9 @@ export function createExplorer(stage, story, say, $) {
     const [w, s, e, n] = boundsOf(f.geometry);
     return [(w + e) / 2, (s + n) / 2];
   };
-  const inLargest = story.points.filter((p) => patchAt(story, p) === patches[0]);
-  const among = ["lon", "lat"].map((k) => inLargest.reduce((sum, p) => sum + p[k], 0) / inLargest.length); // the middle of my marks there
   let picked = -1;
   let marks = false;
+  let back = null; // where on the page the visitor came from
   let follow = null; // set once the lens map exists
   const setWinter = winterSwitch(stage, $("map-winter"), say);
   const lensOn = () => !lens.hidden;
@@ -77,16 +76,26 @@ export function createExplorer(stage, story, say, $) {
   stage.onPick((kind, id) => (kind === "point" ? place(id) : pick(patches.findIndex((f) => f.properties.id === id))));
 
   // my answers: hidden at first; the key is written beside the first mark of each kind
-  $("my-marks").addEventListener("click", () => {
-    marks = !marks;
+  function showMarks(on) {
+    marks = on;
     $("my-marks").setAttribute("aria-pressed", String(marks));
     stage.set({ answers: marks });
-    told.textContent = marks ? "The 80 places I checked. The marks show up close to the ground." : "My checks are hidden again.";
-    if (marks && stage.camera.zoom < 12.9) stage.go(cameras.spot(among, lensOn()), 1500);
+    told.textContent = marks ? "The 80 places I checked. Click one to read it." : "My checks are hidden again.";
     label();
+  }
+  $("my-marks").addEventListener("click", () => showMarks(!marks));
+  document.addEventListener("click", (e) => e.target.closest('a[href="#answers"]') && ($("answers").open = true));
+  // from the last step of "How it works": all of them at once, and back to the step afterwards
+  $("all-checks").addEventListener("click", (e) => {
+    if (!stage.live) return; // the link goes to the list
+    e.preventDefault();
+    back = scrollY;
+    explore(true);
+    showMarks(true);
+    stage.go(cameras.flatMap(), 1200);
   });
   function label() {
-    const close = marks && stage.live && stage.camera.zoom >= 12.9 && root.dataset.now === "map";
+    const close = marks && stage.live && root.dataset.now === "map";
     if (!close) return void ($("labels").innerHTML = "");
     const w = innerWidth;
     const low = $("tools").getBoundingClientRect().top - 20;
@@ -158,6 +167,7 @@ export function createExplorer(stage, story, say, $) {
       $("leave-map").focus({ preventScroll: true });
     } else {
       showLens(false);
+      back = null;
       told.textContent = hint; // the wheel scrolls the page again
       marks = false; // its switch is out of sight now
       $("my-marks").setAttribute("aria-pressed", "false");
@@ -167,9 +177,16 @@ export function createExplorer(stage, story, say, $) {
     }
   }
   $("explore").addEventListener("click", () => explore(true));
-  $("leave-map").addEventListener("click", () => explore(false));
+  function leave() {
+    const y = back;
+    explore(false);
+    if (y === null) return;
+    scrollTo({ top: y, behavior: "instant" });
+    $("all-checks").focus({ preventScroll: true });
+  }
+  $("leave-map").addEventListener("click", leave);
   addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !document.querySelector(":popover-open")) lensOn() ? closeLens() : explore(false);
+    if (e.key === "Escape" && !document.querySelector(":popover-open")) lensOn() ? closeLens() : leave();
   });
 
   // every other way out: a link to another part of the page, or the page scrolled past the map

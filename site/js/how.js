@@ -20,11 +20,6 @@ export function createHow(story, base, $) {
   const { centre, centre_pixel: at, size_px: side } = base.sheet;
   const project = onChip(centre, at);
   $("sheet-change").innerHTML = `${story.patches.map((f) => `<path class="line-edge" d="${svgPath(f.geometry, project)}"/><path class="line" d="${svgPath(f.geometry, project)}"/>`).join("")}<rect class="one-ha" x="24" y="${side - 40}" width="10" height="10"/>`;
-  $("sheet-marks").innerHTML = story.points
-    .map((p) => [p, ...project([p.lon, p.lat])])
-    .filter(([, x, y]) => x > 8 && y > 8 && x < side - 8 && y < side - 8)
-    .map(([p, x, y]) => `<g class="${p.result.replace(" ", "-")}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8"/>${p.result === "loss" ? '<circle class="dot" r="2.4"/>' : ""}</g>`)
-    .join("");
 
   const steps = [...document.querySelectorAll(".steps [data-step]")];
   const list = steps[0].parentElement;

@@ -186,16 +186,12 @@
         <div class="pile">
           <div class="leaf l1"><img src="basemap/sheet_dj2025.webp" width="640" height="640" alt="" loading="lazy"></div>
           <div class="leaf l2"><img src="basemap/sheet_dj2026.webp" width="640" height="640" alt="" loading="lazy"></div>
-          <div class="leaf l3"><img src="basemap/sheet_dj2026_nir.webp" width="640" height="640" alt="" loading="lazy"></div>
-          <div class="leaf l4"><svg viewBox="0 0 640 640" id="sheet-change"></svg></div>
-          <div class="leaf l5"><svg viewBox="0 0 640 640" id="sheet-marks"></svg></div>
+          <div class="leaf l3"><img src="basemap/sheet_dj2026_nir.webp" width="640" height="640" alt="" loading="lazy"><svg viewBox="0 0 640 640" id="sheet-change"></svg></div>
         </div>
         <div class="gate"><svg viewBox="0 0 96 80"><path class="post" d="M4 76h88M18 76V32M78 76V48"/><path class="arm" d="M18 40h60"/><circle cx="18" cy="40" r="5"/></svg>
           <p><b>The gate: enough clear views?</b><span>Yes. This winter goes in.</span></p></div>
         <ul class="tags">
-          <li class="t5"><b>My check</b><span class="keys"><span><i class="k ring dot"></i>forest lost</span><span><i class="k ring"></i>still forest</span><span><i class="k ring broken"></i>can't tell</span></span></li>
-          <li class="t4"><b>Change the map marked</b><span class="keys"><span><i class="k drawn"></i>detected canopy change</span></span></li>
-          <li class="t3"><b>Winter 2025-26, false colour</b><span class="keys"><span>(near-infrared, red, green)</span><span><i class="k" style="--k:#8d3237"></i>red = forest</span><span><i class="k" style="--k:#c9dcd9"></i>pale = bare</span></span></li>
+          <li class="t3"><b>Winter 2025-26, false colour</b><span class="keys"><span>(near-infrared, red, green)</span><span><i class="k" style="--k:#8d3237"></i>red = forest</span><span><i class="k" style="--k:#c9dcd9"></i>pale = bare</span><span><i class="k drawn"></i>yellow = change the model's map marked</span></span></li>
           <li class="t2"><b>Winter 2025-26, natural colour</b><span class="keys"><span><i class="k" style="--k:#455c47"></i>forest</span><span><i class="k" style="--k:#e9e2d3"></i>bare ground</span></span></li>
           <li class="t1"><b>Winter 2024-25, natural colour</b><span class="keys"><span><i class="k" style="--k:#465c4d"></i>forest</span><span><i class="k" style="--k:#efe6d6"></i>bare ground</span></span></li>
           <li class="t0">Satellite pictures (not model output)</li>
@@ -224,6 +220,7 @@
           <p class="small">It proves this is the published file, not that the map is right. <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/releases/tag/audit-2026-hasdeo">The release and its own list</a></p></li>
         <li data-step="5"><h3>A person checks</h3>
           <p>A random sample, by eye. For this map: 80 places. Other yearly maps: not measured. The rules are still the ones sealed in step 1.</p>
+          <p><a href="#answers" id="all-checks">See all 80 checks on the map</a></p>
           <details>
       <summary>What was sealed, and what was not</summary>
       <p>Change rule: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/b0180ef0b72812279cc1855c3f817cc7c29f7911"><code>b0180ef</code></a>, 9 Dec 2026, 18:40 UTC. Checking plan: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/3ff4904da24bae03c2b3dec13bc6f9f3be435fb2"><code>3ff4904</code></a>, 10 Dec, 04:34 UTC. The first map run, 48653860770, started on 10 Dec at 21:39 UTC from commit <code>e5bb965</code>, which contains both.</p>
