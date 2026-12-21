@@ -29,7 +29,7 @@ export function createDescent(stage, game, $) {
   const root = document.documentElement;
   const first = document.querySelector(".first");
   const act = $("check");
-  const card = $("game-card");
+  const passing = $("passing"); // one line of text over the land, all the way down
   let at = 0; // where the camera is on the way, 0 to 1
   let on = false; // the scroll holds the camera
   let from = null; // the view at the moment the scroll took the camera, if it was another one
@@ -37,22 +37,24 @@ export function createDescent(stage, game, $) {
   let last = 0;
   let shown = "";
 
-  /** The way ends just before the game card comes in. */
-  const target = () => clamp(scrollY / Math.max(act.offsetTop - Math.min(card.offsetHeight, innerHeight * 0.75) - 60, 1));
+  /** The way takes less than one screen. Where it ends, the game begins. */
+  const target = () => clamp(scrollY / (act.offsetTop * 0.9));
 
   function camera(t) {
     const top = stage.live ? stage.cameras.land() : stage.cameras.area("opening");
-    return between(top, game.goal().camera, { move: part(t, 0.02, 0.85), zoom: part(t, 0.12, 1), turn: part(t, 0.05, 0.92) });
+    return between(top, game.goal().camera, { move: part(t, 0.02, 0.85), zoom: part(t, 0.1, 0.95), turn: part(t, 0.02, 0.8) });
   }
 
   function words(t) {
-    first.style.opacity = (1 - part(t, 0.03, 0.2)).toFixed(3);
-    root.classList.toggle("aloft", t > 0.2);
+    first.style.opacity = (1 - part(t, 0.02, 0.14)).toFixed(3);
+    root.classList.toggle("aloft", t > 0.08);
+    const text = t < 0.36 ? "Hasdeo Arand, central India" : t < 0.68 ? "Winter 2024-25" : "Five places, picked at random";
+    if (passing.textContent !== text) passing.textContent = text;
   }
 
   function layers(t) {
     // the outlines go first, so that they cannot give an answer away; then the earlier winter comes back
-    const now = t < 0.19 ? "hills" : t < 0.55 ? "bare" : "winter";
+    const now = t < 0.14 ? "hills" : t < 0.36 ? "bare" : "winter";
     if (now === shown) return;
     shown = now;
     stage.show({ winter: now === "winter" ? game.goal().winter : 2, patches: now === "hills" });
@@ -75,7 +77,7 @@ export function createDescent(stage, game, $) {
     const age = from ? clamp((time - since) / 700) : 1;
     if (age < 1) view = between(from, view, { move: ease(age), zoom: ease(age), turn: ease(age) });
     else from = null;
-    stage.follow(view, 1 - part(at, 0.35, 0.92));
+    stage.follow(view, 1 - part(at, 0.2, 0.8));
     if (at === goal && !from) on = false;
     else requestAnimationFrame(step);
   }

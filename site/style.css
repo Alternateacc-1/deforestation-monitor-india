@@ -149,19 +149,30 @@ pre { margin: 0; padding: 0.9rem 1rem; border-radius: 0.3rem; background: var(--
 .panel { background: var(--fog); box-shadow: var(--lift); border-radius: 0.6rem; padding: 1.1rem 1.4rem 1.2rem; display: grid; gap: 0.8rem; }
 
 .opening { padding: 0; justify-content: flex-start; color: var(--fog); transition: color 0.6s; }
-/* the words stay in place and fade while the scroll takes the camera down to the first place */
-.flying .opening { min-height: 215svh; }
-.first { position: sticky; top: 0; height: 100svh; padding: calc(var(--bar) + 1.5rem) var(--edge) 1.2rem; }
+.first { position: relative; z-index: 0; height: 100svh; padding: calc(var(--bar) + 1.5rem) var(--edge) 1.2rem; }
 .act .first > * { pointer-events: auto; } .act .first, .aloft .act .first > * { pointer-events: none; }
-.landed .opening { color: var(--ink); }
+/* over the land the words stand on a dark shade */
+.landed .first::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgba(22, 24, 28, 0.86), rgba(22, 24, 28, 0.7) 30%, transparent 62%); }
 .slab { display: grid; gap: 1.1rem; max-width: 40rem; padding-top: 1.2rem; }
 .slab h1 { font-size: clamp(2.4rem, 4.3vw, 4rem); font-weight: 800; line-height: 1; letter-spacing: -0.025em; }
 .slab p { font-size: 1.12rem; max-width: 46ch; }
 .slab .main { background: var(--mark); border-color: var(--mark); color: var(--ink); }
-.landed .slab .main { background: var(--ink); border-color: var(--ink); color: var(--fog); }
 .beat { position: absolute; left: var(--edge); bottom: 1.4rem; max-width: 27rem; background: var(--fog); color: var(--ink); box-shadow: var(--lift); border-radius: 0.5rem; padding: 0.8rem 1.1rem; }
 .beat p:first-child { font-size: 1.15rem; line-height: 1.35; }
 .skip-flight { position: absolute; right: var(--edge); bottom: 1.4rem; }
+.cue { position: absolute; left: 50%; bottom: 1.4rem; translate: -50% 0; display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 1.4rem; background: rgba(22, 24, 28, 0.82); color: #fff; font-weight: 700; text-decoration: none; }
+.cue:hover { background: var(--teal); }
+.cue svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.8s ease-in-out 4; }
+@keyframes nudge { 50% { transform: translateY(0.3rem); } }
+/* one line on the way down, until the game's panel is there */
+.passing { left: 50%; top: calc(var(--bar) + 5.5rem); translate: -50% 0; width: max-content; max-width: calc(100vw - 2rem); padding: 0.6rem 1.3rem; border-radius: 0.5rem; background: rgba(22, 24, 28, 0.82); color: #fff; font: 700 clamp(1.3rem, 2.4vw, 1.9rem)/1.2 var(--head); text-align: center; opacity: 0; }
+.aloft[data-now="opening"] .passing { opacity: 1; }
+
+/* one act at a time has the land; the panel of any other act is out */
+.ready .play .panel { position: fixed; z-index: 2; width: auto; left: var(--edge); right: var(--edge); bottom: 1.2rem; max-height: calc(100svh - var(--bar) - 1.5rem); overflow-y: auto; }
+.explore .panel { position: sticky; bottom: 1.2rem; }
+.ready .act .panel { transition: opacity 0.25s; }
+.ready:not([data-now="check"]) .play .panel, .ready:not([data-now="map"]) .explore .panel { opacity: 0; pointer-events: none; transition: none; }
 
 /* the game: the land is the board */
 .play.playing { pointer-events: auto; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -395,7 +406,7 @@ thead th { color: var(--slate); font-weight: 400; }
   .brand { font-size: clamp(0.85rem, 4vw, 1.05rem); }
   .switch { font-size: clamp(0.8rem, 3.6vw, 0.95rem); }
   .stage .globe { --d: min(112vw, 64svh); left: calc(50% - var(--d) / 2); top: 58svh; }
-  .flying .opening { min-height: 200svh; }
+  .landed .first::before { background: linear-gradient(rgba(22, 24, 28, 0.86), rgba(22, 24, 28, 0.7) 45%, transparent 66%); }
   .first { padding-top: calc(var(--bar) + 0.4rem); }
   .slab { gap: 0.8rem; padding-top: 0.6rem; }
   .slab h1 { font-size: clamp(1.95rem, 9vw, 2.6rem); }
@@ -403,10 +414,14 @@ thead th { color: var(--slate); font-weight: 400; }
   .beat { left: 0.5rem; right: 0.5rem; bottom: 0.5rem; padding: 0.6rem 0.8rem; }
   .beat p:first-child { font-size: 1.02rem; }
   .skip-flight { right: 0.5rem; bottom: 0.5rem; }
+  .cue { left: auto; right: 0.5rem; bottom: 7.4rem; translate: none; padding: 0.3rem 0.75rem; } .cue span { display: none; }
+  .passing { top: calc(var(--bar) + 6.5rem); }
+  .ready .play .panel { left: 0.5rem; right: 0.5rem; bottom: 0.5rem; }
+  .explore .panel { position: relative; bottom: 0; }
   .caption { left: 0.5rem; right: auto; text-align: left; font-size: 0.72rem; line-height: 1.3; padding: 0.25rem 0.5rem; }
   .caption .credit { font-size: 0.64rem; }
   .play, .explore { padding-left: 0.5rem; padding-right: 0.5rem; padding-bottom: 0.5rem; }
-  [data-now="opening"]:not(.aloft) .caption { top: auto; bottom: 7.4rem; }
+  [data-now="opening"]:not(.aloft) .caption { top: auto; bottom: 7.4rem; max-width: calc(100vw - 4.5rem); }
   [data-now="opening"] .stage:has(#names:not([hidden])) .caption { bottom: 3.9rem; }
   .panel { padding: 0.8rem 0.9rem 0.9rem; gap: 0.6rem; }
   .big, .answers button { min-height: 3.2rem; font-size: 1rem; padding: 0.4rem 0.6rem; }
@@ -437,7 +452,7 @@ thead th { color: var(--slate); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   /* no half-way states: the words of one view and the card of the other are never on screen together */
-  [data-now="check"] .first, [data-now="opening"] #game-card { opacity: 0; }
+  :is([data-now="check"], [data-now="map"]) .first, .passing { opacity: 0 !important; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .steps > li, .steps > li:last-child { min-height: 0; padding: 1.4rem 0; }
 }

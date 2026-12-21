@@ -133,7 +133,6 @@ async function main() {
   createHow(story, base, $, calm);
   const canMap = "WebGL2RenderingContext" in window && !navigator.connection?.saveData;
   root.classList.add("ready");
-  root.classList.toggle("flying", !calm); // room for the way down
 
   // Each act sets its own camera and layers, so fast and backward scrolling both end in the right place.
   const pace = calm ? 0 : 1800;
@@ -166,12 +165,11 @@ async function main() {
     const live = (await webgl()) && (await stage.load());
     if (!live) $("stage").classList.add("drawn");
     root.classList.toggle("no-map", !live);
-    if (act === null && scrollY < innerHeight * 0.3) {
+    if (live && act === "opening") return calm ? opening.finish(0) : descend(), stage.addOutside(); // already on the way down
+    if (act === null) {
       if (!live || calm) return enter("opening");
       act = root.dataset.now = "opening";
       await opening.play();
-    } else if (act === null && live) {
-      enter("opening"); // the visitor is already on the way down
     }
     stage.addOutside(); // rivers, roads and names around the squares come last
   };
