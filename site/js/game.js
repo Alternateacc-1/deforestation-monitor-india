@@ -103,7 +103,7 @@ export function createGame(stage, story, chips, say, $) {
     answered = false;
     card.innerHTML = `<div class="look"><p class="progress" tabindex="-1">${hard ? "Hard one" : "Place"} ${round.length + 1} of ${ROUNDS}</p>
       <button type="button" class="toggle big" data-winter aria-pressed="false" disabled>Show next winter</button></div>
-      <div class="ask"><h2 id="ask">Did forest go here?</h2>
+      <div class="ask"><h2 id="ask">Did forest go inside the small square?</h2>
       <div class="answers" role="group" aria-labelledby="ask">${ANSWERS.map(([v, t], i) => `<button type="button" data-answer="${v}"><kbd>${i + 1}</kbd>${t}</button>`).join("")}</div></div>
       <div class="told"></div>`;
     const flip = card.querySelector("[data-winter]");
@@ -213,7 +213,10 @@ export function createGame(stage, story, chips, say, $) {
       g.beginPath();
       inside.forEach(([x, y]) => g.lineTo(x, y));
       g.stroke();
-      inside.forEach(([x, y]) => (g.beginPath(), g.arc(x, y, 13, 0, 2 * Math.PI), g.stroke()));
+      g.lineWidth = width / 2;
+      inside.forEach(([x, y]) => (g.beginPath(), g.arc(x, y, 15, 0, 2 * Math.PI), g.stroke()));
+      // the same marker as on the land: at this size the square of 1 ha is drawn larger than it is
+      inside.forEach(([x, y]) => ((g.fillStyle = paint), g.fillRect(x - width / 2 - 2, y - width / 2 - 2, width + 4, width + 4)));
     }
     g.fillStyle = "#f3f4f2";
     g.fillRect(0, 430, 1200, 200);
@@ -221,7 +224,7 @@ export function createGame(stage, story, chips, say, $) {
     g.font = "700 64px 'National Park'";
     g.fillText(hard ? `I would call ${round.filter((r) => r.answer !== "undecided").length} of these ${round.length} hard places.` : `We gave the same answer at ${same()} of ${round.length}.`, 50, 510);
     g.font = "400 26px 'Atkinson Hyperlegible'";
-    g.fillText("Did forest go here? Hasdeo Arand, by eye. Picture: winter 2025-26, natural colour, Copernicus Sentinel-2.", 50, 558);
+    g.fillText("Did forest go inside the small square? Hasdeo Arand. Picture: winter 2025-26, natural colour, Copernicus Sentinel-2.", 50, 558);
     g.fillText(document.querySelector("link[rel=canonical]").href.replace("https://", ""), 50, 596);
     return new Promise((ok) => c.toBlob(ok, "image/png"));
   }

@@ -50,6 +50,13 @@ export function onChip(from, at) {
   };
 }
 
+/** The square of 1 ha (100 m a side) around a point, counterclockwise. */
+export function hectare([lon, lat]) {
+  const y = 50 / 110745; // metres to degrees at this latitude
+  const x = 50 / (111320 * Math.cos((lat * Math.PI) / 180) * 1.0005);
+  return { type: "Polygon", coordinates: [[[lon - x, lat - y], [lon + x, lat - y], [lon + x, lat + y], [lon - x, lat + y], [lon - x, lat - y]]] };
+}
+
 export const svgPath = (geometry, project, digits = 1) =>
   polygons(geometry)
     .flat()

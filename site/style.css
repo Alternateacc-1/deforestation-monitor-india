@@ -135,6 +135,7 @@ pre { margin: 0; padding: 0.9rem 1rem; border-radius: 0.3rem; background: var(--
 @keyframes run { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .ring { stroke: #fff; stroke-width: 2.6; }
 .ring-edge { stroke: var(--ink); stroke-width: 6; }
+.ring.aim { stroke-width: 1.6; } .ring-edge.aim { stroke-width: 4; stroke-opacity: 0.7; }
 .ring.you { stroke: var(--teal-light); }
 .sketch .undecided { stroke-dasharray: 5 4.4; }
 .way { stroke: #fff; stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; }

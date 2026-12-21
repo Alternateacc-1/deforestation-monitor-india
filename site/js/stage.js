@@ -2,7 +2,7 @@
 // pictures (basemap/, made by scripts/site/make_basemap.py); outside them a quiet vector sheet. It takes no touch, wheel
 // or focus unless the visitor chooses to fly around. Until it is ready, or if it cannot run, a still picture stands in.
 
-import { boundsOf, fit, flatProjection, merc, svgPath, unmerc } from "./geo.js";
+import { boundsOf, fit, flatProjection, hectare, merc, svgPath, unmerc } from "./geo.js";
 
 const OUTSIDE = "https://tiles.openfreemap.org"; // rivers, roads and names around the squares
 const LIBRARY = "vendor/maplibre-gl-6.23.0/maplibre-gl";
@@ -46,13 +46,13 @@ function style(base) {
 
 const frame = () => new Promise((ok) => (document.hidden ? setTimeout(ok, 16) : requestAnimationFrame(() => setTimeout(ok))));
 
-/** The place in question: a wide ring with four ticks that point at its middle. */
+/** The locator: a thin wide ring with four ticks that point at its middle, where the place itself is a square of 1 ha. */
 const ticks = (r) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [x * r, y * r, x * r * 0.62, y * r * 0.62]);
 function hereImage(r) {
   const half = r + 5;
   const g = Object.assign(document.createElement("canvas"), { width: half * 4, height: half * 4 }).getContext("2d", { willReadFrequently: true });
   g.setTransform(2, 0, 0, 2, half * 2, half * 2);
-  for (const [width, paint] of [[7, "rgba(22,24,28,0.7)"], [3, C.white]]) {
+  for (const [width, paint] of [[4, "rgba(22,24,28,0.7)"], [1.6, C.white]]) {
     g.lineWidth = width;
     g.strokeStyle = paint;
     g.beginPath();
@@ -92,7 +92,7 @@ export function createStage(root, story, base) {
   const sketch = root.querySelector(".sketch");
   const caption = root.querySelector(".caption");
   const holder = root.querySelector(".map");
-  const view = { camera: null, winter: 1, patches: false, only: null, marks: [], route: [], here: null, answers: false, chip: null, height: 1 };
+  const view = { camera: null, winter: 1, patches: false, only: null, marks: [], route: [], here: null, bare: false, place: null, answers: false, chip: null, height: 1 };
   const listeners = [];
   let map = null; // set once the map is on screen
   let library = null;
@@ -202,11 +202,15 @@ export function createStage(root, story, base) {
     }
     const shown = story.patches.filter((f) => (view.only ? f.properties.id === view.only : view.patches));
     sketch.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    sketch.innerHTML = `<path class="frame" d="${svgPath(story.area, p)}"/>${shown.map((f) => outline(f.geometry, p)).join("")}${view.here ? ring(p(view.here), reach()) + aim(p(view.here), reach()) : ""}${view.route.length > 1 ? `<polyline class="way" points="${view.route.map((q) => p([q.lon, q.lat]).join(",")).join(" ")}"/>` : ""}${view.marks.map((m) => mark(m, p([m.lon, m.lat]))).join("")}`;
+    sketch.innerHTML = `<path class="frame" d="${svgPath(story.area, p)}"/>${shown.map((f) => outline(f.geometry, p)).join("")}${view.here ? ring(p(view.here), reach(), "aim") + aim(p(view.here), reach()) + (view.bare ? "" : square(p)) : ""}${view.route.length > 1 ? `<polyline class="way" points="${view.route.map((q) => p([q.lon, q.lat]).join(",")).join(" ")}"/>` : ""}${view.marks.map((m) => mark(m, p([m.lon, m.lat]))).join("")}`;
   }
   const ring = ([x, y], size, cls = "") => `<circle class="ring-edge ${cls}" cx="${x}" cy="${y}" r="${size}"/><circle class="ring ${cls}" cx="${x}" cy="${y}" r="${size}"/>`;
   const reach = () => (wide() ? 64 : 46); // of the ring around a place, in pixels
-  const aim = ([x, y], r) => ["ring-edge", "ring"].map((c) => `<path class="${c}" d="${ticks(r).map(([a, b, c0, d]) => `M${x + a} ${y + b}L${x + c0} ${y + d}`).join("")}"/>`).join("");
+  const aim = ([x, y], r) => ["ring-edge", "ring"].map((c) => `<path class="${c} aim" d="${ticks(r).map(([a, b, c0, d]) => `M${x + a} ${y + b}L${x + c0} ${y + d}`).join("")}"/>`).join("");
+  const square = (p) => {
+    const [[x, y], , [x1, y1]] = hectare(view.here).coordinates[0].map(p); // the lines stand outside the ground they mark
+    return [[2, 4], [1, 2]].map(([o, width], i) => `<rect class="${i ? "ring" : "ring-edge"}" style="stroke-width:${width}" x="${x - o}" y="${y1 - o}" width="${x1 - x + 2 * o}" height="${y - y1 + 2 * o}"/>`).join("");
+  };
   const mark = (m, [x, y]) => ring([x + m.offset[0] * 1.25, y], 9, `${m.who} ${m.kind.replace(" ", "-")}`) + (m.kind === "loss" ? ring([x + m.offset[0] * 1.25, y], 2, `${m.who} dot`) : "");
   const outline = (g, p, cls = "") => `<path class="line-edge ${cls}" pathLength="1" d="${svgPath(g, p)}"/><path class="line ${cls}" pathLength="1" d="${svgPath(g, p)}"/>`;
 
@@ -230,14 +234,14 @@ export function createStage(root, story, base) {
     const on = view.only ? ["case", ["==", ["get", "id"], view.only], 1, 0] : view.patches ? 1 : 0;
     map.setPaintProperty("patch-edge", "line-opacity", on);
     map.setPaintProperty("patch-line", "line-opacity", on);
-    map.setPaintProperty("answers", "icon-opacity", view.answers ? 1 : 0);
+    map.setPaintProperty("answers", "icon-opacity", !view.answers ? 0 : view.place ? ["case", ["==", ["get", "id"], view.place], 0, 1] : 1);
     map.getSource("marks").setData({ type: "FeatureCollection", features: view.marks.map(markFeature) });
     map.getSource("route").setData(view.route.length > 1 ? feature({ type: "LineString", coordinates: view.route.map((p) => [p.lon, p.lat]) }) : NONE);
-    map.getSource("here").setData(view.here ? feature({ type: "Point", coordinates: view.here }) : NONE);
+    map.getSource("here").setData(view.here ? { type: "FeatureCollection", features: [feature({ type: "Point", coordinates: view.here }), ...(view.bare ? [] : [feature(hectare(view.here))])] } : NONE);
   }
 
   function show(next) {
-    Object.assign(view, { winter: 1, patches: false, only: null, marks: [], route: [], here: null, answers: false, chip: null }, next);
+    Object.assign(view, { winter: 1, patches: false, only: null, marks: [], route: [], here: null, bare: false, place: null, answers: false, chip: null }, next);
     if (map) sketch.innerHTML = "";
     paint();
   }
@@ -311,7 +315,7 @@ export function createStage(root, story, base) {
       route: NONE,
       here: NONE,
     };
-    for (const [id, d] of Object.entries(data)) m.addSource(id, { type: "geojson", data: d });
+    for (const [id, d] of Object.entries(data)) m.addSource(id, { type: "geojson", data: d, tolerance: 0.1 });
     const line = (id, source, paintProps, more = {}) => m.addLayer({ id, type: "line", source, layout: { "line-join": "round", "line-cap": "round" }, paint: paintProps, ...more });
     const grow = (a, b) => ["interpolate", ["linear"], ["zoom"], 10, a, 15, b];
     const near = ["step", ["zoom"], 1, 9.5, ["case", ["has", "far"], 0, 1]];
@@ -323,7 +327,10 @@ export function createStage(root, story, base) {
     line("route-edge", "route", { "line-color": C.ink, "line-width": 5, "line-opacity": 0.7 });
     line("route-line", "route", { "line-color": C.white, "line-width": 2.4, "line-dasharray": [0.2, 2.2] });
     m.addImage("here", hereImage(reach()), { pixelRatio: 2 });
-    m.addLayer({ id: "here", type: "symbol", source: "here", layout: { "icon-image": "here", "icon-allow-overlap": true, "icon-ignore-placement": true } });
+    // the lines of the square stand outside the ground they mark
+    line("here-edge", "here", { "line-color": C.ink, "line-width": 4, "line-offset": -2 }, { filter: ["==", ["geometry-type"], "Polygon"], layout: { "line-join": "miter" } });
+    line("here-line", "here", { "line-color": C.white, "line-width": 2, "line-offset": -1 }, { filter: ["==", ["geometry-type"], "Polygon"], layout: { "line-join": "miter" } });
+    m.addLayer({ id: "here", type: "symbol", source: "here", filter: ["==", ["geometry-type"], "Point"], layout: { "icon-image": "here", "icon-allow-overlap": true, "icon-ignore-placement": true } });
     const icons = { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-offset": ["get", "offset"] };
     m.addLayer({ id: "answers", type: "symbol", source: "answers", minzoom: 12.8, layout: icons, paint: { "icon-opacity": 0 } });
     m.addLayer({ id: "marks", type: "symbol", source: "marks", layout: { ...icons, "icon-size": 1.25 } });

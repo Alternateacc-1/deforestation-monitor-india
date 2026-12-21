@@ -39,14 +39,15 @@ export function createExplorer(stage, story, say, $) {
     told.textContent = `Patch ${i + 1} of ${patches.length}: ${f.properties.area_ha} ha of detected canopy change, near ${lat.toFixed(2)}° N, ${lon.toFixed(2)}° E.`;
     tray.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
     tray[i].scrollIntoView({ block: "nearest", inline: "center" });
-    stage.show({ ...layers(), here: null });
+    const [w, , e] = boundsOf(f.geometry);
+    stage.show({ ...layers(), here: e - w < 0.004 ? [lon, lat] : null, bare: true }); // the ring helps to find the small ones
     stage.go(cameras.shape(f.geometry, lensOn()), 1700).then(() => stage.live && stage.trace(f.geometry));
   }
 
   function place(id) {
     const p = story.points.find((q) => q.id === Number(id));
     told.textContent = `Place ${p.id}. The model's map ${patchAt(story, p) ? "marked change" : "marked nothing"} here. My check: ${myAnswer(p)}.`;
-    stage.show({ ...layers(), answers: true, here: [p.lon, p.lat] });
+    stage.show({ ...layers(), answers: true, here: [p.lon, p.lat], place: p.id, marks: [{ ...p, kind: p.result, who: "me", offset: [17, 0] }] });
     stage.go(cameras.spot([p.lon, p.lat], lensOn()), 1500);
   }
 
