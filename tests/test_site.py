@@ -243,6 +243,10 @@ def test_the_story_uses_its_release_by_tag_and_a_later_release_changes_nothing(a
         "chip_after": "p1_dj2026.png",
     }
     assert (tmp_path / "0" / "data" / "story" / "chips" / "p1_dj2026.png").is_file()
+    # the file the page lets the browser check: the published bytes and the published sha256
+    name, raw = story_files()[0]
+    assert story["file"] == {"name": name, "path": f"data/story/{name}", "sha256": hashlib.sha256(raw).hexdigest()}
+    assert (tmp_path / "0" / story["file"]["path"]).read_bytes() == raw
 
 
 @pytest.mark.parametrize("kw", [{"prerelease": True}, {"draft": True}])
@@ -258,6 +262,7 @@ def test_the_story_stops_without_its_published_release(answers, tmp_path, kw):
 SITE = REPO / "site"
 NUMBER = re.compile(r"(?<![\w.-])\d+\.\d+(?![\w.])|\d+(?:\.\d+)?%")
 SCRIPTS = [SITE / "app.js", *sorted((SITE / "js").glob("*.js"))]
+SCRIPT = {p.name: p.read_text(encoding="utf-8") for p in SCRIPTS}
 
 
 def page_text():
@@ -274,9 +279,9 @@ def test_every_number_on_the_page_is_in_the_docs():
         (REPO / p).read_text(encoding="utf-8")
         for p in ["docs/RESULTS.md", "MODEL_CARD.md", "docs/PREREGISTRATION.md", "DATA_ATTRIBUTION.md"]
     )
-    axis = {"70%", "75%", "80%", "85%", "90%", "95%"}
+    ruler = {"50%", "100%"}
     missing = {n for n in NUMBER.findall(page_text()) if n.rstrip("%") not in sources}
-    assert not missing - axis
+    assert not missing - ruler
 
 
 def test_the_counts_in_the_text_are_those_of_the_reference_files():
@@ -284,11 +289,18 @@ def test_the_counts_in_the_text_are_those_of_the_reference_files():
     text = page_text()
     undecided = [p for p in points if p["result"] == "undecided"]
     outside = [p for p in points if not p["mapped"] and p["result"] != "undecided"]
-    assert f"I couldn't decide ( {len(undecided)} of {len(points)})".replace("( ", "(") in text
+    assert f"I couldn't decide at {len(undecided)} of {len(points)}" in text
     assert f"no forest loss at the {len(outside)} places I could decide" in text
     assert not [p for p in outside if p["result"] == "loss"]
-    assert "Half of these 80 places were chosen inside mapped change" in text
-    assert text.count("12 patches of detected canopy change, 192.6 ha") == 2 and "192.6 ha mapped" in results()
+    assert "places were chosen inside mapped change, so this is not a score of the map" in SCRIPT["game.js"]
+    assert text.count("12 patches of detected canopy change, 192.6 ha") == 1 and "192.6 ha mapped" in results()
+
+
+def test_the_score_on_paper_appears_once_outside_reviewer_mode():
+    html = (SITE / "index.html").read_text(encoding="utf-8").split("<body>")[1]
+    story = re.sub(r'<(p|span|div) class="rev[^"]*">.*?</\1>', "", html, flags=re.S)
+    assert story.count("0.9989") == 1 and html.count("0.9989") > 1
+    assert "0.9989" in results()
 
 
 def test_the_accuracy_bands_are_those_of_the_results():
@@ -356,18 +368,107 @@ def test_the_pictures_hold_the_pixels_of_the_composites():
                 assert np.array_equal(got, want.transpose(1, 2, 0)), (pid, season)
 
 
-def test_the_site_holds_no_raster_map_and_no_banned_words():
-    assert not [p for p in SITE.rglob("*") if p.suffix.lower() in {".tif", ".tiff", ".vrt", ".jp2"}]
-    style = (SITE / "js" / "stage.js").read_text(encoding="utf-8")
-    assert not re.search(r'type: "(raster|raster-dem|hillshade|image)"', style)
+def test_the_site_holds_no_banned_words():
     words = ["deployed", "validated", "ground truth", "real-time", "monitoring system", "outperforms ndvi"]
     for path in [SITE / "index.html", SITE / "style.css", *SCRIPTS]:
         text = path.read_text(encoding="utf-8").lower()
         assert not [w for w in words if w in text], path.name
 
 
+# The pictures of the ground (docs/PREREGISTRATION.md, 2026-12-21): only the files named there, only for display.
+
+BASEMAP = SITE / "basemap"
+
+
+def basemap_script():
+    return (REPO / "scripts" / "site" / "make_basemap.py").read_text(encoding="utf-8")
+
+
+def test_the_ground_pictures_come_from_the_files_of_the_entry_only():
+    text = (REPO / "docs" / "PREREGISTRATION.md").read_text(encoding="utf-8")
+    entry = text[text.index("**2026-12-21 - Site pictures") :]
+    sums = set(re.findall(r"\b[0-9a-f]{64}\b", entry))
+    info = json.loads((BASEMAP / "basemap.json").read_text())
+    used = {v["sha256"]: v["file"] for v in info["sources"].values()}
+    assert set(used) == sums and len(sums) == 3 and all(f"`{name}`" in entry for name in used.values())
+    assert set(re.findall(r'"([0-9a-f]{64})"', basemap_script())) == sums | {info["elevation"]["sha256"]}
+    # one setting per region and version, so no season has its own
+    assert set(info["tone"]) == {"hasdeo natural", "singrauli natural", "hasdeo nir"}
+
+
+def test_raster_layers_point_at_the_basemap_only_and_no_model_raster_is_named():
+    stage = SCRIPT["stage.js"]
+    tiles = re.findall(r"tiles: \[(.*?)\]", stage)
+    assert len(tiles) == 2 and all("local(`basemap/" in t or 'local("basemap/' in t for t in tiles)
+    assert set(re.findall(r'type: "(raster|raster-dem|hillshade|image|color-relief)"', stage)) == {
+        "raster",
+        "raster-dem",
+    }
+    assert not [p for p in SITE.rglob("*") if p.suffix.lower() in {".tif", ".tiff", ".vrt", ".jp2"}]
+    for path in [SITE / "index.html", *SCRIPTS]:
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"forest_prob|valid_count|_change(_05ha)?\.(tif|json)|arcgis|World_Imagery", text), (
+            path.name
+        )
+
+
+def test_the_ground_pictures_match_their_sums():
+    sums = dict(reversed(x.split("  ")) for x in (BASEMAP / "SHA256SUMS").read_text().splitlines())
+    names = {p.relative_to(BASEMAP).as_posix() for p in BASEMAP.rglob("*") if p.is_file()}
+    assert set(sums) == names - {"SHA256SUMS"}
+    for name, digest in sums.items():
+        assert hashlib.sha256((BASEMAP / name).read_bytes()).hexdigest() == digest, name
+    assert {n.split("/")[0] for n in names if "/" in n} == {
+        "hasdeo_dj2025",
+        "hasdeo_dj2026",
+        "singrauli_dj2025",
+        "relief",
+    }
+
+
+def test_every_picture_is_named_with_its_winter_and_colours():
+    text = page_text()
+    assert "natural colour. A satellite picture, not model output." in SCRIPT["stage.js"]
+    for name in ["Winter 2024-25, natural colour", "Winter 2025-26, natural colour", "false colour (near-infrared)"]:
+        assert name in text
+    assert "Pictures, not model output" in text and "Drawn twice as high as it is" in text
+    credit = "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018"
+    assert credit in text and "do not incur any liability" in text
+    assert text.count("not who caused it or whether it was legal") == 2
+
+
+def test_the_ground_pictures_are_a_fresh_cut_of_the_composites():
+    np, rasterio = pytest.importorskip("numpy"), pytest.importorskip("rasterio")
+    image = pytest.importorskip("PIL.Image")
+    if not os.environ.get("COMPOSITES"):
+        pytest.skip("set COMPOSITES to the folder with the released composites")
+    spec = importlib.util.spec_from_file_location("make_basemap", REPO / "scripts" / "site" / "make_basemap.py")
+    mb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mb)
+    folder = Path(os.environ["COMPOSITES"])
+    col, row, side = mb.SHEET
+    for season in ("dj2025", "dj2026"):
+        with rasterio.open(folder / mb.COMPOSITES["hasdeo", season][0]) as src:
+            for version, suffix in (("natural", ""), ("nir", "_nir")):
+                order = [src.descriptions.index(b) + 1 for b in mb.BANDS[version]]
+                want = mb.colour(
+                    src.read(order, window=((row, row + side), (col, col + side))), mb.TONE["hasdeo", version]
+                )
+                got = np.asarray(image.open(BASEMAP / f"sheet_{season}{suffix}.webp").convert("RGB")).astype(int)
+                assert np.abs(got - want).mean() < 6, (season, version)  # lossy copies: close, not equal
+            # two tiles at the closest zoom, cut again
+            for x, y in ((5978, 3564), (5981, 3561)):
+                path = BASEMAP / f"hasdeo_{season}" / "13" / str(x) / f"{y}.webp"
+                data = src.read([src.descriptions.index(b) + 1 for b in mb.BANDS["natural"]])
+                bands = mb.warp(data, src, (x, y, x, y), 13, mb.Resampling.bilinear)
+                want = mb.picture(bands, mb.TONE["hasdeo", "natural"])
+                got = np.asarray(image.open(path).convert("RGBA")).astype(int)
+                seen = want[..., 3] > 0
+                assert np.abs(got - want)[seen][:, :3].mean() < 6, path
+
+
 def test_the_game_never_calls_an_answer_right_or_wrong():
-    game = (SITE / "js" / "game.js").read_text(encoding="utf-8").lower()
+    game = (SITE / "js" / "game.js").read_text(encoding="utf-8").lower().replace("this is not a score of the map", "")
     assert not re.search(r"\b(correct|incorrect|wrong|score|you win)\b", game)
 
 
