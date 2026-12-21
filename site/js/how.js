@@ -1,5 +1,5 @@
-// "One square of land, taken apart": five steps move the sheets of one square. The browser can also check the published
-// patch file itself. Without motion the sheets stand apart from the start.
+// "How a map is made, step by step": the envelope with the rules, then the sheets of one square of land, one step and its
+// text at a time. The browser can also check the published patch file itself.
 
 import { onChip, svgPath } from "./geo.js";
 
@@ -15,7 +15,7 @@ const seal = (sha) =>
     })
     .join("");
 
-export function createHow(story, base, $, calm) {
+export function createHow(story, base, $) {
   const square = $("square");
   const { centre, centre_pixel: at, size_px: side } = base.sheet;
   const project = onChip(centre, at);
@@ -26,19 +26,29 @@ export function createHow(story, base, $, calm) {
     .map(([p, x, y]) => `<g class="${p.result.replace(" ", "-")}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8"/>${p.result === "loss" ? '<circle class="dot" r="2.4"/>' : ""}</g>`)
     .join("");
 
-  if (calm) {
-    square.dataset.step = "all";
-  } else {
-    square.dataset.step = "1";
-    const steps = new IntersectionObserver(
-      (entries) => {
-        const seen = entries.filter((e) => e.isIntersecting).at(-1);
-        if (seen) square.dataset.step = seen.target.dataset.step;
-      },
-      { rootMargin: matchMedia("(max-width: 1080px)").matches ? "-74% 0px -25% 0px" : "-52% 0px -47% 0px" },
-    );
-    document.querySelectorAll(".steps [data-step]").forEach((li) => steps.observe(li));
-  }
+  const steps = [...document.querySelectorAll(".steps [data-step]")];
+  const list = steps[0].parentElement;
+  const show = (li) => {
+    square.dataset.step = li.dataset.step;
+    steps.forEach((s) => s.classList.toggle("now", s === li));
+  };
+  list.parentElement.classList.add("stepped");
+  show(steps[0]);
+  const below = matchMedia("(max-width: 1080px)").matches; // the text stands under the sheets
+  const line = new IntersectionObserver(
+    (entries) => {
+      const seen = entries.filter((e) => e.isIntersecting).at(-1);
+      if (seen) show(seen.target);
+    },
+    { rootMargin: below ? "-74% 0px -25% 0px" : "-52% 0px -47% 0px" },
+  );
+  steps.forEach((li) => line.observe(li));
+  // the other steps are only faded out: focus brings its step back (a link to a note scrolls by itself)
+  list.addEventListener("focusin", (e) => {
+    const li = e.target.closest("[data-step]");
+    const r = e.target.getBoundingClientRect();
+    if (!li.classList.contains("now") && !e.target.matches(".memo")) scrollBy({ top: r.top + r.height / 2 - innerHeight * (below ? 0.745 : 0.525), behavior: "instant" });
+  });
 
   $("check-file").addEventListener("click", async () => {
     const print = $("print");

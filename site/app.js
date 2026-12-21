@@ -130,7 +130,7 @@ async function main() {
   const game = createGame(stage, story, chips, say, $);
   const descent = createDescent(stage, game, $);
   const explorer = createExplorer(stage, story, say, $);
-  createHow(story, base, $, calm);
+  createHow(story, base, $);
   const canMap = "WebGL2RenderingContext" in window && !navigator.connection?.saveData;
   root.classList.add("ready");
 
