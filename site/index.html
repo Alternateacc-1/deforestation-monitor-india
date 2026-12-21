@@ -3,254 +3,246 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hasdeo Arand: detected canopy change, checked by hand</title>
-<meta name="theme-color" content="#f3f5f1">
+<title>Hasdeo Arand: a near-perfect forest map, checked by eye</title>
+<meta name="description" content="A model mapped the forest of Hasdeo Arand, India, with a near-perfect score. Then I checked it by eye. Try it yourself on the same places.">
+<meta name="theme-color" content="#14261f">
+<link rel="canonical" href="https://alternateacc-1.github.io/deforestation-monitor-india/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="A near-perfect score for mapping this forest. Then I checked it by eye.">
+<meta property="og:description" content="Did the forest go? Look at the same places in Hasdeo Arand, India, and compare your answer with mine.">
+<meta property="og:url" content="https://alternateacc-1.github.io/deforestation-monitor-india/">
+<meta property="og:image" content="https://alternateacc-1.github.io/deforestation-monitor-india/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A drawn globe beside the words: A near-perfect score for mapping this forest. Then I checked it by eye.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
-<meta name="description" content="A yearly canopy-change map of Hasdeo Arand from free Sentinel-2 imagery, and 80 places a person checked by hand.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%278%27 height=%2716%27 fill=%27%23b07a12%27/%3E%3Crect x=%278%27 width=%278%27 height=%2716%27 fill=%27%232e5e48%27/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/national-park-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/atkinson-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
+<noscript><style>[data-start], #explore, #separate, #reviewer, .track, .axis, #map h3, #map details:has(#place-list) { display: none; }</style></noscript>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="masthead">
-  <a class="brand" href="#main">Deforestation Monitor India</a>
+  <a class="brand" href="#main" translate="no">Deforestation Monitor India</a>
   <nav aria-label="Sections">
-    <a href="#places">The 80 places</a>
-    <a href="#your-turn">Your turn</a>
-    <a href="#by-hand">Model and person</a>
-    <a href="#yearly">Every year</a>
-    <a href="#limits">Limits</a>
+    <a href="#check">Check it yourself</a>
+    <a href="#map">The map</a>
+    <a href="#score">The score</a>
+    <a href="#how">How it works</a>
   </nav>
+  <button class="switch" id="reviewer" type="button" role="switch" aria-checked="false">For reviewers</button>
 </header>
 
-<main id="main">
-<div class="plate-layout">
-  <div class="column">
-    <section class="opening" aria-labelledby="title">
-      <h1 id="title">A model mapped a year of forest change in Hasdeo Arand. Then a person checked it, place by place.</h1>
-      <p class="subtitle">Detected canopy change with stated uncertainty.</p>
-      <p class="lede">Hasdeo Arand is a forest in central India. I trained a
-        <button class="term" popovertarget="t-unet">U-Net</button> on free
-        <button class="term" popovertarget="t-s2">Sentinel-2</button> imagery to map forest each winter, and built a
-        pipeline that publishes a new map every year. Between the winters of 2024-25 and 2025-26 it found
-        <strong>12 patches of detected canopy change, 192.6 ha in all</strong>.</p>
-      <p class="lede">Then I looked at 80 places myself, without seeing the map. By that check, an estimated
-        <strong>93.5% of the mapped change was forest loss</strong>.
-        <button class="note-button" popovertarget="n-935">How sure is that?</button></p>
-      <div id="n-935" popover class="note">
-        <p><button class="term" popovertarget="t-ua">User's accuracy</button> of this map: 93.5% (95% CI 87.1-100.0;
-          counting the unsure points as loss 96.8%, as not loss 82.1%). Estimated loss 180.1 ha (95% CI
-          167.7-192.5) against 192.6 ha mapped.</p>
-        <p>One labeller, who knew the hypothesis being tested. The first winter was a training season, so this map
-          is <button class="term" popovertarget="t-insample">in-sample</button>. Measured for this map only.
-          Source: <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">docs/RESULTS.md</a>.</p>
-      </div>
-      <p class="hint" id="map-hint">The square is the mapped area, 28.16 km across. Ochre shapes are the 12 patches;
-        select one on the map to see it before and after.</p>
-    </section>
-
-    <section id="places" class="places" aria-labelledby="places-title">
-      <h2 id="places-title">80 places, two opinions</h2>
-      <p>Each mark is one place. Its left half is what the map said happened there between the two winters; its
-        right half is what I found in the imagery. The places were drawn at random from five groups,
-        <button class="term" popovertarget="t-stratum">strata</button>, so that mapped change got its share.</p>
-      <ul class="key" aria-label="What the colours mean">
-        <li><span class="swatch loss" aria-hidden="true"></span>forest became open ground</li>
-        <li><span class="swatch forest" aria-hidden="true"></span>forest both winters</li>
-        <li><span class="swatch fell" aria-hidden="true"></span>forest score fell, not mapped as change</li>
-        <li><span class="swatch other" aria-hidden="true"></span>not forest, or something else</li>
-        <li><span class="swatch unsure" aria-hidden="true"></span>I could not decide</li>
-      </ul>
-      <div class="controls">
-        <div class="filters" role="group" aria-label="Show places from one group" id="filters"></div>
-        <button class="fly" id="fly" type="button" aria-pressed="false">Put them on the map</button>
-      </div>
-      <p class="summary" id="summary" aria-live="polite"></p>
-      <div class="tally" id="tally" role="group" aria-label="The 80 places"></div>
-      <noscript><p>The interactive parts of this page need JavaScript. Every number on it is in
-        <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">docs/RESULTS.md</a>.</p></noscript>
-      <article class="card" id="card" aria-live="polite" hidden></article>
-      <details class="fine">
-        <summary>Where the map's side comes from</summary>
-        <p>The groups come from the run the 80 places were drawn from, which made the same change map as the
-          release audit-2026-hasdeo. Forest means a forest score above 0.5. Mapped change needs a score of at least
-          0.75 in the first winter, 0.25 or less in the second, and a patch of at least 1 ha. For the “everything
-          else” group the map's answer is “not forest” in the first winter; the second winter is not part of the
-          group's definition. No model score at a single place is shown on this page.</p>
-        <p>Group rules: <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/PREREGISTRATION.md">docs/PREREGISTRATION.md</a>
-          (2026-12-11). Places and answers: <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/reference">reference/</a>.</p>
-      </details>
-    </section>
-  </div>
-
-  <div class="plate" id="plate">
-    <div class="plate-frame">
-      <div id="map" class="map" role="region" aria-label="Map of the mapped area with the change patches and the 80 places"></div>
-      <svg id="sketch" class="sketch" aria-hidden="true"></svg>
-      <div id="marks" class="marks" aria-hidden="true"></div>
-      <div id="patch" class="patch-panel" hidden></div>
+<main id="main" tabindex="-1">
+<div class="flight">
+  <div class="stage" id="stage">
+    <img class="globe" src="img/globe.svg" width="1000" height="1000" alt="" fetchpriority="high">
+    <svg class="sketch" aria-hidden="true"></svg>
+    <div class="map" role="region" aria-label="Map of Hasdeo Arand with the change patches and the 80 places"></div>
+    <div class="pins" id="pins" hidden>
+      <div class="pin" id="pin-hasdeo"><p><strong>Hasdeo Arand</strong><span><b>0.9989</b> on paper (mIoU, not a percentage)</span><span><b>77.0%</b> right when I checked</span></p></div>
+      <div class="pin" id="pin-singrauli"><p><strong>Singrauli</strong><span><b>86.2%</b> right when I checked</span></p></div>
     </div>
-    <p class="plate-credit">Map data <a href="https://openfreemap.org">OpenFreeMap</a>
-      <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from
-      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Patches: release audit-2026-hasdeo.</p>
   </div>
+
+  <section class="act opening" data-act="opening" aria-labelledby="title">
+    <div class="slab">
+      <h1 id="title">A near-perfect score for mapping this forest. Then I checked it by eye.</h1>
+      <p>I trained a model to map the forest of Hasdeo Arand, in central India, from satellite images. Then I looked at the images myself, place by place.</p>
+      <div class="row"><a class="button main" href="#check">Check it yourself</a><a class="button" href="#map">See the map</a></div>
+    </div>
+    <p class="beat" data-beat="2" hidden>The U-Net's forest maps were no better than a simple greenness threshold.</p>
+    <p class="beat" data-beat="3" hidden><strong>Change map, winter 2024-25 to <span class="nb">2025-26</span>:</strong> 12 patches of detected canopy change, 192.6 ha. <em>Detected canopy change with stated uncertainty.</em></p>
+    <button class="skip-flight" id="skip-flight" type="button" hidden>Skip the flight</button>
+  </section>
+
+  <section class="act stills-only" data-act="change" aria-label="The change map">
+    <p class="beat"><strong>Change map, winter 2024-25 to <span class="nb">2025-26</span>:</strong> 12 patches of detected canopy change, 192.6 ha. <em>Detected canopy change with stated uncertainty.</em></p>
+  </section>
+
+  <section class="act" data-act="scores" aria-labelledby="scores-title">
+    <div class="panel" id="scores-panel">
+      <h2 id="scores-title">The forest maps of winter 2024-25</h2>
+      <p><b class="figure">0.9989</b> on paper, at Hasdeo. This is <button class="term" popovertarget="t-miou">mIoU</button>: how well the model's maps overlap with labels that were made automatically from other maps. It is not a percentage of right answers.</p>
+      <p><b class="figure">77.0%</b> right at Hasdeo and <b class="figure">86.2%</b> at Singrauli, a region the model never trained on, when I checked points by eye on satellite images. No better than a simple <button class="term" popovertarget="t-ndvi">greenness threshold</button>.</p>
+      <p class="rev">0.9989 pools both training winters, 2022-23 and 2024-25, from <button class="term" popovertarget="t-oof">out-of-fold</button> block cross-validation. Hasdeo's 77.0% is from the same out-of-fold models; Singrauli's 86.2% is from the released models.</p>
+      <p>The next map asks a harder question: where did the forest go in one year?</p>
+    </div>
+  </section>
+
+  <section class="act" id="check" data-act="check" aria-labelledby="check-title">
+    <div class="panel card" id="game-card">
+      <h2 id="check-title">Check it yourself</h2>
+      <p>I looked at 80 places at Hasdeo without seeing what the change map said. Here are some of them, picked at random. You won't see the map's answer or mine until you give yours.</p>
+      <p><strong>Did the forest go?</strong> Say yes if forest became open ground, in a cleared patch of about 1 ha or more. The small square on each picture is 1 ha.</p>
+      <p>Half of these 80 places were chosen inside mapped change, so this is not a score of the map.</p>
+      <div class="row"><button type="button" class="main" data-start>Show me the first place</button></div>
+      <p class="failed">The places could not be loaded. Reload the page to try again, or read <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">the results</a>.</p>
+      <p class="small">These are the winter images the model saw. I also used an undated high-resolution view, which is not shown here.</p>
+      <noscript><p>This part needs JavaScript. My answers for all 80 places are in <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/reference">the reference folder</a>.</p></noscript>
+    </div>
+  </section>
+
+  <section class="act" id="map" data-act="map" aria-labelledby="map-title">
+    <div class="panel">
+      <h2 id="map-title">Of the change it mapped, an estimated 93.5% was forest loss</h2>
+      <p>95% CI 87.1-100.0. <button class="term" popovertarget="t-insample">In-sample</button>, one labeller, this map only. An earlier two-year map: 53.8%. Two different maps, not an improvement.</p>
+      <div class="row"><button type="button" class="main" id="explore">Explore the map</button></div>
+      <p class="failed">The map could not be loaded. Reload the page to try again.</p>
+      <ul class="key" aria-label="What the map shows">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor" color="#f4f6f0"/></svg>I saw forest loss</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/></svg>I saw no forest loss</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5" stroke-dasharray="3.6 2.3"/></svg>I couldn't decide (24 of 80)</li>
+        <li><span class="swatch change" aria-hidden="true"></span>Change the map marked</li>
+        <li><span class="swatch forest" aria-hidden="true"></span>Forest as drawn in OpenStreetMap, not our map</li>
+      </ul>
+      <p>Outside the mapped change I found no forest loss at the 27 places I could decide.</p>
+      <details>
+        <summary>How sure is 93.5%?</summary>
+        <p>Counting every place I couldn't decide as loss gives 96.8%; as not loss, 82.1%. Estimated loss: 180.1 ha (95% CI 167.7-192.5) against 192.6 ha mapped. I labelled every place and knew what was being tested.</p>
+        <p>The 53.8% (likely optimistic) is for a two-year map by out-of-fold models. The 93.5% is for a one-year map by the released models, whose first winter was a training winter.</p>
+      </details>
+      <h3>The 12 patches, largest first</h3>
+      <ul class="list" id="patch-list"></ul>
+      <details>
+        <summary>All 80 places as a list</summary>
+        <ul class="list places" id="place-list"></ul>
+      </details>
+      <div class="rev">
+        <h3>How the 80 places were drawn</h3>
+        <div class="scroll" tabindex="0" role="region" aria-label="Sample by group">
+        <table><thead><tr><th scope="col">Group</th><th scope="col">Pixels</th><th scope="col">Places</th><th scope="col">Decided</th><th scope="col">Loss</th></tr></thead><tbody id="strata"></tbody></table></div>
+        <p>A stratified random sample. Estimates weight each group by its size (Stehman 2014).</p>
+        <p>Is change that both models show more often loss? 19 of 19 decided places where the U-Net and LightGBM agree, against 7 of 10 where only the U-Net marks change: Fisher one-sided p = 0.0328. In the least favourable reading of the undecided places, p = 0.3025.</p>
+        <p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/reference/hasdeo_large_dj2025_dj2026_9b_draw1_score.txt">Score file</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/score_validation_points.py">scoring script</a></p>
+      </div>
+    </div>
+  </section>
+  <aside class="sheet" id="place-sheet" aria-label="The chosen place" hidden></aside>
+  <button class="leave" id="leave-map" type="button" hidden>Back to the page</button>
 </div>
 
-<section id="your-turn" class="turn" aria-labelledby="turn-title">
-  <h2 id="turn-title">Your turn</h2>
-  <p>Six of the 80 places, drawn at random before any of these pictures was made. Each picture is 640 m across:
-    the winter <button class="term" popovertarget="t-composite">composite</button> the model saw. Look at the small
-    square in the middle. Was it forest?</p>
-  <div class="game" id="game">
-    <p class="game-progress" id="game-progress"></p>
-    <div class="game-body">
-      <div class="wipe" id="wipe">
-        <img id="chip-after" alt="" width="64" height="64" loading="lazy">
-        <img id="chip-before" alt="" width="64" height="64" loading="lazy">
-        <span class="centre" aria-hidden="true"></span>
-        <label class="wipe-control">
-          <span>Winter 2024-25 to 2025-26</span>
-          <input type="range" id="wipe-range" min="0" max="100" value="50">
-        </label>
-      </div>
-      <div class="game-questions" id="game-questions"></div>
+<section class="score" id="score" aria-labelledby="score-title">
+  <div class="wrap">
+    <h2 id="score-title">The score on paper, and by eye</h2>
+    <div class="paper">
+      <p class="huge">0.9989</p>
+      <p>On paper: the U-Net's overlap (<button class="term" popovertarget="t-miou">mIoU</button>) with automatic labels at Hasdeo. A different measure from the ones below, so the two cannot be subtracted.</p>
     </div>
-    <p class="game-score" id="game-score" aria-live="polite"></p>
+    <h3 class="claim">A neural network, a tree model and a greenness threshold. This check could not tell them apart.</h3>
+    <div class="bands" id="bands">
+      <div class="region"><h4>Hasdeo</h4><div class="track" id="bands-hasdeo" aria-hidden="true"></div><ul class="values" id="values-hasdeo"><li>U-Net 77.0%</li><li>LightGBM 79.7%</li><li>NDVI threshold 79.7%</li></ul></div>
+      <div class="region"><h4>Singrauli</h4><div class="track" id="bands-singrauli" aria-hidden="true"></div><ul class="values" id="values-singrauli"><li>U-Net 86.2%</li><li>LightGBM 87.1%</li><li>NDVI threshold 83.0%</li></ul></div>
+      <div class="axis" aria-hidden="true"><span>70%</span><span>75%</span><span>80%</span><span>85%</span><span>90%</span><span>95%</span></div>
+    </div>
+    <p>Share of places the maps got right when I checked by eye, winter 2024-25. Each band is the estimate with one <button class="term" popovertarget="t-se">standard error</button> each way. Differences below about 10 points are unlikely to be detected with these samples, so this does not show that the three are equal.</p>
+    <button type="button" id="separate" aria-pressed="false">Pull them apart</button>
+    <p class="rev">Hasdeo: out-of-fold models. Singrauli: the released models, in a <button class="term" popovertarget="t-heldout">held-out</button> region. Overall accuracy on points I labelled. <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">Every number and its source</a></p>
+    <div class="questions">
+      <p><strong>Is this forest?</strong> 77-86% right.</p>
+      <p><strong>Of the change it mapped, how much was forest loss?</strong> 93.5% on this map, 53.8% on an earlier two-year one.</p>
+      <p>Different questions, different maps.</p>
+    </div>
   </div>
-  <p class="credit">Contains modified Copernicus Sentinel data 2024-2026. These are the composites the model saw,
-    not the views the labeller used, which also included an undated Esri view. How the six were drawn:
-    <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/site/make_point_chips.py">make_point_chips.py</a>.</p>
 </section>
 
-<section id="by-hand" class="by-hand" aria-labelledby="hand-title">
-  <h2 id="hand-title">Near-perfect on paper. Then a person checked.</h2>
-  <p class="lede">A model with a near-perfect score on automatic labels was 77-86% accurate when a person checked,
-    no better than a simple greenness threshold. That gap is why the yearly system measures itself by hand.</p>
-  <div class="hand-grid">
-    <figure class="dots">
-      <figcaption>Overall accuracy against hand-labelled points, with one
-        <button class="term" popovertarget="t-se">standard error</button> each way</figcaption>
-      <svg id="dotplot" role="img" aria-labelledby="dotplot-desc"></svg>
-      <p id="dotplot-desc" class="sr-only">Hasdeo: U-Net 77.0%, LightGBM 79.7%, NDVI threshold 79.7%, standard
-        error 4.8 each. Singrauli: U-Net 86.2%, LightGBM 87.1%, NDVI threshold 83.0%, standard errors 4.1, 4.0 and
-        4.7.</p>
-      <button class="note-button" popovertarget="n-ten" id="ten-button">What does the 10-point bar mean?</button>
-      <div id="n-ten" popover class="note">
-        <p>With these samples, differences between the three models below about 10 points are unlikely to be
-          detected. So the three are not shown to differ.</p>
-        <p>Hasdeo: <button class="term" popovertarget="t-oof">out-of-fold</button> models of Phase 1, points of Dec
-          2024-Jan 2025. Singrauli: the released models, in a region they never saw
-          (<button class="term" popovertarget="t-heldout">held out</button>), Dec 2024-Jan 2025.</p>
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 id="how-title">How a map is made, and checked</h2>
+    <ol class="line">
+      <li class="sealed"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 13h36v24H6zM6 13l18 14 18-14"/><circle cx="24" cy="29" r="5" class="wax"/></svg>
+        <h3>Rules sealed first</h3><p>The change rule and the checking plan were committed before the first yearly map was made.</p></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 20l10 10M15 23l8-8 10 10-8 8zM12 12l7 7M29 29l7 7M8 16l8-8 5 5-8 8zM27 35l8-8 5 5-8 8z"/></svg>
+        <h3>Winter images</h3><p>Every cloud-free Sentinel-2 view from December and January, combined into one picture.</p></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 40V12M38 40V12M10 18h28M10 28h28M18 18v10M24 18v10M30 18v10"/></svg>
+        <h3>Quality gate</h3><p>Too few clear views, and no map is published for that year.</p></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 14h10v10H8zM8 28h10v10H8zM30 21h10v10H30zM18 19l12 5M18 33l12-5"/></svg>
+        <h3>Released model</h3><p>Three copies of one U-Net, averaged. The files never change.</p></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 9h30v30H9zM15 27l5-9 9-2 5 8-6 9-9-1z"/></svg>
+        <h3>1 ha rule</h3><p>Forest one winter, not the next, in a patch of at least 1 ha.</p></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 7h17l8 8v26H12zM29 7v8h8M18 28l5 5 9-11"/></svg>
+        <h3>Published with checksums</h3><p>A scheduled job each 10 February. Every file can be verified.</p></li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24s7-12 20-12 20 12 20 12-7 12-20 12S4 24 4 24z"/><circle cx="24" cy="24" r="6"/></svg>
+        <h3>A person checks</h3><p>A random sample, by eye. For this map: 80 places. Other yearly maps: not measured.</p></li>
+    </ol>
+    <details>
+      <summary>What was sealed, and what was not</summary>
+      <p>Change rule: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/b0180ef0b72812279cc1855c3f817cc7c29f7911"><code>b0180ef</code></a>, 9 Dec 2026, 18:40 UTC. Checking plan: commit <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/3ff4904da24bae03c2b3dec13bc6f9f3be435fb2"><code>3ff4904</code></a>, 10 Dec, 04:34 UTC. The first map run, 48653860770, started on 10 Dec at 21:39 UTC from commit <code>e5bb965</code>, which contains both.</p>
+      <p>The details of the random draw came after that run and before the draw: commits <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/5794bde62dc1b8f901fde6fb64834d1e9b1081da"><code>5794bde</code></a>, 22:34 UTC, and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/commit/eee95731a672a55bc408124d321d7b3d27687070"><code>eee9573</code></a>, 23:05 UTC.</p>
+    </details>
+    <div class="rev files">
+      <div>
+        <h3>Where to look in the code</h3>
+        <ul>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/.github/workflows/annual.yml">The yearly job</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/annual_run.sh">its steps</a></li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/quality_gate.py">Quality gate</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/data/drift_report.py">drift report</a></li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/make_cv_folds.py">Spatial cross-validation</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/train/train_unet.py">U-Net training</a></li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/sample_validation_points.py">Sampling</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/scripts/evaluate/score_validation_points.py">scoring</a> of the hand check</li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/tree/main/tests">Tests</a> and <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/actions/workflows/tests.yml">where they run</a></li>
+          <li><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/REPRODUCE.md">Reproduce it</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/MODEL_CARD.md">model card</a>, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/DATASHEET.md">datasheet</a></li>
+        </ul>
       </div>
-    </figure>
-    <aside class="paper-score" aria-labelledby="miou-title">
-      <h3 id="miou-title">The score on paper</h3>
-      <p class="big">0.9989</p>
-      <p><button class="term" popovertarget="t-miou">mIoU</button> of the U-Net on held-out automatic labels.
-        A different measure: agreement with labels made from other maps, on the pixels those labels were sure about.
-        It cannot be read as a percentage of right answers.</p>
-    </aside>
+      <div>
+        <h3>Which model made this map</h3>
+        <p>Release <span id="model-tag">models-v2</span>. File and SHA-256:</p>
+        <ul class="hashes" id="model-files"></ul>
+      </div>
+    </div>
   </div>
-  <p>The three models: the <button class="term" popovertarget="t-unet">U-Net</button>,
-    <button class="term" popovertarget="t-lgbm">LightGBM</button> and a single
-    <button class="term" popovertarget="t-ndvi">NDVI threshold</button>.</p>
 </section>
 
-<section id="statement" class="statement" aria-labelledby="statement-title">
-  <h2 id="statement-title">The map in its own words</h2>
-  <p>Every yearly release carries fixed statements, written down before any map existed. This is the change-layer
-    statement of <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/releases/tag/audit-2026-hasdeo">audit-2026-hasdeo</a>,
-    published <span id="story-date">11 Dec 2026</span>:</p>
-  <blockquote id="release-statement"></blockquote>
-  <p>It says the accuracy of the new map had not been measured, because the hand check came afterwards. The check:
-    user's accuracy 93.5% (95% CI 87.1-100.0), estimated loss 180.1 ha (95% CI 167.7-192.5) against 192.6 ha
-    mapped.</p>
-  <details class="fine">
-    <summary>Why 53.8% there and 93.5% here?</summary>
-    <p>They are user's accuracies of two different maps, not a before and after. The 53.8% (likely optimistic) is a
-      2-year map of out-of-fold models; the 93.5% is one 1-year map of the released models, whose first winter was a
-      training season. Each accuracy is measured for the named map only.</p>
-  </details>
-</section>
-
-<section id="yearly" class="yearly" aria-labelledby="yearly-title">
-  <h2 id="yearly-title">How it runs every year</h2>
-  <p>On 10 February a scheduled workflow builds a cloud-masked composite of the Dec-Jan winter that just ended, runs
-    a data-quality gate, predicts forest with the released models on a CPU, applies the 1 ha change rule, and
-    publishes every file with checksums and the fixed statements. The rules were written down before the first
-    map.</p>
-  <ol class="timeline" id="timeline">
-    <li><time datetime="2026-12-09">9 Dec 2026</time> Models released: models-v2, and the Phase 1 composites, composites-v1.</li>
-    <li><time datetime="2026-12-11">11 Dec 2026</time> First yearly map published: audit-2026-hasdeo.</li>
-    <li><span class="when">Every 10 Feb</span> The scheduled run for the winter that just ended.</li>
-  </ol>
-</section>
-
-<section id="limits" class="limits" aria-labelledby="limits-title">
-  <h2 id="limits-title">Limits</h2>
-  <ul>
-    <li>One person labelled every reference point and knew the hypotheses being tested, using undated Esri World
-      Imagery (viewed only, never redistributed) and the Sentinel-2 chips.</li>
-    <li>Accuracy is measured only for the maps and regions named in each result; other yearly maps: not measured.
-      The first yearly map's before season was a training season, so that map is in-sample.</li>
-    <li>Mapped areas are not loss estimates, and no loss interval allows for loss the map missed.</li>
-    <li>Detected canopy change says nothing about legality or about who caused it.</li>
-  </ul>
-  <p>Every number with its source: <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/RESULTS.md">results</a>,
-    <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/docs/PREREGISTRATION.md">pre-registered rules</a>,
-    <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/MODEL_CARD.md">model card</a>,
-    <a href="https://github.com/Alternateacc-1/deforestation-monitor-india">code</a>.</p>
+<section class="next" aria-labelledby="next-title">
+  <img src="img/globe.svg" width="1000" height="1000" alt="" loading="lazy">
+  <div>
+    <h2 id="next-title">Next: check a place of your own</h2>
+    <p>Coming soon. Until then, <a href="https://github.com/Alternateacc-1/deforestation-monitor-india">the code, the maps and the labels</a> are open.</p>
+  </div>
 </section>
 </main>
 
 <footer class="footer">
   <div>
-    <h2>Yearly releases</h2>
-    <ul id="layers"><li>Loading the list of releases…</li></ul>
+    <h2 id="limits">Limits</h2>
+    <ul>
+      <li>One person labelled every place and knew what was being tested, using undated Esri World Imagery (viewed only, never redistributed) and Sentinel-2 pictures.</li>
+      <li>Accuracy is measured only for the maps and regions named here. Other yearly maps: not measured.</li>
+      <li>Mapped areas are not loss estimates, and no loss interval allows for loss the map missed.</li>
+      <li>Detected canopy change says nothing about legality or about who caused it.</li>
+    </ul>
+    <details>
+      <summary>The statement published with this map</summary>
+      <p id="release-statement">See the release audit-2026-hasdeo.</p>
+      <p>It was fixed before the hand check of this map, so it reports the earlier 53.8%. The 93.5% is the later check of this map. They are two different maps.</p>
+    </details>
+    <details>
+      <summary>Yearly releases</summary>
+      <ul id="layers"><li>audit-2026-hasdeo</li></ul>
+      <p><a href="https://github.com/Alternateacc-1/deforestation-monitor-india/releases">Releases on GitHub</a></p>
+    </details>
   </div>
   <div>
     <h2>Credits</h2>
-    <p>Contains modified Copernicus Sentinel data 2022-2026.</p>
-    <p>Dynamic World: This dataset is produced for the Dynamic World Project by Google in partnership with National
-      Geographic Society and the World Resources Institute. Contains modified Copernicus Sentinel data [2015-present].
-      Brown et al. 2022, Sci Data 9, 251, doi:10.1038/s41597-022-01307-4.</p>
-    <p>ESA WorldCover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by
-      ESA WorldCover consortium. Zanaga et al. 2022, ESA WorldCover 10 m 2021 v200, doi:10.5281/zenodo.7254221.</p>
-    <p>Hansen/UMD Global Forest Change: Source: Hansen/UMD/Google/USGS/NASA. Hansen et al. 2013, “High-Resolution
-      Global Maps of 21st-Century Forest Cover Change”, Science 342: 850-53.</p>
-    <p>Mine locations: Global Energy Monitor, Global Coal Mine Tracker. Licences and sources:
-      <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/DATA_ATTRIBUTION.md">DATA_ATTRIBUTION.md</a>.</p>
-    <p>Code MIT; maps, patches and chips CC BY 4.0. Fonts: Source Serif 4 and Atkinson Hyperlegible (SIL Open Font
-      License). Map library: MapLibre GL JS (BSD-3-Clause).</p>
+    <p>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Drawn globe: Natural Earth. Pictures contain modified Copernicus Sentinel data 2022-2026.</p>
+    <details>
+      <summary>Data, fonts and licences</summary>
+      <p>Dynamic World: This dataset is produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute. Contains modified Copernicus Sentinel data [2015-present]. Brown et al. 2022, Sci Data 9, 251, doi:10.1038/s41597-022-01307-4.</p>
+      <p>ESA WorldCover: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Zanaga et al. 2022, ESA WorldCover 10 m 2021 v200, doi:10.5281/zenodo.7254221.</p>
+      <p>Hansen/UMD Global Forest Change: Source: Hansen/UMD/Google/USGS/NASA. Hansen et al. 2013, “High-Resolution Global Maps of 21st-Century Forest Cover Change”, Science 342: 850-53.</p>
+      <p>Mine locations: Global Energy Monitor, Global Coal Mine Tracker. All licences: <a href="https://github.com/Alternateacc-1/deforestation-monitor-india/blob/main/DATA_ATTRIBUTION.md">DATA_ATTRIBUTION.md</a>.</p>
+      <p>Code MIT; maps, patches and pictures CC BY 4.0. Fonts: National Park and Atkinson Hyperlegible (SIL Open Font License). Map library: MapLibre GL JS (BSD-3-Clause).</p>
+    </details>
   </div>
 </footer>
 
-<div id="t-unet" popover class="note term-note"><p><strong>U-Net</strong>: a neural network that labels every pixel
-  of an image; here, forest or not forest. Three copies trained with different seeds are averaged.</p></div>
-<div id="t-s2" popover class="note term-note"><p><strong>Sentinel-2</strong>: a pair of European satellites that
-  photograph the land every few days at 10 m per pixel. The data is free.</p></div>
-<div id="t-ua" popover class="note term-note"><p><strong>User's accuracy</strong>: of everything the map calls
-  change, the share that the hand-checked places show as forest loss.</p></div>
-<div id="t-insample" popover class="note term-note"><p><strong>In-sample</strong>: the model was trained on
-  automatic labels of that same winter, so the check is not on unseen data.</p></div>
-<div id="t-stratum" popover class="note term-note"><p><strong>Strata</strong>: groups of the map, sampled separately
-  so that rare things like mapped change get enough places. Estimates weight each group by its size.</p></div>
-<div id="t-composite" popover class="note term-note"><p><strong>Composite</strong>: one image per winter, the median
-  of every cloud-free Sentinel-2 view from 1 Dec to 31 Jan. Shown in true colour, reflectance 0-0.3.</p></div>
-<div id="t-se" popover class="note term-note"><p><strong>Standard error</strong>: how far the estimate would
-  typically move with a different random sample of places.</p></div>
-<div id="t-oof" popover class="note term-note"><p><strong>Out-of-fold</strong>: made by a model that never saw that
-  area in training.</p></div>
-<div id="t-heldout" popover class="note term-note"><p><strong>Held out</strong>: a region kept away from training
-  entirely, used only to test.</p></div>
-<div id="t-miou" popover class="note term-note"><p><strong>mIoU</strong>: mean intersection over union, the overlap
-  between predicted and labelled forest and non-forest, from 0 to 1.</p></div>
-<div id="t-lgbm" popover class="note term-note"><p><strong>LightGBM</strong>: a fast tree-based model that looks at
-  each pixel's colours and indices on their own, with no view of the neighbourhood.</p></div>
-<div id="t-ndvi" popover class="note term-note"><p><strong>NDVI threshold</strong>: one number per pixel for how green
-  it is; forest where it is above 0.43. The simplest possible baseline.</p></div>
+<div id="t-miou" popover class="note"><p><strong>mIoU</strong>: mean intersection over union, the overlap between predicted and labelled forest and non-forest, from 0 to 1.</p></div>
+<div id="t-ndvi" popover class="note"><p><strong>Greenness (NDVI) threshold</strong>: one number per pixel for how green it is; forest where it is above 0.43. The simplest possible baseline.</p></div>
+<div id="t-oof" popover class="note"><p><strong>Out-of-fold</strong>: made by a model that never saw that area in training.</p></div>
+<div id="t-insample" popover class="note"><p><strong>In-sample</strong>: the model was trained on automatic labels of the first of these two winters, so this is not a check on unseen data.</p></div>
+<div id="t-se" popover class="note"><p><strong>Standard error</strong>: how far the estimate would typically move with a different random sample of places.</p></div>
+<div id="t-heldout" popover class="note"><p><strong>Held out</strong>: a region kept away from training entirely, used only to test.</p></div>
 </body>
 </html>
