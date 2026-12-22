@@ -1,16 +1,26 @@
-"""Make the two README figures from released files and committed numbers.
+"""Make the README figures from released files and committed numbers, in the site's colours and type (run by hand).
 
-hero: true colour of one Hasdeo crop before and after, with the detected change of audit-2026-hasdeo outlined.
-The crop is the 400 x 400 px window with the most detected change, so it is not representative of the whole area.
-Inputs (check their sha256 first): composites-v1 hasdeo_large_t2_composite.tif (Dec 2024-Jan 2025),
-audit-2026-hasdeo hasdeo_large_dj2026_composite.tif and hasdeo_large_dj2025_dj2026_change.tif.
+hero: one Hasdeo crop in both winters, natural colour, with the published change patches of audit-2026-hasdeo outlined
+in yellow. The crop is the 400 x 400 px (4 x 4 km) window with the most patch area, so it is not representative of the
+whole area. Display only, under the pre-registration entry of 2026-12-21: the composites listed there, the same colour
+setting as the site (scripts/site/make_basemap.py), change drawn only from the published patch polygons. Writes
+hero.jpg, both winters side by side.
 
-gap: overall accuracy against hand-labelled points, numbers copied from MODEL_CARD.md (nothing recomputed).
+gap: overall accuracy against hand-labelled points with 1 SE, numbers copied from MODEL_CARD.md (nothing recomputed),
+in a light and a dark version (evaluation_gap.png, evaluation_gap_dark.png).
 
-Usage: python scripts/site/make_figures.py BEFORE AFTER CHANGE OUT_DIR
+Usage: python scripts/site/make_figures.py BEFORE AFTER PATCHES OUT_DIR
+  BEFORE   composites-v1 hasdeo_large_t2_composite.tif (Dec 2024-Jan 2025)
+  AFTER    audit-2026-hasdeo hasdeo_large_dj2026_composite.tif (Dec 2025-Jan 2026)
+  PATCHES  audit-2026-hasdeo hasdeo_large_dj2025_dj2026_patches.geojson
+Every input is checked by sha256 first. Needs matplotlib, Pillow, rasterio and fontTools with brotli (to read the
+site's woff2 fonts).
 """
 
+import importlib.util
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 import matplotlib
@@ -19,111 +29,218 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import rasterio  # noqa: E402
-from PIL import Image  # noqa: E402
+from fontTools.ttLib import TTFont  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+from rasterio.features import rasterize  # noqa: E402
+from rasterio.warp import transform_geom  # noqa: E402
 
-SIZE = 400  # crop size in pixels (10 m), so 4 x 4 km
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("make_basemap", ROOT / "scripts" / "site" / "make_basemap.py")
+basemap = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(basemap)
+
+PATCHES_SHA256 = "deb6039e63ac5388573bd4f4626aed71df2dcc6aa6d7fa13a58466d7709f5862"  # audit-2026-hasdeo SHA256SUMS
+SIZE = 400  # crop size in composite pixels (10 m), so 4 x 4 km
+SCALE = 2  # each composite pixel drawn as 2 x 2 screen pixels in the still
 CREDIT = "Contains modified Copernicus Sentinel data 2024-2026"
-OUTLINE = "#e24d8b"
-TEXT = "#191919"
-MUTED = "#666666"
+INK, FOG, MARK, TEAL = "#16181c", "#f4f5f2", "#ffd400", "#17697a"
+WINTERS = ("Winter 2024-25", "Winter 2025-26")
 
 
-def rgb(path, row, col):
-    # bands are blue, green, red, nir, swir16, swir22; true colour = red, green, blue
-    with rasterio.open(path) as src:
-        assert list(src.descriptions[:3]) == ["blue", "green", "red"]
-        win = rasterio.windows.Window(col, row, SIZE, SIZE)
-        return np.stack([src.read(b, window=win) for b in (3, 2, 1)], axis=-1)
+def fonts():
+    """The site's two typefaces as TrueType files in a temporary folder: {weight name: path}."""
+    out = Path(tempfile.mkdtemp())
+    paths = {}
+    for name in ["atkinson-400", "atkinson-700", "national-park-latin"]:
+        font = TTFont(ROOT / "site" / "fonts" / f"{name}.woff2")
+        font.flavor = None
+        font.save(out / f"{name}.ttf")
+        paths[name] = out / f"{name}.ttf"
+        font_manager.fontManager.addfont(str(paths[name]))
+    return paths
 
 
-def stretch(images):
-    # one 2-98 percentile stretch per band for both images, so colours compare
-    both = np.concatenate([im.reshape(-1, 3) for im in images])
-    lo, hi = np.nanpercentile(both, 2, axis=0), np.nanpercentile(both, 98, axis=0)
-    return [np.nan_to_num(np.clip((im - lo) / (hi - lo), 0, 1)) for im in images]
+def check(path, sha):
+    if basemap.sha256(path) != sha:
+        sys.exit(f"stop: {path} is not the released file")
 
 
-def hero(before, after, change, out):
-    with rasterio.open(change) as src:
-        mapped = src.read(1) == 1
-    # window with the most detected change, on a 50 px grid
-    total = np.pad(mapped.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+def crop(before, after, patches):
+    """Natural colour of both winters and the patch mask, for the window with the most patch area."""
+    with rasterio.open(before) as src:
+        crs, transform, shape = src.crs, src.transform, src.shape
+    shapes = [transform_geom("EPSG:4326", crs, f["geometry"]) for f in patches["features"]]
+    mask = rasterize(shapes, out_shape=shape, transform=transform).astype(bool)
+    total = np.pad(mask.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
     best = None
-    for r in range(0, mapped.shape[0] - SIZE + 1, 50):
-        for c in range(0, mapped.shape[1] - SIZE + 1, 50):
+    for r in range(0, shape[0] - SIZE + 1, 50):  # windows on a 50 px grid
+        for c in range(0, shape[1] - SIZE + 1, 50):
             n = total[r + SIZE, c + SIZE] - total[r, c + SIZE] - total[r + SIZE, c] + total[r, c]
             if best is None or n > best[0]:
                 best = (n, r, c)
     _, row, col = best
-    crop = mapped[row : row + SIZE, col : col + SIZE]
-    a, b = stretch([rgb(before, row, col), rgb(after, row, col)])
-
-    fig, axes = plt.subplots(1, 2, figsize=(10, 5.4), dpi=110)
-    for ax, im, title in [(axes[0], a, "Dec 2024-Jan 2025"), (axes[1], b, "Dec 2025-Jan 2026")]:
-        ax.imshow(im)
-        ax.set_title(title, color=TEXT, fontsize=12)
-        ax.set_axis_off()
-        ax.plot([20, 120], [SIZE - 20, SIZE - 20], color="white", linewidth=3)  # 100 px = 1 km
-        ax.text(70, SIZE - 30, "1 km", color="white", ha="center", fontsize=10)
-    axes[1].contour(crop, levels=[0.5], colors=OUTLINE, linewidths=1.5)
-    axes[1].plot([], [], color=OUTLINE, label="detected canopy change (1 ha rule)")
-    axes[1].legend(loc="upper right", fontsize=9, framealpha=0.85)
-    fig.text(
-        0.5,
-        0.02,
-        f"Hasdeo Arand, 4 x 4 km crop chosen to show change (not representative). {CREDIT}.",
-        ha="center",
-        color=MUTED,
-        fontsize=9,
-    )
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(out, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-    Image.open(out).convert("RGB").quantize(colors=256).save(out, optimize=True)  # keeps the png small
-    print(f"{out.name}: crop row {row}, col {col}, {int(crop.sum())} change px")
+    window = rasterio.windows.Window(col, row, SIZE, SIZE)
+    tone = basemap.TONE[("hasdeo", "natural")]
+    pictures = []
+    for path in (before, after):
+        with rasterio.open(path) as src:
+            bands = np.stack([src.read(src.descriptions.index(b) + 1, window=window) for b in ("red", "green", "blue")])
+        pictures.append(basemap.colour(bands, tone))
+    win_transform = rasterio.windows.transform(window, transform)
+    local = [transform_geom("EPSG:4326", crs, f["geometry"]) for f in patches["features"]]
+    return pictures, local, win_transform, (row, col, int(mask[row : row + SIZE, col : col + SIZE].sum()))
 
 
-def gap(out):
+def outline_paths(shapes, win_transform, scale):
+    """Patch rings in picture pixels."""
+    inverse = ~win_transform
+    rings = []
+    for shape in shapes:
+        polygons = shape["coordinates"] if shape["type"] == "MultiPolygon" else [shape["coordinates"]]
+        for polygon in polygons:
+            for ring in polygon:
+                rings.append([tuple(v * scale for v in inverse * (x, y)) for x, y in ring])
+    return rings
+
+
+def draw_outline(draw, rings, width):
+    for ring in rings:  # a dark edge under the yellow line, as on the site
+        draw.line(ring + ring[:1], fill=INK, width=width + 3, joint="curve")
+    for ring in rings:
+        draw.line(ring + ring[:1], fill=MARK, width=width, joint="curve")
+
+
+def panel(picture, scale):
+    return Image.fromarray(picture).resize((SIZE * scale, SIZE * scale), Image.Resampling.LANCZOS)
+
+
+def scale_bar(draw, x, y, scale, font):
+    km = 100 * scale  # 100 composite pixels = 1 km
+    draw.line([(x, y), (x + km, y)], fill="white", width=5)
+    draw.text((x + km / 2, y - 14), "1 km", fill="white", font=font, anchor="ms")
+
+
+def hero_still(pictures, rings, paths, out):
+    side, pad, top, bottom = SIZE * SCALE, 32, 104, 116
+    width = 2 * side + 3 * pad
+    image = Image.new("RGB", (width, top + side + bottom), INK)
+    draw = ImageDraw.Draw(image)
+    head = ImageFont.truetype(str(paths["national-park-latin"]), 52)
+    body = ImageFont.truetype(str(paths["atkinson-400"]), 30)
+    bold = ImageFont.truetype(str(paths["atkinson-700"]), 32)
+    small = ImageFont.truetype(str(paths["atkinson-400"]), 24)
+    for i, (picture, winter) in enumerate(zip(pictures, WINTERS)):
+        x = pad + i * (side + pad)
+        tile = panel(picture, SCALE)
+        if i == 1:
+            draw_outline(ImageDraw.Draw(tile), rings, 4)
+        image.paste(tile, (x, top))
+        draw.text((x, top - 24), winter, fill="white", font=head, anchor="ls")
+        scale_bar(draw, x + 24, top + side - 24, SCALE, small)
+    # key and credit under the pictures
+    y = top + side + 46
+    x = pad + side + pad
+    draw.line([(x, y - 10), (x + 48, y - 10)], fill=INK, width=12)
+    draw.line([(x, y - 10), (x + 48, y - 10)], fill=MARK, width=7)
+    draw.text((x + 62, y), "detected canopy change (1 ha rule)", fill="white", font=bold, anchor="ls")
+    draw.text((pad, y), "Hasdeo Arand, natural colour, 4 x 4 km", fill="white", font=body, anchor="ls")
+    draw.text((pad, y + 42), CREDIT, fill="#c9cdd0", font=small, anchor="ls")
+    image.save(out, quality=88, optimize=True, progressive=True)
+
+
+def gap(paths, out, dark):
     # MODEL_CARD.md: Hasdeo 2024-25 vs hand check (out-of-fold models) 77.0 / 79.7 / 79.7% (SE 4.8 each);
     # Singrauli 2024-25 (released models, region never seen) 86.2 / 87.1 / 83.0% (SE 4.1 / 4.0 / 4.7)
-    models = ["U-Net", "LightGBM", "NDVI threshold"]
-    colours = ["#257de0", "#f47230", "#00b894"]
-    hasdeo, singrauli = "Hasdeo 2024-25\n(out-of-fold)", "Singrauli 2024-25\n(held-out region)"
-    acc = {hasdeo: [77.0, 79.7, 79.7], singrauli: [86.2, 87.1, 83.0]}
-    se = {hasdeo: [4.8, 4.8, 4.8], singrauli: [4.1, 4.0, 4.7]}
-
-    fig, ax = plt.subplots(figsize=(8, 4.2), dpi=110)
-    width = 0.26
-    for i, (model, colour) in enumerate(zip(models, colours)):
-        xs = [g + (i - 1) * (width + 0.02) for g in range(len(acc))]
-        ys = [acc[k][i] for k in acc]
-        ax.bar(xs, ys, width, color=colour, label=model, yerr=[se[k][i] for k in se], ecolor=MUTED, capsize=3)
-        for x, y in zip(xs, ys):
-            ax.text(x, 2, f"{y:.1f}", ha="center", color="white", fontsize=9)
-    ax.set_xticks(range(len(acc)), list(acc))
-    ax.set_ylim(0, 100)
-    ax.set_ylabel("overall accuracy vs hand-labelled points (%)", color=TEXT)
-    ax.set_title(
-        "U-Net mIoU on held-out automatic labels: 0.9989. Against hand-labelled points:",
-        color=TEXT,
-        fontsize=11,
-        loc="left",
-    )
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(axis="y", color="#e5e5e5")
+    regions = [
+        ("Hasdeo, winter 2024-25", "out-of-fold models", [77.0, 79.7, 79.7], [4.8, 4.8, 4.8]),
+        ("Singrauli, winter 2024-25", "released models, a region\nthey never saw", [86.2, 87.1, 83.0], [4.1, 4.0, 4.7]),
+    ]
+    methods = [
+        ("U-Net", "#ffd400" if dark else "#16181c"),
+        ("LightGBM", "#5fd3ea" if dark else TEAL),
+        ("NDVI threshold", "#b9bec2" if dark else "#8a9296"),
+    ]
+    bg, fg, muted, grid = (INK, FOG, "#b9bec2", "#2c3036") if dark else ("white", INK, "#5b6166", "#e6e8e4")
+    plt.rcParams.update({"font.family": "Atkinson Hyperlegible", "font.size": 12})
+    fig, ax = plt.subplots(figsize=(9, 4.9), dpi=120, facecolor=bg)
+    ax.set_facecolor(bg)
+    y = 0
+    ticks = []
+    for name, note, values, ses in regions:
+        # the range inside all three bars
+        lo, hi = max(v - s for v, s in zip(values, ses)), min(v + s for v, s in zip(values, ses))
+        shade = {"color": "#3a3510", "alpha": 1} if dark else {"color": MARK, "alpha": 0.25}
+        ax.add_patch(plt.Rectangle((lo, y - 0.5), hi - lo, 3.0, lw=0, **shade))
+        for i, ((method, colour), v, s) in enumerate(zip(methods, values, ses)):
+            yy = y + i
+            ax.errorbar(
+                v,
+                yy,
+                xerr=s,
+                fmt="o",
+                color=colour,
+                ecolor=colour,
+                elinewidth=3,
+                capsize=0,
+                markersize=10,
+                markeredgecolor=fg if dark else "white",
+                markeredgewidth=1.5,
+            )
+            ax.text(v + s + 0.6, yy, f"{method}  {v:.1f}% (SE {s:.1f})", va="center", color=fg, fontsize=11)
+        ticks.append((y + 1, f"{name}\n{note}"))
+        y += 4
+    ax.set_yticks([t for t, _ in ticks], [label for _, label in ticks], color=fg, fontsize=11)
+    ax.invert_yaxis()
+    ax.set_xlim(65, 105)
+    ax.set_xticks(range(70, 101, 10), [f"{v}%" for v in range(70, 101, 10)], color=muted)
+    ax.tick_params(length=0)
+    ax.grid(axis="x", color=grid)
     ax.set_axisbelow(True)
-    ax.legend(frameon=False, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.15))
-    fig.text(0.01, 0.01, "Error bars: 1 SE. Source: MODEL_CARD.md.", color=MUTED, fontsize=8)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    fig.savefig(out, bbox_inches="tight", facecolor="white")
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    fig.text(
+        0.015,
+        0.95,
+        "Checked against hand-labelled points, the three methods overlap",
+        color=fg,
+        fontsize=17,
+        fontfamily="National Park",
+        va="top",
+    )
+    fig.text(
+        0.015,
+        0.875,
+        "Estimated overall accuracy, dot = estimate, bar = 1 standard error (SE). "
+        "Shaded: the range all three bars share.\nOn automatic labels the U-Net scored 0.9989 (mIoU).",
+        color=muted,
+        fontsize=11,
+        va="top",
+        linespacing=1.4,
+    )
+    fig.text(0.015, 0.02, "Source: MODEL_CARD.md and docs/RESULTS.md.", color=muted, fontsize=10)
+    fig.subplots_adjust(left=0.24, right=0.985, top=0.75, bottom=0.12)
+    fig.savefig(out, facecolor=bg)
     plt.close(fig)
-    print(f"{out.name}: written")
+
+
+def main(argv):
+    if len(argv) != 4:
+        sys.exit(__doc__)
+    before, after, patches, out_dir = (Path(a) for a in argv)
+    check(before, basemap.COMPOSITES[("hasdeo", "dj2025")][1])
+    check(after, basemap.COMPOSITES[("hasdeo", "dj2026")][1])
+    check(patches, PATCHES_SHA256)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = fonts()
+    pictures, shapes, win_transform, (row, col, n) = crop(before, after, json.loads(patches.read_text()))
+    hero_still(pictures, outline_paths(shapes, win_transform, SCALE), paths, out_dir / "hero.jpg")
+    gap(paths, out_dir / "evaluation_gap.png", dark=False)
+    gap(paths, out_dir / "evaluation_gap_dark.png", dark=True)
+    for name in ["hero.jpg", "evaluation_gap.png", "evaluation_gap_dark.png"]:
+        print(f"{name}: {(out_dir / name).stat().st_size / 1e6:.2f} MB")
+    print(f"crop row {row}, col {col}, {n} patch px")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
-        sys.exit(__doc__)
-    out_dir = Path(sys.argv[4])
-    out_dir.mkdir(parents=True, exist_ok=True)
-    hero(sys.argv[1], sys.argv[2], sys.argv[3], out_dir / "hero.png")
-    gap(out_dir / "evaluation_gap.png")
+    main(sys.argv[1:])
