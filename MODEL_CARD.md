@@ -5,7 +5,9 @@ published as the GitHub release `models-v2`. They make the forest maps behind th
 
 Every number below names where it comes from: a script in this repository, a file in `reference/`, a release file
 or a lock file. `scripts/predict/predict_map.py` checks the model files and `model_stats_v2.json` against
-`models/models-v2.sha256` before it loads them, and stops on any mismatch.
+`models/models-v2.sha256` before it loads them, and stops on any mismatch. The registry, `models/registry.json` (shown
+in [`models/README.md`](models/README.md)), records the same files with their training data, labels and code, and
+which rows of `docs/RESULTS.md` each model is behind.
 
 ## Files
 

@@ -113,9 +113,10 @@ PyTorch (`--index-url https://download.pytorch.org/whl/cu128`); exact versions: 
 1. [`docs/RESULTS.md`](docs/RESULTS.md) - every result with its source and caveats.
 2. [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md) - the rules, dated, and the deviations.
 3. [`MODEL_CARD.md`](MODEL_CARD.md) - the models, their training data and which accuracy is measured for which files.
-4. [`scripts/annual_run.sh`](scripts/annual_run.sh) - one yearly run, stage by stage (called by
+4. [`models/`](models/README.md) - the model registry: which model, map and files are behind each result.
+5. [`scripts/annual_run.sh`](scripts/annual_run.sh) - one yearly run, stage by stage (called by
    `.github/workflows/annual.yml`).
-5. [`reference/`](reference/README.md) - the hand labels and the scored output behind every accuracy.
+6. [`reference/`](reference/README.md) - the hand labels and the scored output behind every accuracy.
 
 The public history of this repository starts on 9 Dec 2026. Earlier work is recorded in a private development log;
 the dated rules from it are in `docs/PREREGISTRATION.md`.

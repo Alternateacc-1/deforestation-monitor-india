@@ -10,6 +10,9 @@ Shared U-Net + LightGBM layer for the Hasdeo runs from Dec 2026-Jan 2027.
   that makes the layer.
 - Dry runs can start before 1 February. The Hasdeo pilot and audit runs of 2027 are no longer refused, after a dry
   run of the shared layer passed on the runner.
+- Model registry `models/registry.json` and its page `models/README.md`: which model, map and files are behind each
+  result in `docs/RESULTS.md`. The tests check it against the committed hash lists, `release-check.yml` against the
+  releases; the site's technical notes link to it.
 - Pre-registered re-test of the published Dec 2026-Jan 2027 map; Hasdeo runs from Dec 2027-Jan 2028 wait for its
   lines.
 
