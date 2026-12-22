@@ -450,6 +450,15 @@ def test_the_pictures_hold_the_pixels_of_the_composites():
                 assert np.array_equal(got, want.transpose(1, 2, 0)), (pid, season)
 
 
+def test_the_page_ends_with_the_open_files_and_promises_nothing():
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    ending = html.split('<section class="next"')[1].split("</section>")[0]
+    repo = "https://github.com/Alternateacc-1/deforestation-monitor-india"
+    links = re.findall(r'href="([^"]+)"', ending)
+    assert links == [repo, f"{repo}/releases/tag/audit-2026-hasdeo", f"{repo}/tree/main/reference"]
+    assert "soon" not in page_text().lower() and "soon" not in " ".join(SCRIPT.values()).lower()
+
+
 def test_the_site_holds_no_banned_words():
     words = ["deployed", "validated", "ground truth", "real-time", "monitoring system", "outperforms ndvi"]
     for path in [SITE / "index.html", SITE / "style.css", *SCRIPTS]:
