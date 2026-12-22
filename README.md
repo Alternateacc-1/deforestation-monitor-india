@@ -24,21 +24,6 @@ map when there is one, as a GitHub release. The first yearly map is published as
 [`audit-2026-hasdeo`](https://github.com/Alternateacc-1/deforestation-monitor-india/releases/tag/audit-2026-hasdeo). The change rule and the
 checking plan were committed before the first yearly map was made.
 
-## Built with
-
-| part of the project | tool | file that shows it |
-|---|---|---|
-| forest model | PyTorch U-Net | [`scripts/train/train_unet.py`](scripts/train/train_unet.py) |
-| comparison models | LightGBM, NDVI threshold | [`scripts/train/train_lightgbm.py`](scripts/train/train_lightgbm.py), [`fit_ndvi_threshold.py`](scripts/train/fit_ndvi_threshold.py) |
-| testing on unseen ground | spatial block cross-validation | [`scripts/train/make_cv_folds.py`](scripts/train/make_cv_folds.py) |
-| satellite data | Sentinel-2 through STAC | [`scripts/data/fetch_composite.py`](scripts/data/fetch_composite.py) |
-| accuracy on hand labels | stratified samples, Stehman (2014) estimates | [`src/defmon/estimators.py`](src/defmon/estimators.py) |
-| rules before results | dated pre-registration | [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md) |
-| the yearly run | GitHub Actions | [`.github/workflows/annual.yml`](.github/workflows/annual.yml) |
-| the same software everywhere | Docker image pinned by digest | [`docker/IMAGE`](docker/IMAGE) |
-| which model made which result | sha256-checked releases, model registry | [`models/registry.json`](models/registry.json), [`release-check.yml`](.github/workflows/release-check.yml) |
-| tests on every change | pytest in GitHub Actions | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) |
-
 ## What it does
 
 - Maps forest / non-forest at 10 m for two coal-belt forests in central India: Hasdeo Arand (training region) and
@@ -70,6 +55,21 @@ checking plan were committed before the first yearly map was made.
 </picture>
 
 All numbers with their sources and every caveat: [docs/RESULTS.md](docs/RESULTS.md).
+
+## Built with
+
+| part of the project | tool | file that shows it |
+|---|---|---|
+| forest model | PyTorch U-Net | [`scripts/train/train_unet.py`](scripts/train/train_unet.py) |
+| comparison models | LightGBM, NDVI threshold | [`scripts/train/train_lightgbm.py`](scripts/train/train_lightgbm.py), [`fit_ndvi_threshold.py`](scripts/train/fit_ndvi_threshold.py) |
+| testing on unseen ground | spatial block cross-validation | [`scripts/train/make_cv_folds.py`](scripts/train/make_cv_folds.py) |
+| satellite data | Sentinel-2 through STAC | [`scripts/data/fetch_composite.py`](scripts/data/fetch_composite.py) |
+| accuracy on hand labels | stratified samples, Stehman (2014) estimates | [`src/defmon/estimators.py`](src/defmon/estimators.py) |
+| rules before results | dated pre-registration | [`docs/PREREGISTRATION.md`](docs/PREREGISTRATION.md) |
+| the yearly run | GitHub Actions | [`.github/workflows/annual.yml`](.github/workflows/annual.yml) |
+| the same software everywhere | Docker image pinned by digest | [`docker/IMAGE`](docker/IMAGE) |
+| which model made which result | sha256-checked releases, model registry | [`models/registry.json`](models/registry.json), [`release-check.yml`](.github/workflows/release-check.yml) |
+| tests on every change | pytest in GitHub Actions | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) |
 
 ## How a yearly run works
 

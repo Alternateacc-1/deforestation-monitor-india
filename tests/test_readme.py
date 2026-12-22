@@ -25,7 +25,7 @@ def found(number, source):
 
 
 def test_the_top_section_takes_its_numbers_from_the_results():
-    top = README.split("## Built with")[0]
+    top = README.split("## What it does")[0]
     numbers = NUMBER.findall(prose(top))
     assert numbers and not [n for n in numbers if not found(n, doc("docs/RESULTS.md"))]
 
