@@ -1,0 +1,179 @@
+{
+ "about": "Which model is this: every released model, the unreleased models behind published numbers, the maps that were scored, and which model and map each row of docs/RESULTS.md is about. Every hash here is also in a committed file or a release file; tests/test_registry.py and scripts/check_registry.py compare them. No result number is kept here: the numbers are in docs/RESULTS.md.",
+ "status_words": {
+  "released": "published as a GitHub release, files checked by sha256",
+  "superseded": "released, then replaced by a newer release (named in superseded_by)",
+  "not released": "trained and scored, but its files were never published"
+ },
+ "models": [
+  {
+   "id": "models-v2",
+   "status": "released",
+   "superseded_by": null,
+   "what": "U-Net ensemble (3 seeds), LightGBM and an NDVI threshold, all fitted on all labelled pixels of Hasdeo Arand, Dec 2022-Jan 2023 and Dec 2024-Jan 2025. The first and only model release; v2 is the second label rule.",
+   "release": {
+    "tag": "models-v2",
+    "commit": "89abf134c3bea4ee0c0dc17154b8dc00ae4d819f",
+    "hash_list": "models/models-v2.sha256",
+    "model_card": "MODEL_CARD.md"
+   },
+   "files": [
+    {"name": "unet_all_seed0_v2.pt", "role": "U-Net weights, seed 0", "sha256": "805042153ff7c210037fb680d30dea451622d6b42af6dc94dc745f197db01cde", "md5": "25687a2ff1c41aef37e390e5998f574e"},
+    {"name": "unet_all_seed1_v2.pt", "role": "U-Net weights, seed 1", "sha256": "2990d130f90e17a151ab74461d14b1913825f25225d5ef4698e9c8b4e91f16c9", "md5": "b1172cc98aeb111cb74b76e39e1e05c6"},
+    {"name": "unet_all_seed2_v2.pt", "role": "U-Net weights, seed 2", "sha256": "0e638660c60a0f5da6499edf10e91343c1fb87ed4f92c96578063b75121bff79", "md5": "3484875916a75c669716c9a2113fc300"},
+    {"name": "lgbm_all_v2.txt", "role": "LightGBM model", "sha256": "59ffde3133e7d040da91488c9be189da0c36b5f72df4bfbcdd1cc94e4b00fb9f", "md5": "8f76c0cbba94323a162e7e0f9ef44c82"},
+    {"name": "model_stats_v2.json", "role": "band order, normalisation, NDVI threshold, ensemble rule", "sha256": "846b03cabadcd313678b7d638b45173a8f81d74df0d0a7634400a757b82616d0"},
+    {"name": "train_stats_v2.json", "role": "training distribution, the baseline of the drift report", "sha256": "87b8e6b7c4a9bb8da98223305e5c6922cd3aff642a13cd6cd3f9c8e7153f7dc2"},
+    {"name": "parity_fixtures_v2.npz", "role": "fixed inputs and outputs, to check another machine", "sha256": "66e064494fe859f7962d86189f39c0aa148e9d8c22c6b9ab616c0098fbebd218"},
+    {"name": "phase1-windows-environment.txt", "role": "package versions of the training environment", "sha256": "aa0de96f10b339c26dacbf428c10d9ae3b42f1604644fd85ae0758826308040a"},
+    {"name": "requirements-laptop-phase2.lock.txt", "role": "package versions of the environment that made the fixtures", "sha256": "cdbde9143235deabf60089c9e7d723c1a5217b427c25e6a162004741b35c6ed6"}
+   ],
+   "parts": [
+    {"name": "unet_deployed", "what": "mean of the forest probabilities of the 3 U-Net seeds; the main model", "files": ["unet_all_seed0_v2.pt", "unet_all_seed1_v2.pt", "unet_all_seed2_v2.pt", "model_stats_v2.json"]},
+    {"name": "lgbm_all_v2", "what": "LightGBM baseline; in yearly Hasdeo runs from Dec 2026-Jan 2027 also the second model of the shared layer", "files": ["lgbm_all_v2.txt", "model_stats_v2.json"]},
+    {"name": "ndvi_all_v2", "what": "NDVI threshold baseline, no weights file", "files": ["model_stats_v2.json"]}
+   ],
+   "training": {
+    "data": [
+     {"file": "hasdeo_large_t1_composite.tif", "season": "Dec 2022-Jan 2023", "release": "composites-v1", "sha256": "6449de4846f9dab045a84f845172c23c8bc94e7f2ff07d7b4dce82234f28c355", "md5": "bf9116fba2b09a9db33c0597bb5bdd69"},
+     {"file": "hasdeo_large_t2_composite.tif", "season": "Dec 2024-Jan 2025", "release": "composites-v1", "sha256": "0538d8a30a07c8d5fd46b69ee8d720c573f9cfeb84cb1778505975015d0d4a50", "md5": "70ae7314be2c3b7f7093ed441f88cbd8"}
+    ],
+    "labels": {
+     "files": [
+      {"file": "hasdeo_large_t1_labels.tif", "season": "Dec 2022-Jan 2023", "md5": "4185daf09638015acf3ca598e2e8afc2"},
+      {"file": "hasdeo_large_t2_labels.tif", "season": "Dec 2024-Jan 2025", "md5": "07bf6b05a5d6933d68f122c2fb280e59"}
+     ],
+     "rule": "labels.current in docs/manifest_hasdeo_large.json",
+     "script": "scripts/data/build_labels.py",
+     "note": "Not released: they are made from Dynamic World and ESA WorldCover with an Earth Engine account. The md5 in the manifest is the only hash recorded when they were made."
+    },
+    "manifest": "docs/manifest_hasdeo_large.json",
+    "code": {
+     "public": {
+      "commit": "89abf134c3bea4ee0c0dc17154b8dc00ae4d819f",
+      "files": ["scripts/train/train_unet.py", "scripts/train/fit_deployed_baselines.py", "scripts/train/make_model_stats.py"]
+     },
+     "as_run": [
+      {"models": "the 3 U-Nets", "commit": "8a87183c92c9ab97e95965d696da30375a891c85", "note": "private history, cannot be checked from outside; named by the private run log"},
+      {"models": "LightGBM and the NDVI threshold", "commit": "ced92b6ca7e3db7f105e9f22d2d246a21af39ac0", "note": "private history, cannot be checked from outside; by file times its script was committed unchanged after the run, and no record says the working tree was clean"}
+     ],
+     "difference": "The public scripts differ from the private ones in layout, imports and file paths only, and load weights with weights_only=True; no training setting differs."
+    },
+    "environment": {"file": "phase1-windows-environment.txt", "release": "models-v2"},
+    "encoder": {
+     "weights": "ImageNet-pretrained ResNet-34 encoder",
+     "source": "https://huggingface.co/smp-hub/resnet34.imagenet",
+     "revision": "7a57b34f723329ff020b3f8bc41771163c519d0c",
+     "licence": "the upstream terms of those weights; CC BY 4.0 covers this project's contribution (LICENSE-outputs.md)"
+    }
+   },
+   "yearly_use": "Every yearly release names the models it used in its run_manifest.json (models.release and the sha256 of each file), with the code commit and the Docker image digest of that run.",
+   "evidence": [
+    {"file": "scripts/train/train_unet.py", "quote": "LABELS_VERSION = \"v2\" # labels from the stricter rule; v1 runs had no suffix"},
+    {"file": "MODEL_CARD.md", "quote": "revision 7a57b34f723329ff020b3f8bc41771163c519d0c"},
+    {"file": "MODEL_CARD.md", "quote": "exact package versions of the environment the models were trained in"}
+   ]
+  },
+  {
+   "id": "hasdeo-block-cv",
+   "status": "not released",
+   "superseded_by": null,
+   "what": "U-Net (seed 0), LightGBM and the NDVI threshold, each fitted 4 times with one quadrant of Hasdeo Arand left out (4-fold spatial block cross-validation); every pixel is predicted by the model that never saw its quadrant (out-of-fold).",
+   "scripts": ["scripts/train/make_cv_folds.py", "scripts/train/train_unet.py", "scripts/train/train_lightgbm.py", "scripts/train/fit_ndvi_threshold.py", "scripts/evaluate/report_strip_cv.py"],
+   "files": "none published; their scores on automatic labels are the rows cv0-cv3 and cv_all of docs/metrics_strip_cv_v2.csv",
+   "evidence": [
+    {"file": "scripts/train/make_cv_folds.py", "quote": "4-fold spatial block CV for hasdeo_large: 2 x 2 quadrants of the 11 x 11 tile grid."},
+    {"file": "scripts/evaluate/report_strip_cv.py", "quote": "\"unet\": \"unet_{scheme}_seed0_v2\""},
+    {"file": "docs/RESULTS.md", "quote": "out-of-fold = made by a model that never saw that area"}
+   ]
+  },
+  {
+   "id": "hasdeo-strip",
+   "status": "not released",
+   "superseded_by": null,
+   "what": "U-Nets of the honest strip test, seeds 0, 1 and 2, trained on one geographic block split of Hasdeo Arand and tested on the other side of a gap.",
+   "scripts": ["scripts/train/make_splits.py", "scripts/train/train_strip_unets.sh", "scripts/train/train_unet.py", "scripts/evaluate/report_strip_cv.py"],
+   "files": "none published; seed 0 is the row unet / honest of docs/metrics_strip_cv_v2.csv",
+   "evidence": [
+    {"file": "scripts/train/train_strip_unets.sh", "quote": "The 9 strip U-Nets (3 schemes x 3 seeds)"},
+    {"file": "docs/PREREGISTRATION.md", "quote": "Honest split = geographic blocks with a 2-tile (5.12 km) gap"}
+   ]
+  }
+ ],
+ "maps": [
+  {
+   "id": "hasdeo-yearly-2026",
+   "what": "Hasdeo U-Net 1 ha change map, Dec 2024-Jan 2025 -> Dec 2025-Jan 2026",
+   "file": "hasdeo_large_dj2025_dj2026_change.tif",
+   "sha256": "c56ff429fda487dacdd5acbca359b388d8fe8e63cf1c47baa7bbfa7e4f443a7b",
+   "status": "released",
+   "releases": ["audit-2026-hasdeo", "pilot-2026-hasdeo-48653860770"],
+   "models": ["models-v2"],
+   "run": {
+    "release": "audit-2026-hasdeo",
+    "commit": "d95148c417d8dcdf04c2bca5b35b24effce824f9",
+    "image": "ghcr.io/alternateacc-1/deforestation-monitor-india@sha256:2610519c50ffdcd2b712a26a860c9b1d4f831067198e90fd6b1eb89d66708ae8"
+   },
+   "recorded_in": "reference/hasdeo_large_dj2025_dj2026_9b_draw1_strata.json",
+   "note": "The sample was drawn from the pilot's files; the change map file is the same in both releases, the forest score maps are not."
+  },
+  {
+   "id": "hasdeo-yearly-2026-lgbm",
+   "what": "Hasdeo LightGBM 1 ha change map of the same pair, for the sample and the test only",
+   "file": "hasdeo_large_dj2025_dj2026_lgbm_change.tif",
+   "sha256": "ee892af78b59fa8dbbbd435f4aebb791d4f7f22c57f47be3f9077cb37fd56d08",
+   "status": "not released",
+   "releases": [],
+   "models": ["models-v2"],
+   "recorded_in": "reference/hasdeo_large_dj2025_dj2026_9b_draw1_strata.json"
+  },
+  {
+   "id": "singrauli-2025",
+   "what": "Singrauli U-Net ensemble forest map, Dec 2024-Jan 2025",
+   "file": "singrauli_t2_unet_deployed.tif",
+   "sha256": "4ca66574cdde4497412e4752e4c796a386bbc2ff48d52f70b669ae8bb114f0ee",
+   "status": "not released",
+   "releases": [],
+   "models": ["models-v2"],
+   "recorded_in": "reference/singrauli_t2_refpoints_strata.json",
+   "note": "The LightGBM and NDVI maps scored on the same points have no recorded hash."
+  },
+  {
+   "id": "hasdeo-phase1-change-strata",
+   "what": "Hasdeo strata of the Phase 1 change map, Dec 2022-Jan 2023 -> Dec 2024-Jan 2025 (change, stable forest, possible loss, other)",
+   "file": "hasdeo_large_strata.tif",
+   "sha256": "2c039716df77a3376704a71467a9c805c661d4afdcb3d83ed5dd9d8ce1ae9865",
+   "status": "not released",
+   "releases": [],
+   "models": ["hasdeo-block-cv"],
+   "recorded_in": "reference/hasdeo_large_change_refpoints_strata.json"
+  },
+  {
+   "id": "hasdeo-oof-2025",
+   "what": "Hasdeo out-of-fold forest maps, Dec 2024-Jan 2025 (U-Net, LightGBM, NDVI)",
+   "file": "unet_cv_t2_prob.tif, lgbm_cv_t2_prob.tif, ndvi_cv_t2_pred.tif",
+   "sha256": null,
+   "status": "not released",
+   "releases": [],
+   "models": ["hasdeo-block-cv"],
+   "recorded_in": "scripts/evaluate/score_oof_maps.py",
+   "note": "No hash was recorded for these maps."
+  }
+ ],
+ "results": [
+  {"table": "Key results", "row": "U-Net mIoU on held-out automatic labels (block CV, out-of-fold)", "models": ["hasdeo-block-cv"], "maps": []},
+  {"table": "Key results", "row": "Overall accuracy vs hand-labelled points, U-Net / LightGBM / NDVI threshold: Hasdeo 2024-25 (out-of-fold), Singrauli 2024-25 (held out)", "models": ["hasdeo-block-cv", "models-v2"], "maps": ["hasdeo-oof-2025", "singrauli-2025"]},
+  {"table": "Key results", "row": "Phase 1 change map, Hasdeo Dec 2022-Jan 2023 -> Dec 2024-Jan 2025 (2-year interval, out-of-fold models)", "models": ["hasdeo-block-cv"], "maps": ["hasdeo-phase1-change-strata"]},
+  {"table": "Key results", "row": "First yearly map, Hasdeo Dec 2024-Jan 2025 -> Dec 2025-Jan 2026 (1-year interval, released models)", "models": ["models-v2"], "maps": ["hasdeo-yearly-2026"]},
+  {"table": "Key results", "row": "Same map: is change that both models show more often loss?", "models": ["models-v2"], "maps": ["hasdeo-yearly-2026", "hasdeo-yearly-2026-lgbm"]},
+  {"table": "All Phase 1 results", "row": "U-Net mIoU, honest strip test, labelled pixels (3 seeds)", "models": ["hasdeo-strip"], "maps": []},
+  {"table": "All Phase 1 results", "row": "U-Net mIoU, block-CV out-of-fold, labelled pixels", "models": ["hasdeo-block-cv"], "maps": []},
+  {"table": "All Phase 1 results", "row": "Hasdeo overall accuracy vs hand check, U-Net / LightGBM / NDVI", "models": ["hasdeo-block-cv"], "maps": ["hasdeo-oof-2025"]},
+  {"table": "All Phase 1 results", "row": "Singrauli overall accuracy, U-Net / LightGBM / NDVI", "models": ["models-v2"], "maps": ["singrauli-2025"]},
+  {"table": "All Phase 1 results", "row": "Hasdeo forest-loss area, Dec 2022-Jan 2023 to Dec 2024-Jan 2025", "models": ["hasdeo-block-cv"], "maps": ["hasdeo-phase1-change-strata"]},
+  {"table": "All Phase 1 results", "row": "User's accuracy of the U-Net change map", "models": ["hasdeo-block-cv"], "maps": ["hasdeo-phase1-change-strata"]},
+  {"table": "All Phase 1 results", "row": "Decided change points that are loss: shared with LightGBM / U-Net only", "models": ["hasdeo-block-cv"], "maps": ["hasdeo-phase1-change-strata"]},
+  {"table": "All Phase 1 results", "row": "U-Net change pixels with Hansen loss within 30 m: shared / U-Net only", "models": ["hasdeo-block-cv"], "maps": []},
+  {"table": "All Phase 1 results", "row": "Labeller self-agreement, 30 hand-check points labelled twice", "models": [], "maps": []}
+ ]
+}

@@ -3,4 +3,4 @@ repos:
     rev: v1.5.0
     hooks:
       - id: detect-secrets
-        args: ["--baseline", ".secrets.baseline", "--exclude-files", '^(docs[/\\]manifest_.*|reference[/\\].*_strata)\.json$']
+        args: ["--baseline", ".secrets.baseline", "--exclude-files", '^(docs[/\\]manifest_.*|reference[/\\].*_strata|models[/\\]registry)\.json$']

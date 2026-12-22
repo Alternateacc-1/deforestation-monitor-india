@@ -1,12 +1,16 @@
 name: release-check
 
 # Downloads the models-v2 and composites-v1 release files by plain URL on a fresh runner, checks them against the
-# hash lists committed in models/, and loads and runs the released models in the Docker image.
+# hash lists committed in models/, and loads and runs the released models in the Docker image. Then checks the model
+# registry (models/registry.json) against the same files and the releases it names, by their fixed tags.
 on:
   push:
     branches: [main]
     paths:
       - models/*.sha256
+      - models/registry.json
+      - models/README.md
+      - scripts/check_registry.py
   workflow_dispatch:
 
 permissions: {}
@@ -52,3 +56,7 @@ jobs:
           docker run --rm --volume "$PWD:/work:ro" --env MODEL_DIR=/work/downloads/models-v2 "$(cat docker/IMAGE)" \
             python -m pytest -q -p no:cacheprovider tests/test_release_models.py | tee pytest.log
           grep -Eq '^1 passed(, [0-9]+ warnings?)? in ' pytest.log  # exactly one test passed; a skip also exits 0
+
+      # md5 against the training machine's manifest, sha256 again, and the releases the registry names (no token)
+      - name: Check the model registry
+        run: python3 scripts/check_registry.py --downloads downloads
