@@ -164,6 +164,10 @@ pre { margin: 0; padding: 0.9rem 1rem; border-radius: 0.3rem; background: var(--
 .beat { position: absolute; left: var(--edge); bottom: 1.4rem; max-width: 27rem; background: var(--fog); color: var(--ink); box-shadow: var(--lift); border-radius: 0.5rem; padding: 0.8rem 1.1rem; }
 .beat p:first-child { font-size: 1.15rem; line-height: 1.35; }
 .skip-flight { position: absolute; right: var(--edge); bottom: 1.4rem; }
+/* a short laptop window: the card goes to the right, clear of the buttons and of the Scroll pill in the middle */
+@media (min-width: 861px) and (max-height: 800px) {
+  .beat { left: auto; right: var(--edge); max-width: min(27rem, 50vw - 7rem); }
+}
 .cue { position: absolute; left: 50%; bottom: 1.4rem; translate: -50% 0; display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 1.4rem; background: rgba(22, 24, 28, 0.82); color: #fff; font-weight: 700; text-decoration: none; }
 .cue:hover { background: var(--teal); }
 .cue svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.8s ease-in-out 4; }
