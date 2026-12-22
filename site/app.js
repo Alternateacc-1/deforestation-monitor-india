@@ -49,7 +49,21 @@ function reviewerMode() {
   const button = $("reviewer");
   const notes = [...document.querySelectorAll(".memo")];
   const count = `${notes.length} technical notes on this page`;
-  $("bar").innerHTML = `<strong>${count}</strong><ul>${notes.map((n) => `<li><a href="#${n.id}" aria-label="${n.id.toUpperCase()}: ${n.querySelector("h3").lastChild.textContent.trim()}">${n.id.toUpperCase()}</a></li>`).join("")}<li><a href="#appendix">Appendix</a></li></ul>`;
+  // built as elements, so the headings' text is never read as markup
+  const link = (id, text, label) => {
+    const a = document.createElement("a");
+    a.href = `#${id}`;
+    a.textContent = text;
+    if (label) a.setAttribute("aria-label", label);
+    const li = document.createElement("li");
+    li.append(a);
+    return li;
+  };
+  const strong = document.createElement("strong");
+  strong.textContent = count;
+  const list = document.createElement("ul");
+  list.append(...notes.map((n) => link(n.id, n.id.toUpperCase(), `${n.id.toUpperCase()}: ${n.querySelector("h3").lastChild.textContent.trim()}`)), link("appendix", "Appendix"));
+  $("bar").replaceChildren(strong, list);
   const set = (on) => {
     root.classList.toggle("reviewer", on);
     button.setAttribute("aria-checked", String(on));
