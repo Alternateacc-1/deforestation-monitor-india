@@ -174,7 +174,7 @@ the dated rules from it are in `docs/PREREGISTRATION.md`.
 ## How I worked
 
 The questions, data choices, evaluation design and every pre-registered rule are mine, and I labelled all reference
-points. The implementation was AI-assisted; I reviewed and tested each change.
+points.
 
 ## Future work
 
