@@ -13,8 +13,9 @@ Shared U-Net + LightGBM layer for the Hasdeo runs from Dec 2026-Jan 2027.
 - Model registry `models/registry.json` and its page `models/README.md`: which model, map and files are behind each
   result in `docs/RESULTS.md`. The tests check it against the committed hash lists, `release-check.yml` against the
   releases; the site's technical notes link to it.
-- README rewritten for a first-time reader (headline, the site link, new figures, a "Built with" table); the site
-  ends with links to the code, the maps and the hand labels.
+- README rewritten for a first-time reader (headline, the site link, new figures, a table of where to check each
+  claim); the run rules, planned studies and repository map moved to `docs/PIPELINE.md`. The site ends with links to
+  the code, the maps and the hand labels.
 - Pre-registered re-test of the published Dec 2026-Jan 2027 map; Hasdeo runs from Dec 2027-Jan 2028 wait for its
   lines.
 

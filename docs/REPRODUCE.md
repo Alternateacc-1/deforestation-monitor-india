@@ -2,6 +2,36 @@
 
 The yearly releases first, then Phase 1 (models, maps and scores).
 
+## Check the first yearly map
+
+The commands need bash (Git Bash on Windows); on macOS use `shasum -a 256 --check` in place of `sha256sum --check`.
+
+```bash
+base=https://github.com/Alternateacc-1/deforestation-monitor-india/releases/download/audit-2026-hasdeo
+curl -fsSL -O "$base/SHA256SUMS"
+for name in hasdeo_large_dj2025_dj2026_change.tif hasdeo_large_dj2025_dj2026_patches.geojson; do
+  curl -fsSL -O "$base/$name"
+done
+grep -E ' hasdeo_large_dj2025_dj2026_(change\.tif|patches\.geojson)$' SHA256SUMS | sha256sum --check --strict
+```
+
+## Run the tests
+
+About 10 minutes, CPU only.
+
+Python 3.12. Install PyTorch first, then this package:
+
+```sh
+python -m venv .venv
+.venv\Scripts\activate          # Linux / macOS: source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install -e ".[dev,train]"   # add ",ee" for the Dynamic World export
+pytest
+```
+
+Every test should pass; the ones that need local data files are skipped. Training used the CUDA 12.8 build of
+PyTorch (`--index-url https://download.pytorch.org/whl/cu128`); exact versions: see Phase 1 below.
+
 ## Check a release
 
 Every file of a yearly release `audit-<year>-<region>` is listed in its `SHA256SUMS` (the run log `run.log` is an

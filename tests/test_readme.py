@@ -24,9 +24,9 @@ def found(number, source):
     return re.search(rf"(?<![\d.]){re.escape(number)}(?![\d])", source) is not None
 
 
-def test_the_top_section_takes_its_numbers_from_the_results():
-    top = README.split("## What it does")[0]
-    numbers = NUMBER.findall(prose(top))
+def test_the_key_findings_take_their_numbers_from_the_results():
+    findings = README.split("## Key findings")[1].split("\n## ")[0]
+    numbers = NUMBER.findall(prose(findings))
     assert numbers and not [n for n in numbers if not found(n, doc("docs/RESULTS.md"))]
 
 
